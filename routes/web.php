@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\ProductController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -29,5 +30,10 @@ Route::middleware(['auth', 'role:admin'])
     Route::get('/ui/{page}', function (string $page) {
     return view('ui.'.$page);
 })->where('page', '[a-z0-9-]+')->middleware('auth');
+
+
+Route::middleware('auth')->group(function () {
+    Route::resource('products', ProductController::class)->except('show');
+});
 
 require __DIR__.'/auth.php';
