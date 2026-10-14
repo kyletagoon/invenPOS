@@ -26,4 +26,8 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
     });
 
+    Route::get('/ui/{page}', function (string $page) {
+    return view('ui.'.$page);
+})->where('page', '[a-z0-9-]+')->middleware('auth');
+
 require __DIR__.'/auth.php';
