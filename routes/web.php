@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\PosController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -36,6 +37,13 @@ Route::middleware(['auth', 'role:admin'])
 Route::middleware('auth')->group(function () {
     Route::resource('products', ProductController::class)->except('show');
     Route::resource('categories', CategoryController::class)->except('show');
+
+    Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+    Route::get('/pos/products', [PosController::class, 'search'])->name('pos.search');
+    Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
+    Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
+
+
 });
 
 require __DIR__.'/auth.php';
