@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProductController extends Controller implements HasMiddleware
@@ -45,7 +46,7 @@ class ProductController extends Controller implements HasMiddleware
 
     public function store(ProductRequest $request): RedirectResponse
     {
-        Product::create($request->validated());
+        Product::create($this->dataWithImage($request));
 
         return redirect()->route('products.index')->with('status', 'Product added.');
     }
@@ -61,15 +62,34 @@ class ProductController extends Controller implements HasMiddleware
 
     public function update(ProductRequest $request, Product $product): RedirectResponse
     {
-        $product->update($request->validated());
+        $product->update($this->dataWithImage($request, $product));
 
         return redirect()->route('products.index')->with('status', 'Product updated.');
     }
 
     public function destroy(Product $product): RedirectResponse
     {
+        if ($product->image_path) {
+            Storage::disk('public')->delete($product->image_path);
+        }
         $product->delete();
 
         return redirect()->route('products.index')->with('status', 'Product deleted.');
+    }
+
+    /** Validated data, with an uploaded photo saved to storage and the old photo removed. */
+    private function dataWithImage(ProductRequest $request, ?Product $product = null): array
+    {
+        $data = $request->validated();
+        unset($data['image']);
+
+        if ($request->hasFile('image')) {
+            if ($product?->image_path) {
+                Storage::disk('public')->delete($product->image_path);
+            }
+            $data['image_path'] = $request->file('image')->store('products', 'public');
+        }
+
+        return $data;
     }
 }

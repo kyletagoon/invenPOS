@@ -33,6 +33,8 @@ class ProductRequest extends FormRequest
             'p_quantity' => ['required', 'integer', 'min:0'],
             'reorder_level' => ['required', 'integer', 'min:0'],
             'is_active' => ['boolean'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'image' => ['nullable', 'image', 'max:5120'],
         ];
     }
 }
