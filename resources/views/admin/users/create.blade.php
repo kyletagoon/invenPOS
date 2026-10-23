@@ -1,35 +1,29 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl">Create Employee Account</h2>
-    </x-slot>
+@extends('layouts.bootstrap')
+@section('title', 'Add employee')
 
-    <div class="py-6 max-w-xl mx-auto">
-        @if (session('status'))
-            <p>{{ session('status') }}</p>
-        @endif
+@section('content')
+<div class="mx-auto" style="max-width:480px">
+    <h2>Add employee</h2>
 
-        <form method="POST" action="{{ route('admin.users.store') }}">
-            @csrf
+    <form method="POST" action="{{ route('admin.users.store') }}">
+        @csrf
 
-            <div>
-                <label>Name</label>
-                <input type="text" name="name" value="{{ old('name') }}" required>
-                @error('name') <p>{{ $message }}</p> @enderror
-            </div>
+        <div class="mb-3">
+            <label class="form-label">Full name</label>
+            <input type="text" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name') }}" required>
+            @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
 
-            <div>
-                <label>Username</label>
-                <input type="text" name="username" value="{{ old('username') }}" required>
-                @error('username') <p>{{ $message }}</p> @enderror
-            </div>
+        <div class="mb-3">
+            <label class="form-label">Username</label>
+            <input type="text" name="username" class="form-control @error('username') is-invalid @enderror" value="{{ old('username') }}" required>
+            @error('username') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
 
-            <div>
-                <label>Temporary Password</label>
-                <input type="password" name="password" required>
-                @error('password') <p>{{ $message }}</p> @enderror
-            </div>
+        <p class="text-muted">A 6-digit PIN will be generated automatically and shown once.</p>
 
-            <button type="submit">Create Account</button>
-        </form>
-    </div>
-</x-app-layout>
+        <button type="submit" class="btn btn-success">Create employee</button>
+        <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</div>
+@endsection
