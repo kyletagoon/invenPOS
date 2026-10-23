@@ -15,7 +15,8 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}">
+    <form method="POST" enctype="multipart/form-data"
+          action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}">
         @csrf
         @if ($product->exists)
             @method('PUT')
@@ -28,7 +29,7 @@
 
         <div class="row">
             <div class="col-md-6 mb-3">
-                <label class="form-label">SKU</label>
+                <label class="form-label">SKU (leave blank to auto-generate)</label>
                 <input type="text" name="sku" class="form-control" value="{{ old('sku', $product->sku) }}">
             </div>
             <div class="col-md-6 mb-3">
@@ -83,6 +84,19 @@
                 <label class="form-label">Reorder level</label>
                 <input type="number" name="reorder_level" class="form-control" value="{{ old('reorder_level', $product->reorder_level) }}" required>
             </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control" rows="3">{{ old('description', $product->description) }}</textarea>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Photo</label>
+            <input type="file" name="image" accept="image/*" class="form-control">
+            @if ($product->image_url)
+                <img src="{{ $product->image_url }}" class="mt-2" style="height:80px" alt="">
+            @endif
         </div>
 
         <div class="form-check mb-3">
