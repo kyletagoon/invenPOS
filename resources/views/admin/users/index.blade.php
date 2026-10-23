@@ -1,0 +1,84 @@
+@extends('layouts.bootstrap')
+@section('title', 'Employees')
+
+@section('content')
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Employees</h2>
+    <a href="{{ route('admin.users.create') }}" class="btn btn-success">Add employee</a>
+</div>
+
+@if (session('status'))
+    <div class="alert alert-success">{{ session('status') }}</div>
+@endif
+
+@if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+@endif
+
+@if (session('new_pin'))
+    <div class="alert alert-warning">
+        <strong>{{ session('new_pin')['name'] }}</strong>: share this PIN now. It will not be shown again.
+        <div class="d-flex gap-2 mt-2">
+            <input id="pin" readonly class="form-control fs-4 text-center" style="max-width:200px" value="{{ session('new_pin')['pin'] }}">
+            <button type="button" class="btn btn-dark" onclick="copyPin()">Copy PIN</button>
+        </div>
+    </div>
+    <script>
+        function copyPin() {
+            const i = document.getElementById('pin');
+            i.select();
+            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(i.value); }
+            else { document.execCommand('copy'); }
+        }
+    </script>
+@endif
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach ($users as $user)
+            <tr>
+                <td>{{ $user->name }}</td>
+                <td>{{ $user->username }}</td>
+                <td>{{ ucfirst($user->getRoleNames()->first() ?? '-') }}</td>
+                <td>
+                    <span class="badge {{ $user->is_active ? 'bg-success' : 'bg-secondary' }}">
+                        {{ $user->is_active ? 'Active' : 'Inactive' }}
+                    </span>
+                </td>
+                <td>{{ $user->last_login_at?->format('M d, h:i A') ?? 'Never' }}</td>
+                <td class="text-end">
+                    @unless ($user->hasRole('admin'))
+                        <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" class="d-inline"
+                              onsubmit="return confirm('Generate a new PIN for {{ $user->name }}?')">
+                            @csrf @method('PATCH')
+                            <button class="btn btn-sm btn-outline-primary">Reset PIN</button>
+                        </form>
+                    @endunless
+
+                    @if ($user->id !== auth()->id())
+                        <form method="POST" action="{{ route('admin.users.toggle', $user) }}" class="d-inline">
+                            @csrf @method('PATCH')
+                            <button class="btn btn-sm btn-outline-secondary">
+                                {{ $user->is_active ? 'Deactivate' : 'Activate' }}
+                            </button>
+                        </form>
+
+                        @unless ($user->hasRole('admin'))
+                            <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline"
+                                  onsubmit="return confirm('Delete {{ $user->name }}? This cannot be undone.')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-sm btn-outline-danger">Delete</button>
+                            </form>
+                        @endunless
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+    </tbody>
+</table>
+
+{{ $users->links() }}
+@endsection
