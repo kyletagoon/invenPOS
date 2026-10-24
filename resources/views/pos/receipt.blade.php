@@ -29,6 +29,9 @@
   @foreach ($sale->payments as $p)
     <div class="d-flex justify-content-between"><span>{{ ucfirst($p->m_payment) }}</span><span>{{ number_format($p->amount, 2) }}</span></div>
   @endforeach
+  @if ($change > 0)
+    <div class="d-flex justify-content-between fw-bold"><span>Change</span><span>{{ number_format($change, 2) }}</span></div>
+  @endif
 
   <div class="d-flex gap-2 mt-4 d-print-none">
     <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>

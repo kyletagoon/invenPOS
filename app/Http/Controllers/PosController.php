@@ -48,17 +48,21 @@ class PosController extends Controller
     {
         $sale = $checkout->checkout($request->user(), $request->validated());
 
+        $tendered = round(collect($request->validated('payments'))->sum('amount'), 2);
+        $change   = max(0, round($tendered - (float) $sale->total, 2));
+
         return response()->json([
             'receipt_no'  => $sale->receipt_no,
             'total'       => $sale->total,
-            'receipt_url' => route('pos.receipt', $sale),
+            'receipt_url' => route('pos.receipt', ['sale' => $sale, 'change' => $change]),
         ]);
     }
 
-    public function receipt(Sale $sale)
+    public function receipt(Request $request, Sale $sale)
     {
         $sale->load('items', 'payments', 'cashier');
+        $change = (float) $request->query('change', 0);
 
-        return view('pos.receipt', compact('sale'));
+        return view('pos.receipt', compact('sale', 'change'));
     }
 }

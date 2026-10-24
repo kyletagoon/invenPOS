@@ -19,6 +19,10 @@
                 <a class="nav-link" href="{{ route('products.index') }}">Products</a>
                 <a class="nav-link" href="{{ route('pos.index') }}">POS</a>
                 <a class="nav-link" href="{{ route('categories.index') }}">Categories</a>
+                <a class="nav-link" href="{{ route('low-stock.index') }}">Low Stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif</a>
+                @role('admin')
+                <a class="nav-link" href="{{ route('reports.index') }}">Reports</a>
+                @endrole
                 @role('admin')
                     <a class="nav-link" href="{{ route('admin.users.index') }}">Employees</a>
                 @endrole

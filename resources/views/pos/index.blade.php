@@ -37,10 +37,10 @@
         <h6 class="mt-3">Payments</h6>
         <div id="payments"></div>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="addPayment">+ Add payment</button>
-        <div class="d-flex justify-content-between mt-2"><span>Remaining</span><strong id="remaining">0.00</strong></div>
+        <div class="d-flex justify-content-between mt-2"><span id="remainingLabel">Remaining</span><strong id="remaining">0.00</strong></div>
 
         <div id="error" class="alert alert-danger mt-3 d-none"></div>
-        <button id="complete" class="btn btn-success btn-lg w-100 mt-3">Complete sale</button>
+        <button id="complete" class="btn btn-success btn-lg w-100 mt-3">Complete Order</button>
       </div>
     </div>
   </div>
@@ -52,7 +52,7 @@ const SEARCH_URL = '{{ route('pos.search') }}';
 const CHECKOUT_URL = '{{ route('pos.checkout') }}';
 
 let cart = [];
-let payments = [{ method: 'cash', amount: '', reference_no: '' }];
+let payments = [{ method: 'Cash', amount: '', reference_no: '' }];
 let uuid = makeUuid();
 const el = id => document.getElementById(id);
 const r2 = n => Math.round(n * 100) / 100;
@@ -111,7 +111,7 @@ function renderPayments() {
   el('payments').innerHTML = payments.map((p, i) => `
     <div class="input-group input-group-sm mb-1">
       <select class="form-select" style="max-width:110px" onchange="payments[${i}].method=this.value">
-        ${['Cash','G-cash','Maya','Card','bank_transfer','other'].map(m =>
+        ${['Cash','G-Cash','Maya','Card','Bank Transfer','Other'].map(m =>
           `<option value="${m}" ${p.method===m?'selected':''}>${m}</option>`).join('')}
       </select>
       <input type="number" min="0" step="0.01" class="form-control" placeholder="Amount" value="${p.amount}"
@@ -137,13 +137,15 @@ function update() {
   el('subtotal').textContent = subtotal.toFixed(2);
   el('odAmount').textContent = od.toFixed(2);
   el('total').textContent = total.toFixed(2);
-  el('remaining').textContent = r2(total - paid).toFixed(2);
+  const diff = r2(total - paid);
+  el('remaining').textContent = Math.abs(diff).toFixed(2);
+  el('remainingLabel').textContent = diff > 0 ? 'Remaining' : 'Change';
 }
 
 el('odType').addEventListener('change', update);
 el('odValue').addEventListener('input', update);
 el('addPayment').addEventListener('click', () => {
-  payments.push({ method: 'cash', amount: '', reference_no: '' });
+  payments.push({ method: 'Cash', amount: '', reference_no: '' });
   renderPayments();
 });
 
@@ -182,7 +184,7 @@ el('complete').addEventListener('click', async () => {
     order_discount_type: el('odType').value || null,
     order_discount_value: parseFloat(el('odValue').value) || 0,
     payments: payments.filter(p => parseFloat(p.amount) > 0).map(p => ({
-      method: p.method, amount: parseFloat(p.amount), reference_no: p.reference_no || null,
+      method: String(p.method).toLowerCase().replace(' ', '_'), amount: parseFloat(p.amount), reference_no: p.reference_no || null,
     })),
   };
 
