@@ -70,4 +70,9 @@ class Product extends Model
     {
         return $query->when($categoryId, fn (Builder $q) => $q->where('category_id', $categoryId));
     }
+
+    public function scopeLowStock(Builder $query): Builder
+    {
+        return $query->where('is_active', true)->whereColumn('p_quantity', '<=', 'reorder_level');
+    }
 }

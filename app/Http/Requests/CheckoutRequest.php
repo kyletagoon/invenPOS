@@ -11,6 +11,19 @@ class CheckoutRequest extends FormRequest
         return true;
     }
 
+   protected function prepareForValidation(): void
+{
+    $payments = collect($this->input('payments', []))->map(function ($p) {
+        if (isset($p['method'])) {
+            $method = str_replace([' ', '-'], '_', strtolower(trim($p['method'])));
+            $p['method'] = ['g_cash' => 'gcash'][$method] ?? $method;
+        }
+        return $p;
+    })->all();
+
+    $this->merge(['payments' => $payments]);
+}
+
     public function rules(): array
     {
         return [

@@ -17,15 +17,6 @@ class CheckoutService
 {
     public function __construct(private DiscountFactory $discounts) {}
 
-    /**
-     * $data = [
-     *   'client_uuid'         => optional string (prevents double submit),
-     *   'items'               => [['product_id', 'quantity', 'discount_type', 'discount_value'], ...],
-     *   'order_discount_type' => 'fixed'|'percent'|null,
-     *   'order_discount_value'=> number,
-     *   'payments'            => [['method', 'amount', 'reference_no'], ...],
-     * ]
-     */
     public function checkout(User $cashier, array $data): Sale
     {
         // Same cart submitted twice (double tap) returns the same sale.
@@ -46,7 +37,7 @@ class CheckoutService
 
             $total = round($subtotal - $orderDiscount, 2);
 
-            $this->assertPaymentsMatch($data['payments'] ?? [], $total);
+            $payments = $this->settlePayments($data['payments'] ?? [], $total);
 
             $sale = Sale::create([
                 'receipt_no'  => 'TMP-' . Str::uuid(),
@@ -61,7 +52,7 @@ class CheckoutService
             $sale->update(['receipt_no' => 'R-' . str_pad($sale->id, 6, '0', STR_PAD_LEFT)]);
 
             $this->saveLines($sale, $lines, $cashier);
-            $this->savePayments($sale, $data['payments']);
+            $this->savePayments($sale, $payments);
 
             return $sale->load('items', 'payments');
         });
@@ -111,15 +102,40 @@ class CheckoutService
         return $lines;
     }
 
-    private function assertPaymentsMatch(array $payments, float $total): void
+    /** Payments must cover the total. Extra money is change and can only come out of cash. */
+    private function settlePayments(array $payments, float $total): array
     {
         $paid = round(array_sum(array_column($payments, 'amount')), 2);
 
-        if (abs($paid - $total) > 0.009) {
+        if ($paid + 0.009 < $total) {
             throw ValidationException::withMessages([
-                'payments' => "Payments ({$paid}) must equal the total ({$total}).",
+                'payments' => "Payments ({$paid}) are less than the total ({$total}).",
             ]);
         }
+
+        $change = round($paid - $total, 2);
+        if ($change < 0.01) {
+            return $payments;
+        }
+
+        // Take the change out of the cash payments, starting from the last one.
+        for ($i = count($payments) - 1; $i >= 0 && $change > 0; $i--) {
+            if ($payments[$i]['method'] !== 'cash') {
+                continue;
+            }
+            $take = min($change, (float) $payments[$i]['amount']);
+            $payments[$i]['amount'] = round($payments[$i]['amount'] - $take, 2);
+            $change = round($change - $take, 2);
+        }
+
+        if ($change > 0.009) {
+            throw ValidationException::withMessages([
+                'payments' => 'Only cash payments can have change. Check the amounts.',
+            ]);
+        }
+
+        // Drop cash lines that became zero.
+        return array_values(array_filter($payments, fn ($p) => (float) $p['amount'] > 0));
     }
 
     private function saveLines(Sale $sale, array $lines, User $cashier): void
