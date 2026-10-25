@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CheckoutRequest;
+use App\Http\Requests\VoidItemRequest;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\VoidLog;
 use App\Services\CheckoutService;
 use Illuminate\Http\Request;
 
@@ -12,10 +15,26 @@ class PosController extends Controller
 {
     public function index()
     {
-        return view('pos.index');
+        $products = Product::where('is_active', true)
+            ->orderBy('p_name')
+            ->get()
+            ->map(fn ($p) => [
+                'id'            => $p->id,
+                'p_name'        => $p->p_name,
+                'sku'           => $p->sku,
+                'barcode'       => $p->barcode,
+                'category_id'   => $p->category_id,
+                'selling_price' => (float) $p->selling_price,
+                'p_quantity'    => (int) $p->p_quantity,
+                'image_url'     => $p->image_url,
+            ])->values();
+
+        $categories = Category::orderBy('category_name')->get(['id', 'category_name']);
+
+        return view('pos.index', compact('products', 'categories'));
     }
 
-    // Used by the search box and by the scanner (a scanner just types the code + Enter).
+    // Kept for quick lookups by name, SKU or barcode.
     public function search(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
@@ -56,6 +75,24 @@ class PosController extends Controller
             'total'       => $sale->total,
             'receipt_url' => route('pos.receipt', ['sale' => $sale, 'change' => $change]),
         ]);
+    }
+
+    // Records an item the cashier removed from the cart, for the admin to review.
+    public function void(VoidItemRequest $request)
+    {
+        $data    = $request->validated();
+        $product = Product::findOrFail($data['product_id']);
+
+        VoidLog::create([
+            'product_id' => $product->id,
+            'user_id'    => $request->user()->id,
+            'p_name'     => $product->p_name,
+            'quantity'   => $data['quantity'],
+            'amount'     => $data['amount'],
+            'reason'     => $data['reason'] ?? null,
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 
     public function receipt(Request $request, Sale $sale)

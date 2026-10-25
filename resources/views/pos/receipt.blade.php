@@ -2,40 +2,121 @@
 @section('title', 'Receipt ' . $sale->receipt_no)
 
 @section('content')
-<div class="mx-auto" style="max-width:480px">
-  <h4 class="text-center">InvenPOS</h4>
-  <p class="text-center mb-1">Receipt {{ $sale->receipt_no }}</p>
-  <p class="text-center text-muted">{{ $sale->created_at->format('M d, Y h:i A') }} · Cashier: {{ $sale->cashier->name ?? '-' }}</p>
+<style>
+    @page { size: 80mm auto; margin: 4mm; }
+    @media print {
+        nav, .d-print-none { display: none !important; }
+        body { background: #fff !important; }
+        main.container { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+        .receipt { width: 72mm; max-width: none !important; font-size: 12px; }
+    }
+    .receipt { font-family: Arial, Helvetica, sans-serif; font-size: 13px; }
+    .receipt .line { display: flex; justify-content: space-between; gap: 8px; }
+    .receipt .sep { border-top: 1px dashed #555; margin: 8px 0; }
+    .receipt .center { text-align: center; }
+</style>
 
-  <table class="table table-sm">
-    <thead><tr><th>Item</th><th>Qty</th><th class="text-end">Total</th></tr></thead>
-    <tbody>
-      @foreach ($sale->items as $item)
-        <tr>
-          <td>{{ $item->p_name }}
-            @if ($item->discount > 0)<br><small class="text-muted">discount -{{ number_format($item->discount, 2) }}</small>@endif
-          </td>
-          <td>{{ $item->quantity }}</td>
-          <td class="text-end">{{ number_format($item->line_total, 2) }}</td>
-        </tr>
-      @endforeach
-    </tbody>
-  </table>
+@php
+    // The stored cash amount is net of change. On the receipt, show what the customer actually handed over.
+    $lastCashId = $sale->payments->where('m_payment', 'cash')->last()?->id;
+    $logo = config('store.logo');
+@endphp
 
-  <div class="d-flex justify-content-between"><span>Subtotal</span><span>{{ number_format($sale->subtotal, 2) }}</span></div>
-  <div class="d-flex justify-content-between"><span>Order discount</span><span>-{{ number_format($sale->discount, 2) }}</span></div>
-  <div class="d-flex justify-content-between fs-5"><strong>Total</strong><strong>{{ number_format($sale->total, 2) }}</strong></div>
-  <hr>
-  @foreach ($sale->payments as $p)
-    <div class="d-flex justify-content-between"><span>{{ ucfirst($p->m_payment) }}</span><span>{{ number_format($p->amount, 2) }}</span></div>
-  @endforeach
-  @if ($change > 0)
-    <div class="d-flex justify-content-between fw-bold"><span>Change</span><span>{{ number_format($change, 2) }}</span></div>
-  @endif
+<div class="receipt mx-auto bg-white p-3" style="max-width:380px">
+    <div class="center">
+        @if ($logo && file_exists(public_path($logo)))
+            <img src="{{ asset($logo) }}" alt="" style="max-height:70px;max-width:100%"><br>
+        @endif
+        <strong style="font-size:18px">{{ config('store.name') }}</strong><br>
+        {{ config('store.address') }}<br>
+        @if (config('store.tax_no'))Tax No.: {{ config('store.tax_no') }}<br>@endif
+        {{ config('store.contact') }}<br>
+        @if (config('store.email')){{ config('store.email') }}@endif
+    </div>
 
-  <div class="d-flex gap-2 mt-4 d-print-none">
+    <div class="sep"></div>
+    Receipt No.: {{ $sale->receipt_no }}<br>
+    {{ $sale->created_at->format('d/m/Y h:i:s a') }}<br>
+    Cashier: {{ $sale->cashier->name ?? '-' }}
+    @if ($sale->exchangeOf)
+        <br>Exchange for: {{ $sale->exchangeOf->receipt_no }}
+    @endif
+    <div class="sep"></div>
+
+    @foreach ($sale->items as $item)
+        <div>{{ $item->p_name }}</div>
+        <div class="line">
+            <span>{{ $item->quantity }} pcs x ₱{{ number_format($item->unit_price, 2) }}</span>
+            <span>₱{{ number_format($item->quantity * $item->unit_price, 2) }}</span>
+        </div>
+        @if ($item->discount > 0)
+            <div class="line"><span>&nbsp;&nbsp;Discount</span><span>-₱{{ number_format($item->discount, 2) }}</span></div>
+        @endif
+    @endforeach
+
+    <div class="sep"></div>
+    <div>Items count: {{ $sale->items->sum('quantity') }}</div>
+    @if ($sale->discount > 0 || $sale->exchange_credit > 0)
+        <div class="line"><span>Subtotal</span><span>₱{{ number_format($sale->subtotal, 2) }}</span></div>
+    @endif
+    @if ($sale->discount > 0)
+        <div class="line"><span>Order discount</span><span>-₱{{ number_format($sale->discount, 2) }}</span></div>
+    @endif
+    @if ($sale->exchange_credit > 0)
+        <div class="line"><span>Exchange credit</span><span>-₱{{ number_format($sale->exchange_credit, 2) }}</span></div>
+    @endif
+    <div class="line" style="font-size:18px;font-weight:bold">
+        <span>TOTAL:</span><span>₱{{ number_format($sale->total, 2) }}</span>
+    </div>
+
+    <div class="sep"></div>
+    @forelse ($sale->payments as $p)
+        <div class="line">
+            <span>
+                {{ ucfirst(str_replace('_', ' ', $p->m_payment)) }}:
+                @if ($p->m_payment === 'other' && $p->reference_no)({{ $p->reference_no }})@endif
+            </span>
+            <span>₱{{ number_format($p->amount + ($p->id === $lastCashId ? $change : 0), 2) }}</span>
+        </div>
+        @if ($p->m_payment !== 'other' && $p->reference_no)
+            <div><small>Ref: {{ $p->reference_no }}</small></div>
+        @endif
+    @empty
+        <div>No payment due (even exchange)</div>
+    @endforelse
+    @if ($change > 0)
+        <div class="line"><strong>Change:</strong><strong>₱{{ number_format($change, 2) }}</strong></div>
+    @endif
+
+    <div class="sep"></div>
+    <div class="center">
+        <svg id="barcode"></svg><br>
+        <small>{{ $sale->receipt_no }}</small>
+    </div>
+
+    <div class="sep"></div>
+    <div style="font-size:11px">
+        <strong>EXCHANGE POLICY</strong><br>
+        - No refunds. Exchange only.<br>
+        - Items may be exchanged within {{ config('store.exchange_hours') }} hours of purchase.<br>
+        - Please bring this receipt. The price difference, if any, must be paid.
+    </div>
+
+    <div class="center mt-2">
+        {{ config('store.footer') }}<br>
+        <small>{{ config('store.notice') }}</small>
+    </div>
+</div>
+
+<div class="d-flex gap-2 mt-4 justify-content-center d-print-none">
     <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
     <a class="btn btn-success" href="{{ route('pos.index') }}">New sale</a>
-  </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script>
+    if (window.JsBarcode) {
+        JsBarcode('#barcode', @json($sale->receipt_no), { format: 'CODE128', displayValue: false, height: 45, width: 1.6, margin: 0 });
+    }
+</script>
 @endsection
