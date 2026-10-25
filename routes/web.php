@@ -47,6 +47,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::get('/pos/products', [PosController::class, 'search'])->name('pos.search');
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
+    Route::post('/pos/void', [PosController::class, 'void'])->name('pos.void');
     Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');

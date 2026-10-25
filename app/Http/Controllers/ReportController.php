@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sale;
+use App\Models\VoidLog;
 use App\Services\ReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class ReportController extends Controller
             'payments' => $reports->paymentTotals($from, $to),
             'top'      => $reports->topProducts($from, $to),
             'week'     => $reports->lastDays(7),
+            'voids'    => VoidLog::with('user')->whereBetween('created_at', [$from, $to])->latest('created_at')->limit(50)->get(),
         ]);
     }
 
@@ -48,7 +50,7 @@ class ReportController extends Controller
                     $s->subtotal,
                     $s->discount,
                     $s->total,
-                    $s->payments->map(fn ($p) => $p->m_payment . ': ' . $p->amount)->implode('; '),
+                    $s->payments->map(fn ($p) => $p->m_payment . ': ' . $p->amount . ($p->reference_no ? ' (' . $p->reference_no . ')' : ''))->implode('; '),
                 ]);
             }
             fclose($out);
