@@ -20,6 +20,11 @@
     // The stored cash amount is net of change. On the receipt, show what the customer actually handed over.
     $lastCashId = $sale->payments->where('m_payment', 'cash')->last()?->id;
     $logo = config('store.logo');
+
+    // VAT figures saved at checkout (old sales have none)
+    $vatRate   = (float) ($sale->vat_rate ?? 0);
+    $vatAmount = (float) ($sale->vat_amount ?? 0);
+    $vatable   = round((float) $sale->total - $vatAmount, 2);
 @endphp
 
 <div class="receipt mx-auto bg-white p-3" style="max-width:380px">
@@ -56,9 +61,7 @@
 
     <div class="sep"></div>
     <div>Items count: {{ $sale->items->sum('quantity') }}</div>
-    @if ($sale->discount > 0 || $sale->exchange_credit > 0)
-        <div class="line"><span>Subtotal</span><span>₱{{ number_format($sale->subtotal, 2) }}</span></div>
-    @endif
+    <div class="line"><span>Subtotal</span><span>₱{{ number_format($sale->subtotal, 2) }}</span></div>
     @if ($sale->discount > 0)
         <div class="line"><span>Order discount</span><span>-₱{{ number_format($sale->discount, 2) }}</span></div>
     @endif
@@ -68,6 +71,12 @@
     <div class="line" style="font-size:18px;font-weight:bold">
         <span>TOTAL:</span><span>₱{{ number_format($sale->total, 2) }}</span>
     </div>
+
+    @if ($vatRate > 0)
+        <div class="sep"></div>
+        <div class="line"><span>VATable Sales</span><span>₱{{ number_format($vatable, 2) }}</span></div>
+        <div class="line"><span>VAT ({{ rtrim(rtrim(number_format($vatRate, 2), '0'), '.') }}%)</span><span>₱{{ number_format($vatAmount, 2) }}</span></div>
+    @endif
 
     <div class="sep"></div>
     @forelse ($sale->payments as $p)
@@ -98,7 +107,7 @@
     <div style="font-size:11px">
         <strong>EXCHANGE POLICY</strong><br>
         - No refunds. Exchange only.<br>
-        - Items may be exchanged within {{ config('store.exchange_hours') }} hours of purchase.<br>
+        - Items may be exchanged within {{ config('store.exchange_hours', 24) }} hours of purchase.<br>
         - Please bring this receipt. The price difference, if any, must be paid.
     </div>
 

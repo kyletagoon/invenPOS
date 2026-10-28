@@ -35,7 +35,19 @@ class CheckoutService
                 ->make($data['order_discount_type'] ?? null, (float) ($data['order_discount_value'] ?? 0))
                 ->calculate($subtotal);
 
-            $total = round($subtotal - $orderDiscount, 2);
+            $base = round($subtotal - $orderDiscount, 2);
+
+            // VAT (config/vat.php)
+            $vatRate = (float) config('vat.rate', 12);
+            if (config('vat.inclusive', true)) {
+                // Prices already include VAT: carve it out of the total.
+                $vatAmount = round($base - ($base / (1 + $vatRate / 100)), 2);
+                $total     = $base;
+            } else {
+                // VAT is added on top.
+                $vatAmount = round($base * $vatRate / 100, 2);
+                $total     = round($base + $vatAmount, 2);
+            }
 
             $payments = $this->settlePayments($data['payments'] ?? [], $total);
 
@@ -51,10 +63,16 @@ class CheckoutService
 
             $sale->update(['receipt_no' => 'R-' . str_pad($sale->id, 6, '0', STR_PAD_LEFT)]);
 
+            // Saved with a direct query so no model changes are needed.
+            DB::table('sales')->where('id', $sale->id)->update([
+                'vat_rate'   => $vatRate,
+                'vat_amount' => $vatAmount,
+            ]);
+
             $this->saveLines($sale, $lines, $cashier);
             $this->savePayments($sale, $payments);
 
-            return $sale->load('items', 'payments');
+            return $sale->refresh()->load('items', 'payments');
         });
     }
 
@@ -83,10 +101,12 @@ class CheckoutService
                 throw ValidationException::withMessages(['items' => "Not enough stock for {$name} (only {$stock} left)."]);
             }
 
-            $gross    = round($price * $qty, 2);
-            $discount = $this->discounts
+            // The item discount is PER UNIT: 2 jeans with PHP 50 off = PHP 100 off.
+            $gross        = round($price * $qty, 2);
+            $unitDiscount = $this->discounts
                 ->make($item['discount_type'] ?? null, (float) ($item['discount_value'] ?? 0))
-                ->calculate($gross);
+                ->calculate($price);
+            $discount = round($unitDiscount * $qty, 2);
 
             $lines[] = [
                 'product'    => $product,
