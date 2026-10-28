@@ -40,13 +40,26 @@
 
             <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="subtotal">0.00</strong></div>
             <a href="#" class="small" id="odToggle">Add order discount</a>
-            <div id="odBox" class="input-group input-group-sm my-2 d-none">
-                <select id="odType" class="form-select" style="max-width:110px">
-                    <option value="">None</option><option value="fixed">PHP</option><option value="percent">%</option>
-                </select>
-                <input id="odValue" type="number" min="0" step="0.01" class="form-control" value="0">
+            <div id="odBox" class="my-2 d-none">
+                <div class="input-group input-group-sm">
+                    <select id="odType" class="form-select" style="max-width:120px">
+                        <option value="fixed">₱ Peso</option>
+                        <option value="percent">% Percent</option>
+                    </select>
+                    <span class="input-group-text" id="odPre">₱</span>
+                    <input id="odValue" type="number" min="0" step="0.01" class="form-control" placeholder="0.00">
+                    <span class="input-group-text d-none" id="odSuf">%</span>
+                </div>
+                <div id="odWarn" class="text-danger small d-none"></div>
             </div>
             <div class="d-flex justify-content-between small text-muted"><span>Discount</span><span id="odAmount">0.00</span></div>
+
+            <div class="d-flex justify-content-between small text-muted mt-2">
+                <span>VATable sales</span><span id="vatable">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span id="vatLabel">VAT</span><span id="vatAmount">0.00</span>
+            </div>
 
             <div class="d-flex justify-content-between align-items-center mt-2">
                 <span class="fs-5">Total</span><strong class="fs-2" id="total">0.00</strong>
@@ -78,7 +91,7 @@
             <input id="payAmount" type="number" min="0" step="0.01"
                    class="form-control form-control-lg text-center" placeholder="₱0.00">
             <div class="d-flex justify-content-between small mt-1">
-                <span class="text-muted">Type or tap the bills tendered</span>
+                <span class="text-muted">Type or tap the amount tendered</span>
                 <a href="#" id="payClear">Clear</a>
             </div>
 
@@ -126,6 +139,9 @@ const CHECKOUT_URL = '{{ route('pos.checkout') }}';
 const VOID_URL = '{{ route('pos.void') }}';
 const PRODUCTS = @json($products);
 const CATEGORIES = @json($categories);
+const VAT_RATE = {{ (float) config('vat.rate', 12) }};
+const VAT_INCLUSIVE = {{ config('vat.inclusive', true) ? 'true' : 'false' }};
+const MAX_PERCENT = 100; // keep the same as MAX_PERCENT in CheckoutRequest.php
 const METHODS = { cash: 'Cash', gcash: 'G-Cash', maya: 'Maya', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const BILLS = [10, 20, 50, 100, 200, 300, 400, 500, 1000];
 
@@ -149,19 +165,43 @@ function makeUuid() {
 function discountOf(type, value, amount) {
   value = parseFloat(value) || 0;
   if (type === 'fixed') return r2(Math.min(Math.max(value, 0), amount));
-  if (type === 'percent') return r2(amount * Math.min(Math.max(value, 0), 100) / 100);
+  if (type === 'percent') return r2(amount * Math.min(Math.max(value, 0), MAX_PERCENT) / 100);
   return 0;
 }
 
+// Item discount is PER UNIT (2 jeans with 50 off = 100 off)
 function lineTotal(l) {
-  const gross = r2(l.price * l.qty);
-  return r2(gross - discountOf(l.dtype, l.dvalue, gross));
+  const unit = l.price - discountOf(l.dtype, l.dvalue, l.price);
+  return r2(unit * l.qty);
 }
 
 function totals() {
   const subtotal = r2(cart.reduce((s, l) => s + lineTotal(l), 0));
   const od = discountOf(el('odType').value, el('odValue').value, subtotal);
-  return { subtotal, od, total: r2(subtotal - od) };
+  const base = r2(subtotal - od);
+
+  let vat, total;
+  if (VAT_INCLUSIVE) {
+    total = base;
+    vat = r2(base - base / (1 + VAT_RATE / 100));
+  } else {
+    vat = r2(base * VAT_RATE / 100);
+    total = r2(base + vat);
+  }
+  return { subtotal, od, base, vat, total, vatable: r2(total - vat) };
+}
+
+/* Keeps a typed discount inside its limit. Returns [value, warningText]. */
+function limitDiscount(type, raw, maxAmount) {
+  let v = parseFloat(raw);
+  if (isNaN(v) || v <= 0) return [raw, ''];
+  if (type === 'percent' && v > MAX_PERCENT) {
+    return [String(MAX_PERCENT), 'Discount cannot go above ' + MAX_PERCENT + '%.'];
+  }
+  if (type === 'fixed' && v > maxAmount) {
+    return [maxAmount.toFixed(2), 'Discount cannot be more than ₱' + maxAmount.toFixed(2) + '.'];
+  }
+  return [raw, ''];
 }
 
 /* ---------- Products ---------- */
@@ -207,7 +247,7 @@ function addById(id) {
   if (p.p_quantity < 1) { alert(p.p_name + ' is out of stock.'); return; }
   const found = cart.find(l => l.id === id);
   if (found) { found.qty = Math.min(found.qty + 1, p.p_quantity); }
-  else { cart.push({ id: p.id, name: p.p_name, price: p.selling_price, stock: p.p_quantity, qty: 1, dtype: '', dvalue: 0, showDisc: false }); }
+  else { cart.push({ id: p.id, name: p.p_name, price: p.selling_price, stock: p.p_quantity, qty: 1, dtype: 'fixed', dvalue: '', showDisc: false }); }
   renderCart();
 }
 
@@ -230,16 +270,38 @@ function renderCart() {
         <a href="#" class="small ms-auto" onclick="toggleDisc(${i});return false">Discount</a>
       </div>
       ${l.showDisc ? `
-      <div class="input-group input-group-sm mt-2">
-        <select class="form-select" style="max-width:100px" onchange="cart[${i}].dtype=this.value;update()">
-          <option value="" ${l.dtype === '' ? 'selected' : ''}>None</option>
-          <option value="fixed" ${l.dtype === 'fixed' ? 'selected' : ''}>PHP</option>
-          <option value="percent" ${l.dtype === 'percent' ? 'selected' : ''}>%</option>
+      <div class="small text-muted mt-2">Discount per item</div>
+      <div class="input-group input-group-sm">
+        <select class="form-select" style="max-width:120px" onchange="setItemType(${i}, this.value)">
+          <option value="fixed" ${l.dtype === 'fixed' ? 'selected' : ''}>₱ Peso</option>
+          <option value="percent" ${l.dtype === 'percent' ? 'selected' : ''}>% Percent</option>
         </select>
-        <input type="number" min="0" step="0.01" class="form-control" value="${l.dvalue}"
-               oninput="cart[${i}].dvalue=this.value;update()">
-      </div>` : ''}
+        ${l.dtype === 'fixed' ? '<span class="input-group-text">₱</span>' : ''}
+        <input id="di${i}" type="number" min="0" step="0.01" class="form-control" value="${esc(l.dvalue)}"
+               placeholder="${l.dtype === 'fixed' ? '0.00' : '0'}"
+               oninput="onItemDisc(${i}, this)">
+        ${l.dtype === 'percent' ? '<span class="input-group-text">%</span>' : ''}
+      </div>
+      <div id="dw${i}" class="text-danger small d-none"></div>` : ''}
     </div>`).join('') : '<p class="text-muted mb-0">No items yet. Tap a product to add it.</p>';
+  update();
+}
+
+function setItemType(i, type) {
+  const l = cart[i];
+  l.dtype = type;
+  const [v] = limitDiscount(type, l.dvalue, l.price);
+  l.dvalue = v;
+  renderCart();
+}
+
+function onItemDisc(i, input) {
+  const l = cart[i];
+  const [v, warn] = limitDiscount(l.dtype, input.value, l.price);
+  if (v !== input.value) input.value = v;
+  l.dvalue = v;
+  const w = el('dw' + i);
+  if (w) { w.textContent = warn; w.classList.toggle('d-none', !warn); }
   update();
 }
 
@@ -256,14 +318,35 @@ function update() {
   const t = totals();
   el('subtotal').textContent = t.subtotal.toFixed(2);
   el('odAmount').textContent = t.od.toFixed(2);
+  el('vatable').textContent = t.vatable.toFixed(2);
+  el('vatLabel').textContent = 'VAT (' + VAT_RATE + '%)' + (VAT_INCLUSIVE ? ' included' : '');
+  el('vatAmount').textContent = t.vat.toFixed(2);
   el('total').textContent = t.total.toFixed(2);
   el('charge').textContent = 'Charge ₱' + t.total.toFixed(2);
   el('charge').disabled = cart.length === 0;
 }
 
+function syncOd() {
+  const fixed = el('odType').value === 'fixed';
+  el('odPre').classList.toggle('d-none', !fixed);
+  el('odSuf').classList.toggle('d-none', fixed);
+  el('odValue').placeholder = fixed ? '0.00' : '0';
+  onOdInput();
+}
+
+function onOdInput() {
+  const subtotal = r2(cart.reduce((s, l) => s + lineTotal(l), 0));
+  const input = el('odValue');
+  const [v, warn] = limitDiscount(el('odType').value, input.value, subtotal);
+  if (v !== input.value) input.value = v;
+  el('odWarn').textContent = warn;
+  el('odWarn').classList.toggle('d-none', !warn);
+  update();
+}
+
 el('odToggle').addEventListener('click', e => { e.preventDefault(); el('odBox').classList.toggle('d-none'); });
-el('odType').addEventListener('change', update);
-el('odValue').addEventListener('input', update);
+el('odType').addEventListener('change', syncOd);
+el('odValue').addEventListener('input', onOdInput);
 
 /* ---------- Void ---------- */
 function openVoid(i) {
@@ -339,8 +422,9 @@ function setPayMethod(m) {
   renderDiff();
 }
 
+// A bill shortcut REPLACES the amount (it no longer adds to it)
 function addBill(b) {
-  pay.amount = r2((parseFloat(pay.amount) || 0) + b).toFixed(2);
+  pay.amount = r2(b).toFixed(2);
   el('payAmount').value = pay.amount;
   payFail('');
   renderDiff();
@@ -418,14 +502,15 @@ el('proceed').addEventListener('click', async () => {
   if (paid + 0.009 < t.total) return payFail('Payment received is less than the amount payable.');
 
   el('proceed').disabled = true;
+  const odValue = parseFloat(el('odValue').value) || 0;
   const payload = {
     client_uuid: uuid,
-    items: cart.map(l => ({
-      product_id: l.id, quantity: l.qty,
-      discount_type: l.dtype || null, discount_value: parseFloat(l.dvalue) || 0,
-    })),
-    order_discount_type: el('odType').value || null,
-    order_discount_value: parseFloat(el('odValue').value) || 0,
+    items: cart.map(l => {
+      const v = parseFloat(l.dvalue) || 0;
+      return { product_id: l.id, quantity: l.qty, discount_type: v > 0 ? l.dtype : null, discount_value: v };
+    }),
+    order_discount_type: odValue > 0 ? el('odType').value : null,
+    order_discount_value: odValue,
     payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null })),
   };
 
@@ -461,14 +546,16 @@ el('newSale').addEventListener('click', () => {
   if (cart.length && !confirm('Clear the current sale?')) return;
   cart = [];
   uuid = makeUuid();
-  el('odType').value = '';
-  el('odValue').value = 0;
+  el('odType').value = 'fixed';
+  el('odValue').value = '';
+  syncOd();
   el('error').classList.add('d-none');
   renderCart();
 });
 
 renderChips();
 renderGrid();
+syncOd();
 renderCart();
 </script>
 @endsection

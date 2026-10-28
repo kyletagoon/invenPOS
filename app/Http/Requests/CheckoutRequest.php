@@ -3,9 +3,14 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class CheckoutRequest extends FormRequest
 {
+    // Highest percent discount allowed on an item or an order.
+    // Change this number if the owner wants a lower limit (for example 50).
+    private const MAX_PERCENT = 100;
+
     public function authorize(): bool
     {
         return true;
@@ -39,6 +44,29 @@ class CheckoutRequest extends FormRequest
             'payments.*.method'       => ['required', 'in:cash,gcash,maya,card,bank_transfer,other'],
             'payments.*.amount'       => ['required', 'numeric', 'min:0.01'],
             'payments.*.reference_no' => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:100'],
+        ];
+    }
+
+    /** Percent discounts cannot go above MAX_PERCENT. */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator) {
+                $max = self::MAX_PERCENT;
+
+                foreach ((array) $this->input('items', []) as $item) {
+                    if (($item['discount_type'] ?? null) === 'percent'
+                        && (float) ($item['discount_value'] ?? 0) > $max) {
+                        $validator->errors()->add('items', "An item discount cannot be more than {$max}%.");
+                        break;
+                    }
+                }
+
+                if ($this->input('order_discount_type') === 'percent'
+                    && (float) $this->input('order_discount_value', 0) > $max) {
+                    $validator->errors()->add('order_discount_value', "The order discount cannot be more than {$max}%.");
+                }
+            },
         ];
     }
 
