@@ -7,6 +7,11 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
+@php
+    $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
+    $pendingRequests = $isAdminUser ? \App\Models\StockRequest::where('status', 'pending')->count() : 0;
+    $showBell = auth()->check() && ! auth()->user()->must_change_password;
+@endphp
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
     <div class="container">
         <a class="navbar-brand" href="{{ route('dashboard') }}">InvenPOS</a>
@@ -20,6 +25,20 @@
                 <a class="nav-link" href="{{ route('pos.index') }}">POS</a>
                 <a class="nav-link" href="{{ route('categories.index') }}">Categories</a>
                 <a class="nav-link" href="{{ route('low-stock.index') }}">Low Stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif</a>
+
+                <div class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                        Stock @if ($pendingRequests > 0)<span class="badge bg-warning text-dark">{{ $pendingRequests }}</span>@endif
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{{ route('stock-requests.index') }}">
+                            {{ $isAdminUser ? 'Approvals' : 'My requests' }}
+                            @if ($pendingRequests > 0)<span class="badge bg-warning text-dark">{{ $pendingRequests }}</span>@endif
+                        </a></li>
+                        <li><a class="dropdown-item" href="{{ route('damaged.index') }}">Damaged products</a></li>
+                    </ul>
+                </div>
+
                 @role('admin')
                 <a class="nav-link" href="{{ route('reports.index') }}">Reports</a>
                 @endrole
@@ -27,6 +46,24 @@
                     <a class="nav-link" href="{{ route('admin.users.index') }}">Employees</a>
                 @endrole
             </div>
+
+            @if ($showBell)
+            <div class="dropdown me-3" id="bellWrap">
+                <button type="button" id="bellBtn" class="btn btn-dark position-relative rounded-circle p-0 d-flex align-items-center justify-content-center"
+                        style="width:40px;height:40px" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Notifications">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                        <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zm.995-14.901a1 1 0 1 0-1.99 0A5.002 5.002 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901z"/>
+                    </svg>
+                    <span id="bellBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:370px;max-width:92vw">
+                    <div class="px-3 py-2 border-bottom"><strong class="fs-5">Notifications</strong></div>
+                    <div id="bellList" style="max-height:420px;overflow-y:auto"></div>
+                    <a class="dropdown-item text-center text-primary py-2 border-top" href="{{ route('low-stock.index') }}">See all low stock</a>
+                </div>
+            </div>
+            @endif
+
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
@@ -40,5 +77,76 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+@if ($showBell)
+<script>
+(function () {
+    const URL_LIST = '{{ route('notifications.index') }}';
+    const URL_SEEN = '{{ route('notifications.seen') }}';
+    const CSRF = '{{ csrf_token() }}';
+    const wrap = document.getElementById('bellWrap');
+    const badge = document.getElementById('bellBadge');
+    const list = document.getElementById('bellList');
+
+    const ICONS = {
+        low:      { bg: '#dc3545', glyph: '!' },
+        pending:  { bg: '#f0ad00', glyph: '…' },
+        approved: { bg: '#198754', glyph: '✓' },
+        rejected: { bg: '#6c757d', glyph: '✕' },
+    };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    let data = { unread: 0, items: [] };
+
+    function setBadge(n) {
+        badge.textContent = n > 9 ? '9+' : n;
+        badge.classList.toggle('d-none', n < 1);
+    }
+
+    function render() {
+        if (!data.items.length) {
+            list.innerHTML = '<div class="text-center text-muted py-4">No notifications.</div>';
+            return;
+        }
+        list.innerHTML = data.items.map(i => {
+            const ic = ICONS[i.type] || ICONS.low;
+            return `
+            <a href="${esc(i.url)}" class="dropdown-item d-flex gap-2 align-items-start py-2 text-wrap">
+                <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
+                      style="width:44px;height:44px;background:${ic.bg}">${ic.glyph}</span>
+                <span class="flex-grow-1">
+                    <span class="d-block ${i.unread ? 'fw-bold' : ''}">${esc(i.title)}</span>
+                    <span class="d-block small text-muted">${esc(i.body)}</span>
+                    <span class="d-block small ${i.unread ? 'text-primary fw-semibold' : 'text-muted'}">${esc(i.ago)}</span>
+                </span>
+                ${i.unread ? '<span class="rounded-circle bg-primary flex-shrink-0 mt-2" style="width:10px;height:10px"></span>' : ''}
+            </a>`;
+        }).join('');
+    }
+
+    async function load() {
+        try {
+            const res = await fetch(URL_LIST, { headers: { Accept: 'application/json' } });
+            if (!res.ok) return;
+            data = await res.json();
+            setBadge(data.unread);
+            render();
+        } catch (e) { /* ignore network hiccups */ }
+    }
+
+    wrap.addEventListener('show.bs.dropdown', async () => {
+        render(); // shows what is new, then clears the badge like Facebook
+        try {
+            await fetch(URL_SEEN, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
+            setBadge(0);
+        } catch (e) { /* ignore */ }
+    });
+    wrap.addEventListener('hidden.bs.dropdown', load);
+
+    load();
+    setInterval(load, 30000);
+})();
+</script>
+@endif
 </body>
 </html>

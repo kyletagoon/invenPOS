@@ -4,12 +4,15 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\ForcePasswordController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DailySheetController;
+use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LowStockController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\StockRequestController;
 use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -60,9 +63,23 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
+
+    // Stock requests (employees see their own, admins see all)
+    Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
+
+    // Damaged products received
+    Route::get('/damaged', [DamagedItemController::class, 'index'])->name('damaged.index');
+    Route::post('/damaged', [DamagedItemController::class, 'store'])->name('damaged.store');
+
+    // Notification bell
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/seen', [NotificationController::class, 'seen'])->name('notifications.seen');
 });
 
 Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(function () {
+    Route::patch('/stock-requests/{stockRequest}/approve', [StockRequestController::class, 'approve'])->name('stock-requests.approve');
+    Route::patch('/stock-requests/{stockRequest}/reject', [StockRequestController::class, 'reject'])->name('stock-requests.reject');
+
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet');
