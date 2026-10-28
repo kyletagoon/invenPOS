@@ -27,7 +27,7 @@ class ProductRequest extends FormRequest
             'barcode' => ['nullable', 'string', 'max:50', Rule::unique('products', 'barcode')->ignore($productId)],
             'category_id' => ['nullable', 'exists:categories,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
-            'unit' => ['required', 'string', 'max:20'],
+            'unit' => ['required', 'in:pc,pair,set,bundle,pack'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'p_quantity' => ['required', 'integer', 'min:0'],

@@ -2,6 +2,10 @@
 @section('title', $product->exists ? 'Edit Product' : 'Add Product')
 
 @section('content')
+@php
+    $units = ['pc' => 'Piece (pc)', 'pair' => 'Pair', 'set' => 'Set', 'bundle' => 'Bundle', 'pack' => 'Pack'];
+    $currentUnit = old('unit', in_array($product->unit, array_keys($units)) ? $product->unit : 'pc');
+@endphp
 <div class="mx-auto" style="max-width:640px">
     <h2>{{ $product->exists ? 'Edit Product' : 'Add Product' }}</h2>
 
@@ -61,28 +65,44 @@
 
         <div class="mb-3">
             <label class="form-label">Unit</label>
-            <input type="text" name="unit" class="form-control" value="{{ old('unit', $product->unit) }}" required>
+            <select name="unit" class="form-select" required>
+                @foreach ($units as $value => $label)
+                    <option value="{{ $value }}" @selected($currentUnit === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <div class="form-text">How this item is counted and sold.</div>
         </div>
 
         <div class="row">
             <div class="col-md-6 mb-3">
                 <label class="form-label">Cost price</label>
-                <input type="number" step="0.01" name="cost_price" class="form-control" value="{{ old('cost_price', $product->cost_price ?? 0) }}" required>
+                <input type="number" step="0.01" min="0" name="cost_price" class="form-control" placeholder="0.00"
+                       value="{{ old('cost_price', $product->exists ? $product->cost_price : '') }}" required>
+                <div class="form-text">What the store paid for it.</div>
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label">Selling price</label>
-                <input type="number" step="0.01" name="selling_price" class="form-control" value="{{ old('selling_price', $product->selling_price ?? 0) }}" required>
+                <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
+                       value="{{ old('selling_price', $product->exists ? $product->selling_price : '') }}" required>
+                <div class="form-text">What the customer pays.</div>
             </div>
         </div>
 
         <div class="row">
             <div class="col-md-6 mb-3">
                 <label class="form-label">Quantity</label>
-                <input type="number" name="p_quantity" class="form-control" value="{{ old('p_quantity', $product->p_quantity ?? 0) }}" required>
+                <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many in stock"
+                       value="{{ old('p_quantity', $product->exists ? $product->p_quantity : '') }}" required>
+                @role('admin')
+                @else
+                    <div class="form-text text-warning-emphasis">Quantity changes need an admin's approval.</div>
+                @endrole
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label">Reorder level</label>
-                <input type="number" name="reorder_level" class="form-control" value="{{ old('reorder_level', $product->reorder_level) }}" required>
+                <input type="number" min="0" name="reorder_level" class="form-control" placeholder="5"
+                       value="{{ old('reorder_level', $product->reorder_level) }}" required>
+                <div class="form-text">Low-stock alert starts at this number.</div>
             </div>
         </div>
 
@@ -95,7 +115,7 @@
             <label class="form-label">Photo</label>
             <input type="file" name="image" accept="image/*" class="form-control">
             @if ($product->image_url)
-                <img src="{{ $product->image_url }}" class="mt-2" style="height:80px" alt="">
+                <img src="{{ $product->image_url }}" class="mt-2 rounded" style="height:80px" alt="">
             @endif
         </div>
 
