@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\StockRequest;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+class StockApprovalService
+{
+    /** An employee asks for a stock change. Nothing changes until an admin approves it. */
+    public function submit(Product $product, User $by, int $delta, ?string $reason = null): StockRequest
+    {
+        return StockRequest::create([
+            'product_id'      => $product->id,
+            'requested_by'    => $by->id,
+            'quantity_change' => $delta,
+            'reason'          => $reason,
+            'status'          => StockRequest::PENDING,
+        ]);
+    }
+
+    /** Changes the stock right away and logs it. Used for admins and for approved requests. */
+    public function applyDirect(Product $product, User $by, int $delta, ?string $note = null, ?string $reference = null): void
+    {
+        if ($delta === 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($product, $by, $delta, $note, $reference) {
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+
+            if ($locked->p_quantity + $delta < 0) {
+                throw new RuntimeException("Stock for {$locked->p_name} cannot go below zero.");
+            }
+
+            $locked->increment('p_quantity', $delta);
+
+            StockMovement::create([
+                'product_id'      => $locked->id,
+                'user_id'         => $by->id,
+                // Allowed words in the stock_movements table: purchase (stock in), adjustment (stock out/corrections)
+                'movement_type'   => $delta > 0 ? 'purchase' : 'adjustment',
+                'quantity_change' => $delta,
+                'reference'       => $reference,
+                'notes'           => $note,
+            ]);
+        });
+    }
+
+    public function approve(StockRequest $stockRequest, User $admin): void
+    {
+        DB::transaction(function () use ($stockRequest, $admin) {
+            $r = StockRequest::lockForUpdate()->findOrFail($stockRequest->id);
+
+            if ($r->status !== StockRequest::PENDING) {
+                throw new RuntimeException('This request was already reviewed.');
+            }
+
+            $requester = $r->requester?->name ?? 'unknown';
+            $this->applyDirect(
+                $r->product,
+                $admin,
+                $r->quantity_change,
+                "Approved request #{$r->id} (requested by {$requester}). {$r->reason}",
+                "Request #{$r->id}"
+            );
+
+            $r->update([
+                'status'      => StockRequest::APPROVED,
+                'reviewed_by' => $admin->id,
+                'reviewed_at' => now(),
+            ]);
+        });
+    }
+
+    public function reject(StockRequest $stockRequest, User $admin, ?string $note = null): void
+    {
+        DB::transaction(function () use ($stockRequest, $admin, $note) {
+            $r = StockRequest::lockForUpdate()->findOrFail($stockRequest->id);
+
+            if ($r->status !== StockRequest::PENDING) {
+                throw new RuntimeException('This request was already reviewed.');
+            }
+
+            $r->update([
+                'status'      => StockRequest::REJECTED,
+                'reviewed_by' => $admin->id,
+                'reviewed_at' => now(),
+                'review_note' => $note,
+            ]);
+        });
+    }
+}

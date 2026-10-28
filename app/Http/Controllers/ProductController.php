@@ -6,15 +6,21 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Models\User;
+use App\Services\StockApprovalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use RuntimeException;
 
 class ProductController extends Controller implements HasMiddleware
 {
+    public function __construct(private StockApprovalService $stock) {}
+
     public static function middleware(): array
     {
         return [new Middleware('role:admin', only: ['destroy'])];
@@ -46,9 +52,24 @@ class ProductController extends Controller implements HasMiddleware
 
     public function store(ProductRequest $request): RedirectResponse
     {
-        Product::create($this->dataWithImage($request));
+        $data = $this->dataWithImage($request);
 
-        return redirect()->route('products.index')->with('status', 'Product added.');
+        // The starting quantity goes through the stock rules (approval for employees).
+        $qty = (int) ($data['p_quantity'] ?? 0);
+        $data['p_quantity'] = 0;
+
+        $product = Product::create($data);
+
+        $message = 'Product added.';
+        if ($qty > 0) {
+            try {
+                $message .= $this->changeStock($product, $qty, 'Initial stock');
+            } catch (RuntimeException $e) {
+                return redirect()->route('products.index')->with('error', $e->getMessage());
+            }
+        }
+
+        return redirect()->route('products.index')->with('status', $message);
     }
 
     public function edit(Product $product): View
@@ -62,9 +83,27 @@ class ProductController extends Controller implements HasMiddleware
 
     public function update(ProductRequest $request, Product $product): RedirectResponse
     {
-        $product->update($this->dataWithImage($request, $product));
+        $data = $this->dataWithImage($request, $product);
 
-        return redirect()->route('products.index')->with('status', 'Product updated.');
+        // A changed quantity goes through the stock rules, not straight into the product.
+        $delta = 0;
+        if (array_key_exists('p_quantity', $data)) {
+            $delta = (int) $data['p_quantity'] - (int) $product->p_quantity;
+            unset($data['p_quantity']);
+        }
+
+        $product->update($data);
+
+        $message = 'Product updated.';
+        if ($delta !== 0) {
+            try {
+                $message .= $this->changeStock($product, $delta, 'Quantity edited on the product page');
+            } catch (RuntimeException $e) {
+                return redirect()->route('products.index')->with('error', $e->getMessage());
+            }
+        }
+
+        return redirect()->route('products.index')->with('status', $message);
     }
 
     public function destroy(Product $product): RedirectResponse
@@ -75,6 +114,22 @@ class ProductController extends Controller implements HasMiddleware
         $product->delete();
 
         return redirect()->route('products.index')->with('status', 'Product deleted.');
+    }
+
+    /** Admins change stock at once. Employees send a request for an admin to approve. */
+    private function changeStock(Product $product, int $delta, string $reason): string
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        if ($user->hasRole('admin')) {
+            $this->stock->applyDirect($product, $user, $delta, $reason);
+            return '';
+        }
+
+        $this->stock->submit($product, $user, $delta, $reason);
+
+        return ' The stock change of ' . sprintf('%+d', $delta) . ' was sent to an admin for approval.';
     }
 
     /** Validated data, with an uploaded photo saved to storage and the old photo removed. */
