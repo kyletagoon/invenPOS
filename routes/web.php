@@ -56,6 +56,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports/daily-sheet', [\App\Http\Controllers\DailySheetController::class, 'download'])->name('reports.daily-sheet');
 });
 
 require __DIR__ . '/auth.php';
