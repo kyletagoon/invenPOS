@@ -1,0 +1,265 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Product;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+
+/**
+ * Builds an Excel workbook shaped like the client's daily sheet:
+ * one tab per day (10.18.26), product table on top, cash block below.
+ */
+class DailySheetExport
+{
+    private const MONEY = '#,##0.00';
+    private const MONEY_DASH = '#,##0.00;-#,##0.00;"-"';
+    private const PINK = 'FDE2E2';
+    private const RED = 'C00000';
+
+    public function build(Carbon $from, Carbon $to): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->removeSheetByIndex(0);
+
+        $products = Product::orderBy('p_name')->get();
+        $previousTitle = null;
+
+        foreach (CarbonPeriod::create($from->copy()->startOfDay(), $to->copy()->startOfDay()) as $day) {
+            $day = Carbon::instance($day);
+
+            $sheet = $spreadsheet->createSheet();
+            $sheet->setTitle($day->format('m.d.y'));
+
+            $this->fillDay($sheet, $day, $products, $previousTitle);
+            $previousTitle = $sheet->getTitle();
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
+    }
+
+    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle): void
+    {
+        $start = $day->copy()->startOfDay();
+        $end = $day->copy()->endOfDay();
+
+        // Sold on this day, per product
+        $soldToday = DB::table('sale_items')
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.status', 'completed')
+            ->whereBetween('sales.created_at', [$start, $end])
+            ->groupBy('sale_items.product_id')
+            ->selectRaw('sale_items.product_id as product_id, SUM(sale_items.quantity) as qty, SUM(sale_items.line_total) as total')
+            ->get()
+            ->keyBy('product_id');
+
+        // Sold from the start of this day until now (used to work out OLD STOCK)
+        $soldSince = DB::table('sale_items')
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.status', 'completed')
+            ->where('sales.created_at', '>=', $start)
+            ->groupBy('sale_items.product_id')
+            ->selectRaw('sale_items.product_id as product_id, SUM(sale_items.quantity) as qty')
+            ->get()
+            ->keyBy('product_id');
+
+        // ---- Header row ----
+        $headers = [
+            'A' => 'ITEM DESCRIPTION', 'B' => 'OG PRICE', 'C' => 'SALE PRICE',
+            'D' => 'OLD STOCK', 'E' => 'RECEIVED STOCK', 'F' => 'REMOVED STOCK',
+            'G' => 'TOTAL STOCKS', 'H' => 'QTY SOLD', 'I' => 'STOCK BALANCE',
+            'J' => 'ACTUAL ENDING STOCKS', 'K' => 'AMOUNT SOLD',
+            'L' => 'LESS DISCOUNT', 'M' => 'TOTAL SALES',
+        ];
+
+        foreach ($headers as $col => $text) {
+            $sheet->setCellValue($col . '1', $text);
+        }
+
+        $sheet->getStyle('A1:M1')->applyFromArray([
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(46);
+        $sheet->getStyle('M1')->getFont()->getColor()->setRGB(self::RED);
+
+        // ---- Product rows ----
+        $row = 2;
+        foreach ($products as $product) {
+            $qtySold = (int) ($soldToday[$product->id]->qty ?? 0);
+            $totalSold = (float) ($soldToday[$product->id]->total ?? 0);
+            $price = (float) $product->selling_price;
+            $ogPrice = $product->original_price !== null ? (float) $product->original_price : $price;
+            $oldStock = (int) $product->p_quantity + (int) ($soldSince[$product->id]->qty ?? 0);
+            $discount = max(0, round($qtySold * $price - $totalSold, 2));
+
+            $sheet->setCellValue("A$row", $product->p_name);
+            $sheet->setCellValue("B$row", $ogPrice);
+            if ($price > 0) {
+                $sheet->setCellValue("C$row", $price);
+            }
+            if ($oldStock !== 0) {
+                $sheet->setCellValue("D$row", $oldStock);
+            }
+            // E, F, J stay empty: the client types them
+            $sheet->setCellValue("G$row", "=D$row+E$row-F$row");
+            if ($qtySold > 0) {
+                $sheet->setCellValue("H$row", $qtySold);
+            }
+            $sheet->setCellValue("I$row", "=G$row-H$row");
+            $sheet->setCellValue("K$row", "=H$row*C$row");
+            if ($discount > 0) {
+                $sheet->setCellValue("L$row", $discount);
+            }
+            $sheet->setCellValue("M$row", "=K$row-L$row");
+
+            $row++;
+        }
+
+        $lastProductRow = max(2, $row - 1);
+
+        // One blank row, then the totals row (same as the client's sheet)
+        $totalRow = $lastProductRow + 2;
+        foreach (['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'] as $col) {
+            $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastProductRow})");
+        }
+
+        // ---- Table look ----
+        $sheet->getStyle("A1:M$totalRow")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        // Pink columns: QTY SOLD (H) and TOTAL SALES (M)
+        foreach (['H', 'M'] as $col) {
+            $sheet->getStyle("{$col}1:{$col}$totalRow")->getFill()
+                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::PINK);
+        }
+
+        // Red numbers: TOTAL STOCKS (G) and TOTAL SALES (M)
+        $sheet->getStyle("G2:G$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
+        $sheet->getStyle("M2:M$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
+
+        // Number formats
+        $sheet->getStyle("B2:C$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY);
+        $sheet->getStyle("K2:M$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY_DASH);
+
+        // ---- Cash block (rows match the client's sheet) ----
+        [$cash, $gcash, $other] = $this->paymentTotals($start, $end);
+        [$expenseTotal, $expenseLines] = $this->expenses($day);
+
+        $r = $totalRow + 2;   // Cash on hand
+        $rGcash = $r + 1;
+        $rExpense = $r + 2;
+        $rOpening = $r + 3;
+        $rTotal = $r + 4;
+        $rRemit = $r + 6;
+        $rNext = $r + 7;
+
+        $sheet->setCellValue("A$r", 'Cash on hand');
+        $sheet->setCellValue("A$rGcash", 'GCASH');
+        $sheet->setCellValue("A$rExpense", 'Expense');
+        $sheet->setCellValue("A$rOpening", 'Less: Opening balance');
+        $sheet->setCellValue("A$rTotal", 'Total Sales');
+        $sheet->setCellValue("A$rRemit", 'Remittance');
+        $sheet->setCellValue("A$rNext", 'Opening balance');
+
+        // GCASH row also holds other e-payments (Maya, bank, card)
+        $sheet->setCellValue("B$rGcash", $gcash + $other);
+        $sheet->setCellValue("B$rExpense", $expenseTotal);
+
+        if ($previousTitle) {
+            $sheet->setCellValue("B$rOpening", "='" . $previousTitle . "'!B" . $rNext);
+        } else {
+            $sheet->setCellValue("B$rOpening", 0);
+        }
+
+        $sheet->setCellValue("B$rTotal", "=B$r+B$rGcash+B$rExpense-B$rOpening");
+        $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
+
+        // OVER / SHORT next to Total Sales
+        $sheet->setCellValue("E$rTotal", "=M$totalRow-B$rTotal");
+        $sheet->setCellValue("C$rTotal", "=IF(E$rTotal<0,\"OVER\",IF(E$rTotal>0,\"SHORT\",\"\"))");
+        $sheet->getStyle("E$rTotal")->getFont()->getColor()->setRGB(self::RED);
+        $sheet->getStyle("E$rTotal")->getNumberFormat()->setFormatCode(self::MONEY);
+
+        // Expense list on the right (one line each)
+        $sheet->setCellValue("D$r", 'Expense:');
+        $line = $r;
+        foreach ($expenseLines as $text) {
+            $sheet->setCellValue("F$line", $text);
+            $line++;
+        }
+
+        // Cash note (system figure, to help the cashier count)
+        $sheet->setCellValue("H$r", 'System cash sales: ' . number_format($cash, 2));
+        $sheet->getStyle("H$r")->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
+
+        // Styles of the block
+        $sheet->getStyle("B$r:B$rNext")->getNumberFormat()->setFormatCode(self::MONEY);
+        $sheet->getStyle("B$rTotal")->getFill()
+            ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFF00');
+        $sheet->getStyle("A$rTotal:B$rTotal")->getFont()->setBold(true);
+        $sheet->getStyle("B$rTotal")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("A$rNext:B$rNext")->getFont()->getColor()->setRGB(self::RED);
+        $sheet->getStyle("B$rNext")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_DOUBLE);
+
+        // Sizes
+        $sheet->getColumnDimension('A')->setWidth(26);
+        foreach (range('B', 'M') as $col) {
+            $sheet->getColumnDimension($col)->setWidth(13);
+        }
+        $sheet->freezePane('B2');
+    }
+
+    /** @return array{0: float, 1: float, 2: float} cash, gcash, other e-payments */
+    private function paymentTotals(Carbon $start, Carbon $end): array
+    {
+        $rows = DB::table('payments')
+            ->join('sales', 'sales.id', '=', 'payments.sale_id')
+            ->where('sales.status', 'completed')
+            ->whereBetween('sales.created_at', [$start, $end])
+            ->groupBy(DB::raw('LOWER(payments.m_payment)'))
+            ->selectRaw('LOWER(payments.m_payment) as method, SUM(payments.amount) as total')
+            ->get();
+
+        $cash = $gcash = $other = 0.0;
+
+        foreach ($rows as $row) {
+            $method = (string) $row->method;
+            $total = (float) $row->total;
+
+            if ($method === 'cash') {
+                $cash += $total;
+            } elseif (str_contains($method, 'gcash') || str_contains($method, 'g-cash')) {
+                $gcash += $total;
+            } else {
+                $other += $total;
+            }
+        }
+
+        return [$cash, $gcash, $other];
+    }
+
+    /** @return array{0: float, 1: array<int,string>} total amount, lines like "525 sahod/snack" */
+    private function expenses(Carbon $day): array
+    {
+        $rows = DB::table('expense')
+            ->where('expense_date', $day->toDateString())
+            ->get(['description', 'amount']);
+
+        $lines = $rows
+            ->map(fn ($e) => rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.') . ' ' . $e->description)
+            ->all();
+
+        return [(float) $rows->sum('amount'), $lines];
+    }
+}
