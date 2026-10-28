@@ -1,9 +1,9 @@
 @extends('layouts.bootstrap')
-@section('title', 'Add employee')
+@section('title', 'Add user')
 
 @section('content')
 <div class="mx-auto" style="max-width:480px">
-    <h2>Add employee</h2>
+    <h2>Add user</h2>
 
     <form method="POST" action="{{ route('admin.users.store') }}">
         @csrf
@@ -20,9 +20,28 @@
             @error('username') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
-        <p class="text-muted">A 6-digit PIN will be generated automatically and shown once.</p>
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email') }}" required>
+            @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <div class="form-text">The 6-digit PIN will be sent to this email.</div>
+        </div>
 
-        <button type="submit" class="btn btn-success">Create employee</button>
+        <div class="mb-3">
+            <label class="form-label">Role</label>
+            <select name="role" class="form-select @error('role') is-invalid @enderror" required>
+                <option value="employee" {{ old('role', 'employee') === 'employee' ? 'selected' : '' }}>Employee (Cashier / Staff)</option>
+                <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin (Co-Admin, Full Access)</option>
+            </select>
+            @error('role') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        </div>
+
+        <p class="text-muted small">
+            A 6-digit PIN is generated automatically and emailed. On first sign-in the user must
+            create their own password.
+        </p>
+
+        <button type="submit" class="btn btn-success">Create user</button>
         <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary">Cancel</a>
     </form>
 </div>

@@ -3,8 +3,8 @@
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0">Employees</h2>
-    <a href="{{ route('admin.users.create') }}" class="btn btn-success">Add employee</a>
+    <h2 class="mb-0">Users</h2>
+    <a href="{{ route('admin.users.create') }}" class="btn btn-success">Add user</a>
 </div>
 
 @if (session('status'))
@@ -35,30 +35,38 @@
 
 <table class="table table-striped align-middle">
     <thead>
-        <tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr>
+        <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr>
     </thead>
     <tbody>
         @foreach ($users as $user)
             <tr>
                 <td>{{ $user->name }}</td>
                 <td>{{ $user->username }}</td>
-                <td>{{ ucfirst($user->getRoleNames()->first() ?? '-') }}</td>
+                <td>{{ $user->email ?: '-' }}</td>
+                <td>
+                    <span class="badge {{ $user->hasRole('admin') ? 'bg-dark' : 'bg-info text-dark' }}">
+                        {{ $user->hasRole('admin') ? 'Admin' : 'Employee' }}
+                    </span>
+                </td>
                 <td>
                     <span class="badge {{ $user->is_active ? 'bg-success' : 'bg-secondary' }}">
                         {{ $user->is_active ? 'Active' : 'Inactive' }}
                     </span>
+                    @if ($user->must_change_password)
+                        <span class="badge bg-warning text-dark">Password not set</span>
+                    @endif
                 </td>
                 <td>{{ $user->last_login_at?->format('M d, h:i A') ?? 'Never' }}</td>
                 <td class="text-end">
-                    @unless ($user->hasRole('admin'))
-                        <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" class="d-inline"
-                              onsubmit="return confirm('Generate a new PIN for {{ $user->name }}?')">
-                            @csrf @method('PATCH')
-                            <button class="btn btn-sm btn-outline-primary">Reset PIN</button>
-                        </form>
-                    @endunless
-
                     @if ($user->id !== auth()->id())
+                        @if ($user->email)
+                            <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" class="d-inline"
+                                  onsubmit="return confirm('Generate a new PIN for {{ $user->name }} and email it?')">
+                                @csrf @method('PATCH')
+                                <button class="btn btn-sm btn-outline-primary">Reset PIN</button>
+                            </form>
+                        @endif
+
                         <form method="POST" action="{{ route('admin.users.toggle', $user) }}" class="d-inline">
                             @csrf @method('PATCH')
                             <button class="btn btn-sm btn-outline-secondary">
@@ -66,13 +74,11 @@
                             </button>
                         </form>
 
-                        @unless ($user->hasRole('admin'))
-                            <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline"
-                                  onsubmit="return confirm('Delete {{ $user->name }}? This cannot be undone.')">
-                                @csrf @method('DELETE')
-                                <button class="btn btn-sm btn-outline-danger">Delete</button>
-                            </form>
-                        @endunless
+                        <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline"
+                              onsubmit="return confirm('Delete {{ $user->name }}? This cannot be undone.')">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
                     @endif
                 </td>
             </tr>
