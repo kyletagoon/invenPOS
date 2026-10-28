@@ -1,30 +1,39 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\ForcePasswordController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DailySheetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
 
+// First-login password change (must be logged in, but NOT blocked by the check below)
+Route::middleware('auth')->group(function () {
+    Route::get('/account/password', [ForcePasswordController::class, 'edit'])->name('account.password.edit');
+    Route::put('/account/password', [ForcePasswordController::class, 'update'])->name('account.password.update');
+});
+
 Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware('auth')
+    ->middleware(['auth', EnsurePasswordChanged::class])
     ->name('dashboard');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::middleware(['auth', 'role:admin'])
+Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
@@ -38,9 +47,9 @@ Route::middleware(['auth', 'role:admin'])
 
 Route::get('/ui/{page}', function (string $page) {
     return view('ui.' . $page);
-})->where('page', '[a-z0-9-]+')->middleware('auth');
+})->where('page', '[a-z0-9-]+')->middleware(['auth', EnsurePasswordChanged::class]);
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::resource('products', ProductController::class)->except('show');
     Route::resource('categories', CategoryController::class)->except('show');
 
@@ -53,10 +62,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
 });
 
-Route::middleware(['auth', 'role:admin'])->group(function () {
+Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
-    Route::get('/reports/daily-sheet', [\App\Http\Controllers\DailySheetController::class, 'download'])->name('reports.daily-sheet');
+    Route::get('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet');
 });
 
 require __DIR__ . '/auth.php';
