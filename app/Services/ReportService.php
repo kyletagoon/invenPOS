@@ -2,11 +2,13 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
+use Illuminate\Support\Facades\DB;
 
 class ReportService
 {
@@ -27,12 +29,30 @@ class ReportService
     {
         $sales = $this->completed($from, $to);
 
+        $total = (float) (clone $sales)->sum('sales.total');
+        $vat   = (float) (clone $sales)->sum('sales.vat_amount');
+
+        // What the items cost the store (cost price saved at the time of sale)
+        $cost = (float) $this->items($from, $to)
+            ->selectRaw('COALESCE(SUM(sale_items.unit_cost * sale_items.quantity), 0) as c')
+            ->value('c');
+
+        $expenses = (float) Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+            ->sum('amount');
+
+        $grossProfit = round(($total - $vat) - $cost, 2);
+
         return [
-            'total'        => (float) (clone $sales)->sum('sales.total'),
+            'total'        => $total,
             'transactions' => (clone $sales)->count(),
             'discounts'    => (float) (clone $sales)->sum('sales.discount')
                               + (float) $this->items($from, $to)->sum('sale_items.discount'),
             'units'        => (int) $this->items($from, $to)->sum('sale_items.quantity'),
+            'vat'          => $vat,
+            'cost'         => $cost,
+            'gross_profit' => $grossProfit,
+            'expenses'     => $expenses,
+            'net_profit'   => round($grossProfit - $expenses, 2),
         ];
     }
 
@@ -66,12 +86,36 @@ class ReportService
             ->get();
     }
 
-    public function topProducts(Carbon $from, Carbon $to, int $limit = 5)
+    /** Most bought items. */
+    public function topProducts(Carbon $from, Carbon $to, int $limit = 10)
     {
         return $this->items($from, $to)
             ->selectRaw('sale_items.p_name as name, SUM(sale_items.quantity) as units, SUM(sale_items.line_total) as revenue')
             ->groupBy('sale_items.p_name')
             ->orderByDesc('units')
+            ->limit($limit)
+            ->get();
+    }
+
+    /** Most bought categories. */
+    public function topCategories(Carbon $from, Carbon $to, int $limit = 5)
+    {
+        return $this->items($from, $to)
+            ->leftJoin('products', 'products.id', '=', 'sale_items.product_id')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->selectRaw("COALESCE(categories.category_name, 'Uncategorized') as name, SUM(sale_items.quantity) as units, SUM(sale_items.line_total) as revenue")
+            ->groupBy(DB::raw("COALESCE(categories.category_name, 'Uncategorized')"))
+            ->orderByDesc('units')
+            ->limit($limit)
+            ->get();
+    }
+
+    /** Expenses in the range, newest first. */
+    public function expenseList(Carbon $from, Carbon $to, int $limit = 10)
+    {
+        return Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+            ->orderByDesc('expense_date')
+            ->orderByDesc('id')
             ->limit($limit)
             ->get();
     }

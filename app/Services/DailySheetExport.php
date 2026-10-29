@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Models\Sale;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * Builds an Excel workbook shaped like the client's daily sheet:
- * one tab per day (10.18.26), product table on top, cash block below.
+ * one tab per day (10.18.26), product table on top, cash block below,
+ * plus one last tab "Sales list" with every receipt in the range.
  */
 class DailySheetExport
 {
@@ -41,9 +43,75 @@ class DailySheetExport
             $previousTitle = $sheet->getTitle();
         }
 
+        $this->addSalesList($spreadsheet->createSheet(), $from, $to);
+
         $spreadsheet->setActiveSheetIndex(0);
 
         return $spreadsheet;
+    }
+
+    /** The last tab: one row per receipt in the range. */
+    private function addSalesList(Worksheet $sheet, Carbon $from, Carbon $to): void
+    {
+        $sheet->setTitle('Sales list');
+
+        $headers = ['Receipt', 'Date', 'Cashier', 'Status', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments'];
+        foreach ($headers as $i => $text) {
+            $sheet->setCellValue([$i + 1, 1], $text);
+        }
+
+        $sheet->getStyle('A1:I1')->applyFromArray([
+            'font' => ['bold' => true],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+
+        $sales = Sale::with(['cashier', 'payments'])
+            ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
+            ->orderBy('created_at')
+            ->get();
+
+        $row = 2;
+        foreach ($sales as $s) {
+            $payments = $s->payments->map(function ($p) {
+                $label = ucfirst(str_replace('_', ' ', $p->m_payment));
+                $ref = $p->reference_no ? ' (' . $p->reference_no . ')' : '';
+
+                return $label . ': ' . number_format((float) $p->amount, 2) . $ref;
+            })->implode('; ');
+
+            $sheet->setCellValue("A$row", $s->receipt_no);
+            $sheet->setCellValue("B$row", $s->created_at->format('Y-m-d h:i A'));
+            $sheet->setCellValue("C$row", $s->cashier->name ?? '');
+            $sheet->setCellValue("D$row", ucfirst((string) $s->status));
+            $sheet->setCellValue("E$row", (float) $s->subtotal);
+            $sheet->setCellValue("F$row", (float) $s->discount);
+            $sheet->setCellValue("G$row", (float) ($s->vat_amount ?? 0));
+            $sheet->setCellValue("H$row", (float) $s->total);
+            $sheet->setCellValue("I$row", $payments);
+            $row++;
+        }
+
+        $last = max(2, $row - 1);
+
+        // Totals only count completed sales
+        $totalRow = $last + 2;
+        $sheet->setCellValue("A$totalRow", 'TOTAL (completed sales only)');
+        foreach (['E', 'F', 'G', 'H'] as $col) {
+            $sheet->setCellValue("$col$totalRow", "=SUMIF(D2:D$last,\"Completed\",{$col}2:{$col}$last)");
+        }
+        $sheet->getStyle("A$totalRow:I$totalRow")->getFont()->setBold(true);
+
+        $sheet->getStyle("A1:I$last")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("E2:H$totalRow")->getNumberFormat()->setFormatCode(self::MONEY);
+
+        $widths = ['A' => 14, 'B' => 20, 'C' => 24, 'D' => 12, 'E' => 13, 'F' => 13, 'G' => 13, 'H' => 13, 'I' => 50];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $sheet->freezePane('A2');
     }
 
     private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle): void
@@ -169,8 +237,8 @@ class DailySheetExport
         $sheet->setCellValue("A$rExpense", 'Expense');
         $sheet->setCellValue("A$rOpening", 'Less: Opening balance');
         $sheet->setCellValue("A$rTotal", 'Total Sales');
-        $sheet->setCellValue("A$rRemit", 'Remittance');
-        $sheet->setCellValue("A$rNext", 'Opening balance');
+        $sheet->setCellValue("A$rRemit", 'remittance');
+        $sheet->setCellValue("A$rNext", 'opening balance');
 
         // GCASH row also holds other e-payments (Maya, bank, card)
         $sheet->setCellValue("B$rGcash", $gcash + $other);

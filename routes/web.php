@@ -6,6 +6,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DailySheetController;
 use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
@@ -67,7 +68,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // Stock requests (employees see their own, admins see all)
     Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
 
-    // Damaged products received
+    // Damaged products
     Route::get('/damaged', [DamagedItemController::class, 'index'])->name('damaged.index');
     Route::post('/damaged', [DamagedItemController::class, 'store'])->name('damaged.store');
 
@@ -79,6 +80,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
 Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(function () {
     Route::patch('/stock-requests/{stockRequest}/approve', [StockRequestController::class, 'approve'])->name('stock-requests.approve');
     Route::patch('/stock-requests/{stockRequest}/reject', [StockRequestController::class, 'reject'])->name('stock-requests.reject');
+
+    Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+    Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+    Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');

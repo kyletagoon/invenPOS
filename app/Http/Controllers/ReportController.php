@@ -15,15 +15,17 @@ class ReportController extends Controller
         [$from, $to] = $this->range($request);
 
         return view('reports.index', [
-            'from'     => $from,
-            'to'       => $to,
-            'summary'  => $reports->summary($from, $to),
-            'daily'    => $reports->dailySales($from, $to),
-            'staff'    => $reports->byStaff($from, $to),
-            'payments' => $reports->paymentTotals($from, $to),
-            'top'      => $reports->topProducts($from, $to),
-            'week'     => $reports->lastDays(7),
-            'voids'    => VoidLog::with('user')->whereBetween('created_at', [$from, $to])->latest('created_at')->limit(50)->get(),
+            'from'          => $from,
+            'to'            => $to,
+            'summary'       => $reports->summary($from, $to),
+            'daily'         => $reports->dailySales($from, $to),
+            'staff'         => $reports->byStaff($from, $to),
+            'payments'      => $reports->paymentTotals($from, $to),
+            'top'           => $reports->topProducts($from, $to),
+            'topCategories' => $reports->topCategories($from, $to),
+            'expenseList'   => $reports->expenseList($from, $to),
+            'week'          => $reports->lastDays(7),
+            'voids'         => VoidLog::with('user')->whereBetween('created_at', [$from, $to])->latest('created_at')->limit(50)->get(),
         ]);
     }
 
@@ -41,7 +43,7 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($sales) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'Total', 'Payments']);
+            fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments']);
             foreach ($sales as $s) {
                 fputcsv($out, [
                     $s->receipt_no,
@@ -49,6 +51,7 @@ class ReportController extends Controller
                     $s->cashier->name ?? '',
                     $s->subtotal,
                     $s->discount,
+                    $s->vat_amount,
                     $s->total,
                     $s->payments->map(fn ($p) => $p->m_payment . ': ' . $p->amount . ($p->reference_no ? ' (' . $p->reference_no . ')' : ''))->implode('; '),
                 ]);
