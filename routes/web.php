@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\ForcePasswordController;
 use App\Http\Controllers\CategoryController;
@@ -71,6 +72,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // Damaged products
     Route::get('/damaged', [DamagedItemController::class, 'index'])->name('damaged.index');
     Route::post('/damaged', [DamagedItemController::class, 'store'])->name('damaged.store');
+
+    // Activity (employees see their own, admins can pick anyone)
+    Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');
 
     // Notification bell
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

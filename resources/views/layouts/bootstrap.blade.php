@@ -39,6 +39,8 @@
                     </ul>
                 </div>
 
+                <a class="nav-link" href="{{ route('activity.index') }}">{{ $isAdminUser ? 'Activity' : 'My activity' }}</a>
+
                 @role('admin')
                 <a class="nav-link" href="{{ route('reports.index') }}">Reports</a>
                 @endrole
