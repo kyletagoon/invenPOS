@@ -14,20 +14,18 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
 
-<form method="GET" action="{{ route('products.index') }}" class="row g-2 mb-3">
-    <div class="col-md-5">
-        <input type="text" name="q" class="form-control" value="{{ request('q') }}" placeholder="Search name, SKU, barcode">
+<form method="GET" action="{{ route('products.index') }}" class="row g-2 mb-3" id="filterForm">
+    <div class="col-md-7">
+        <input type="text" name="q" id="searchBox" class="form-control" value="{{ request('q') }}"
+               placeholder="Search name, SKU, barcode" autocomplete="off">
     </div>
-    <div class="col-md-4">
-        <select name="category" class="form-select">
+    <div class="col-md-5">
+        <select name="category" class="form-select" onchange="this.form.submit()">
             <option value="">All categories</option>
             @foreach ($categories as $category)
                 <option value="{{ $category->id }}" @selected(request('category') == $category->id)>{{ $category->category_name }}</option>
             @endforeach
         </select>
-    </div>
-    <div class="col-md-3">
-        <button type="submit" class="btn btn-primary w-100">Filter</button>
     </div>
 </form>
 
@@ -80,4 +78,19 @@
 </table>
 
 {{ $products->links() }}
+
+<script>
+    // Search as you type: wait a moment after the last key, then reload the list.
+    (function () {
+        const box = document.getElementById('searchBox');
+        const form = document.getElementById('filterForm');
+        let timer;
+        box.addEventListener('input', () => {
+            clearTimeout(timer);
+            timer = setTimeout(() => form.submit(), 500);
+        });
+        // Keep typing where you left off after the page reloads
+        if (box.value) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+    })();
+</script>
 @endsection
