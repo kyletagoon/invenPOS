@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,7 +15,20 @@ class ProductRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['is_active' => $this->boolean('is_active')]);
+        /** @var User|null $user */
+        $user = $this->user();
+
+        $this->merge([
+            'is_active' => $this->boolean('is_active'),
+            'unit'      => 'pc', // the store sells everything by the piece
+        ]);
+
+        // Only admins can set the reorder level. Employees keep the current value (or 5 for a new product).
+        if (! $user || ! $user->hasRole('admin')) {
+            $this->merge([
+                'reorder_level' => $this->route('product')?->reorder_level ?? 5,
+            ]);
+        }
     }
 
     public function rules(): array
@@ -27,7 +41,7 @@ class ProductRequest extends FormRequest
             'barcode' => ['nullable', 'string', 'max:50', Rule::unique('products', 'barcode')->ignore($productId)],
             'category_id' => ['nullable', 'exists:categories,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
-            'unit' => ['required', 'in:pc,pair,set,bundle,pack'],
+            'unit' => ['required', 'in:pc'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],
             'p_quantity' => ['required', 'integer', 'min:0'],

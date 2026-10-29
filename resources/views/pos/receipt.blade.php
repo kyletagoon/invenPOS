@@ -51,7 +51,7 @@
     @foreach ($sale->items as $item)
         <div>{{ $item->p_name }}</div>
         <div class="line">
-            <span>{{ $item->quantity }} pcs x ₱{{ number_format($item->unit_price, 2) }}</span>
+            <span>{{ $item->quantity }} {{ $item->quantity == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
             <span>₱{{ number_format($item->quantity * $item->unit_price, 2) }}</span>
         </div>
         @if ($item->discount > 0)

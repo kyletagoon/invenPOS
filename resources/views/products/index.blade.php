@@ -56,7 +56,7 @@
                 <td>{{ $product->category?->category_name ?? '-' }}</td>
                 <td>₱{{ number_format($product->selling_price, 2) }}</td>
                 <td>
-                    {{ $product->p_quantity }} {{ $product->unit }}
+                    {{ $product->p_quantity }} {{ $product->p_quantity == 1 ? 'pc' : 'pcs' }}
                     @if ($product->p_quantity <= $product->reorder_level)
                         <span class="badge bg-danger">{{ $product->p_quantity < 1 ? 'Out' : 'Low' }}</span>
                     @endif
