@@ -2,10 +2,6 @@
 @section('title', $product->exists ? 'Edit Product' : 'Add Product')
 
 @section('content')
-@php
-    $units = ['pc' => 'Piece (pc)', 'pair' => 'Pair', 'set' => 'Set', 'bundle' => 'Bundle', 'pack' => 'Pack'];
-    $currentUnit = old('unit', in_array($product->unit, array_keys($units)) ? $product->unit : 'pc');
-@endphp
 <div class="mx-auto" style="max-width:640px">
     <h2>{{ $product->exists ? 'Edit Product' : 'Add Product' }}</h2>
 
@@ -63,16 +59,6 @@
             </div>
         </div>
 
-        <div class="mb-3">
-            <label class="form-label">Unit</label>
-            <select name="unit" class="form-select" required>
-                @foreach ($units as $value => $label)
-                    <option value="{{ $value }}" @selected($currentUnit === $value)>{{ $label }}</option>
-                @endforeach
-            </select>
-            <div class="form-text">How this item is counted and sold.</div>
-        </div>
-
         <div class="row">
             <div class="col-md-6 mb-3">
                 <label class="form-label">Cost price</label>
@@ -90,8 +76,8 @@
 
         <div class="row">
             <div class="col-md-6 mb-3">
-                <label class="form-label">Quantity</label>
-                <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many in stock"
+                <label class="form-label">Quantity (pieces)</label>
+                <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many pieces in stock"
                        value="{{ old('p_quantity', $product->exists ? $product->p_quantity : '') }}" required>
                 @role('admin')
                 @else
@@ -100,9 +86,14 @@
             </div>
             <div class="col-md-6 mb-3">
                 <label class="form-label">Reorder level</label>
-                <input type="number" min="0" name="reorder_level" class="form-control" placeholder="5"
-                       value="{{ old('reorder_level', $product->reorder_level) }}" required>
-                <div class="form-text">Low-stock alert starts at this number.</div>
+                @role('admin')
+                    <input type="number" min="0" name="reorder_level" class="form-control" placeholder="5"
+                           value="{{ old('reorder_level', $product->reorder_level) }}" required>
+                    <div class="form-text">Low-stock alert starts at this many pieces.</div>
+                @else
+                    <input type="number" class="form-control" value="{{ $product->reorder_level ?? 5 }}" readonly disabled>
+                    <div class="form-text">Only an admin can change this.</div>
+                @endrole
             </div>
         </div>
 
@@ -122,6 +113,7 @@
         <div class="form-check mb-3">
             <input type="checkbox" name="is_active" value="1" id="is_active" class="form-check-input" @checked(old('is_active', $product->is_active))>
             <label class="form-check-label" for="is_active">Active</label>
+            <div class="form-text">Untick when this item is finished. Inactive products leave the POS and the low-stock alerts.</div>
         </div>
 
         <button type="submit" class="btn btn-success">Save</button>
