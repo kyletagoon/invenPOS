@@ -2,9 +2,12 @@
 @section('title', 'Sales & Reports')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <h2 class="mb-0">Sales &amp; Reports</h2>
-    <a href="{{ route('reports.export', request()->query()) }}" class="btn btn-dark">Export report (CSV)</a>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ route('expenses.index') }}" class="btn btn-outline-dark">Expenses</a>
+        <a href="{{ route('reports.daily-sheet', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="btn btn-success">Export Reports</a>
+    </div>
 </div>
 
 <form method="GET" class="row g-2 align-items-end mb-2">
@@ -24,7 +27,7 @@
     <a class="btn btn-outline-secondary btn-sm" href="{{ route('reports.index', ['from' => now()->startOfMonth()->format('Y-m-d'), 'to' => now()->format('Y-m-d')]) }}">This month</a>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
         <div class="text-muted small">Total sales</div>
         <div class="fs-4 fw-bold">PHP {{ number_format($summary['total'], 2) }}</div>
@@ -35,11 +38,34 @@
     </div></div></div>
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
         <div class="text-muted small">Products sold</div>
-        <div class="fs-4 fw-bold">{{ $summary['units'] }} <small class="text-muted">units</small></div>
+        <div class="fs-4 fw-bold">{{ $summary['units'] }} <small class="text-muted">{{ $summary['units'] == 1 ? 'pc' : 'pcs' }}</small></div>
     </div></div></div>
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
         <div class="text-muted small">Discounts given</div>
         <div class="fs-4 fw-bold">PHP {{ number_format($summary['discounts'], 2) }}</div>
+    </div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Gross profit</div>
+        <div class="fs-4 fw-bold {{ $summary['gross_profit'] < 0 ? 'text-danger' : 'text-success' }}">PHP {{ number_format($summary['gross_profit'], 2) }}</div>
+        <div class="text-muted small">Sales without VAT − cost of items</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Expenses</div>
+        <div class="fs-4 fw-bold">PHP {{ number_format($summary['expenses'], 2) }}</div>
+        <div class="text-muted small"><a href="{{ route('expenses.index', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">View or add</a></div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Net profit</div>
+        <div class="fs-4 fw-bold {{ $summary['net_profit'] < 0 ? 'text-danger' : 'text-success' }}">PHP {{ number_format($summary['net_profit'], 2) }}</div>
+        <div class="text-muted small">Gross profit − expenses</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">VAT collected</div>
+        <div class="fs-4 fw-bold">PHP {{ number_format($summary['vat'], 2) }}</div>
+        <div class="text-muted small">Included in total sales</div>
     </div></div></div>
 </div>
 
@@ -53,7 +79,7 @@
 
 <div class="row g-3">
     <div class="col-lg-6">
-        <div class="card"><div class="card-body">
+        <div class="card mb-3"><div class="card-body">
             <h5>Sales by date</h5>
             <table class="table table-sm mb-0">
                 <thead><tr><th>Date</th><th>Transactions</th><th class="text-end">Total</th></tr></thead>
@@ -66,7 +92,29 @@
                 </tbody>
             </table>
         </div></div>
+
+        <div class="card"><div class="card-body">
+            <div class="d-flex justify-content-between">
+                <h5>Expenses</h5>
+                <a href="{{ route('expenses.index', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="small">Manage</a>
+            </div>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Date</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
+                <tbody>
+                    @forelse ($expenseList as $e)
+                        <tr>
+                            <td>{{ $e->expense_date->format('M d') }}</td>
+                            <td>{{ $e->description }} @if ($e->expense_category)<span class="text-muted small">({{ $e->expense_category }})</span>@endif</td>
+                            <td class="text-end">{{ number_format($e->amount, 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3" class="text-muted">No expenses in this range.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div></div>
     </div>
+
     <div class="col-lg-6">
         <div class="card mb-3"><div class="card-body">
             <h5>Sales by staff</h5>
@@ -93,13 +141,26 @@
                 </tbody>
             </table>
         </div></div>
-        <div class="card"><div class="card-body">
-            <h5>Top products</h5>
+        <div class="card mb-3"><div class="card-body">
+            <h5>Most bought items</h5>
             <table class="table table-sm mb-0">
-                <thead><tr><th>Product</th><th>Units</th><th class="text-end">Revenue</th></tr></thead>
+                <thead><tr><th>Product</th><th>Pieces</th><th class="text-end">Revenue</th></tr></thead>
                 <tbody>
                     @forelse ($top as $t)
                         <tr><td>{{ $t->name }}</td><td>{{ $t->units }}</td><td class="text-end">{{ number_format($t->revenue, 2) }}</td></tr>
+                    @empty
+                        <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div></div>
+        <div class="card"><div class="card-body">
+            <h5>Most bought categories</h5>
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Category</th><th>Pieces</th><th class="text-end">Revenue</th></tr></thead>
+                <tbody>
+                    @forelse ($topCategories as $c)
+                        <tr><td>{{ $c->name }}</td><td>{{ $c->units }}</td><td class="text-end">{{ number_format($c->revenue, 2) }}</td></tr>
                     @empty
                         <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
                     @endforelse
