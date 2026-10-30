@@ -27,15 +27,11 @@
             <input type="text" name="p_name" class="form-control" value="{{ old('p_name', $product->p_name) }}" required>
         </div>
 
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label">SKU (leave blank to auto-generate)</label>
-                <input type="text" name="sku" class="form-control" value="{{ old('sku', $product->sku) }}">
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Barcode</label>
-                <input type="text" name="barcode" class="form-control" value="{{ old('barcode', $product->barcode) }}">
-            </div>
+        <div class="mb-3">
+            <label class="form-label">SKU</label>
+            <input type="text" name="sku" class="form-control" value="{{ old('sku', $product->sku) }}"
+                   placeholder="Leave blank to generate one automatically">
+            <div class="form-text">This is the code inside the QR label.</div>
         </div>
 
         <div class="row">
