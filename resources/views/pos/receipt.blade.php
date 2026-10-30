@@ -25,6 +25,11 @@
     $vatRate   = (float) ($sale->vat_rate ?? 0);
     $vatAmount = (float) ($sale->vat_amount ?? 0);
     $vatable   = round((float) $sale->total - $vatAmount, 2);
+
+    // Exchange: returned lines have a negative quantity
+    $credit     = abs((float) $sale->items->where('quantity', '<', 0)->sum('line_total'));
+    $isExchange = $credit > 0;
+    $subtotalShown = $isExchange ? round((float) $sale->subtotal + $credit, 2) : (float) $sale->subtotal;
 @endphp
 
 <div class="receipt mx-auto bg-white p-3" style="max-width:380px">
@@ -43,30 +48,38 @@
     Receipt No.: {{ $sale->receipt_no }}<br>
     {{ $sale->created_at->format('d/m/Y h:i:s a') }}<br>
     Cashier: {{ $sale->cashier->name ?? '-' }}
-    @if ($sale->exchangeOf)
-        <br>Exchange for: {{ $sale->exchangeOf->receipt_no }}
+    @if ($isExchange && $sale->exchangeOf)
+        <br><strong>EXCHANGE</strong> for: {{ $sale->exchangeOf->receipt_no }}
     @endif
     <div class="sep"></div>
 
     @foreach ($sale->items as $item)
-        <div>{{ $item->p_name }}</div>
-        <div class="line">
-            <span>{{ $item->quantity }} {{ $item->quantity == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
-            <span>₱{{ number_format($item->quantity * $item->unit_price, 2) }}</span>
-        </div>
-        @if ($item->discount > 0)
-            <div class="line"><span>&nbsp;&nbsp;Discount</span><span>-₱{{ number_format($item->discount, 2) }}</span></div>
+        @if ($item->quantity < 0)
+            <div>Returned: {{ $item->p_name }}</div>
+            <div class="line">
+                <span>{{ abs($item->quantity) }} {{ abs($item->quantity) == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
+                <span>-₱{{ number_format(abs($item->line_total), 2) }}</span>
+            </div>
+        @else
+            <div>{{ $item->p_name }}</div>
+            <div class="line">
+                <span>{{ $item->quantity }} {{ $item->quantity == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
+                <span>₱{{ number_format($item->quantity * $item->unit_price, 2) }}</span>
+            </div>
+            @if ($item->discount > 0)
+                <div class="line"><span>&nbsp;&nbsp;Discount</span><span>-₱{{ number_format($item->discount, 2) }}</span></div>
+            @endif
         @endif
     @endforeach
 
     <div class="sep"></div>
-    <div>Items count: {{ $sale->items->sum('quantity') }}</div>
-    <div class="line"><span>Subtotal</span><span>₱{{ number_format($sale->subtotal, 2) }}</span></div>
+    <div>Items count: {{ $sale->items->where('quantity', '>', 0)->sum('quantity') }}</div>
+    <div class="line"><span>Subtotal</span><span>₱{{ number_format($subtotalShown, 2) }}</span></div>
     @if ($sale->discount > 0)
         <div class="line"><span>Order discount</span><span>-₱{{ number_format($sale->discount, 2) }}</span></div>
     @endif
-    @if ($sale->exchange_credit > 0)
-        <div class="line"><span>Exchange credit</span><span>-₱{{ number_format($sale->exchange_credit, 2) }}</span></div>
+    @if ($isExchange)
+        <div class="line"><span>Exchange credit</span><span>-₱{{ number_format($credit, 2) }}</span></div>
     @endif
     <div class="line" style="font-size:18px;font-weight:bold">
         <span>TOTAL:</span><span>₱{{ number_format($sale->total, 2) }}</span>
@@ -99,8 +112,9 @@
 
     <div class="sep"></div>
     <div class="center">
-        <svg id="barcode"></svg><br>
-        <small>{{ $sale->receipt_no }}</small>
+        {!! \App\Services\QrCode::svg($sale->receipt_no, 110) !!}<br>
+        <small>{{ $sale->receipt_no }}</small><br>
+        <small>Scan for exchange</small>
     </div>
 
     <div class="sep"></div>
@@ -121,11 +135,4 @@
     <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
     <a class="btn btn-success" href="{{ route('pos.index') }}">New sale</a>
 </div>
-
-<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-<script>
-    if (window.JsBarcode) {
-        JsBarcode('#barcode', @json($sale->receipt_no), { format: 'CODE128', displayValue: false, height: 45, width: 1.6, margin: 0 });
-    }
-</script>
 @endsection

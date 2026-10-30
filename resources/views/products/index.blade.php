@@ -60,6 +60,7 @@
                     @endif
                 </td>
                 <td class="text-end">
+                    <a href="{{ route('products.label', $product) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Label</a>
                     <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                     @role('admin')
                         <form method="POST" action="{{ route('products.destroy', $product) }}" class="d-inline"
