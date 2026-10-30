@@ -9,6 +9,7 @@ use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExchangeController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
@@ -57,6 +58,7 @@ Route::get('/ui/{page}', function (string $page) {
 
 Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::resource('products', ProductController::class)->except('show');
+    Route::get('/products/{product}/label', [LabelController::class, 'show'])->name('products.label');
     Route::resource('categories', CategoryController::class)->except('show');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
