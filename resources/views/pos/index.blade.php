@@ -20,8 +20,12 @@
     <!-- Products -->
     <div class="col-lg-7">
         <div class="card"><div class="card-body">
-            <input id="search" class="form-control form-control-lg mb-2" autofocus
-                   placeholder="Search products or SKU, or scan a barcode and press Enter">
+            <div class="input-group input-group-lg mb-1">
+                <input id="search" class="form-control" autofocus
+                       placeholder="Search products or SKU, or scan a barcode and press Enter">
+                <button type="button" class="btn btn-dark" id="scanBtn">Scan</button>
+            </div>
+            <div id="scanNote" class="small mb-2" style="min-height:1.25rem"></div>
             <div id="chips" class="d-flex flex-wrap gap-2 mb-3"></div>
             <div id="grid" class="row g-2"></div>
         </div></div>
@@ -539,6 +543,40 @@ el('search').addEventListener('keydown', e => {
   const exactMatch = PRODUCTS.find(p => (p.barcode || '').toLowerCase() === q || (p.sku || '').toLowerCase() === q);
   const list = exactMatch ? [exactMatch] : filtered();
   if (list.length === 1) { addById(list[0].id); e.target.value = ''; renderGrid(); }
+});
+
+/* ---------- Camera scan ---------- */
+let scanNoteTimer = null;
+function showScanNote(msg, ok) {
+  const n = el('scanNote');
+  n.textContent = msg;
+  n.className = 'small mb-2 ' + (ok ? 'text-success' : 'text-danger');
+  clearTimeout(scanNoteTimer);
+  scanNoteTimer = setTimeout(() => { n.textContent = ''; }, 4000);
+}
+
+function addByScan(raw) {
+  const q = String(raw).trim().toLowerCase();
+  const p = PRODUCTS.find(x => (x.barcode || '').toLowerCase() === q || (x.sku || '').toLowerCase() === q);
+
+  if (!p) {
+    showScanNote('No product found for the code "' + raw + '".', false);
+  } else if (p.p_quantity < 1) {
+    showScanNote(p.p_name + ' is out of stock.', false);
+  } else {
+    const inCart = cart.find(l => l.id === p.id);
+    if (inCart && inCart.qty >= p.p_quantity) {
+      showScanNote('Only ' + p.p_quantity + ' of ' + p.p_name + ' in stock.', false);
+    } else {
+      addById(p.id);
+      showScanNote('Added: ' + p.p_name, true);
+    }
+  }
+  el('search').focus(); // so a USB scanner keeps working
+}
+
+el('scanBtn').addEventListener('click', () => {
+  InvenScan.open('Scan the item QR code', addByScan);
 });
 
 /* ---------- New sale ---------- */

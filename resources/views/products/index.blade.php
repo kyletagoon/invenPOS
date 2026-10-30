@@ -3,13 +3,24 @@
 
 @section('content')
 <style>
-    #labelSheet, #printArea { display: grid; grid-template-columns: repeat(auto-fill, 40mm); gap: 3mm; }
-    #printArea { display: none; }
+    /* Labels as printed */
+    #printArea { display: none; grid-template-columns: repeat(auto-fill, 40mm); gap: 3mm; }
     .lbl { width: 40mm; padding: 2mm; border: 1px dashed #999; text-align: center; font-family: Arial, Helvetica, sans-serif; break-inside: avoid; background: #fff; }
     .lbl svg { width: 34mm; height: 34mm; }
     .lbl .n { font-size: 11px; font-weight: bold; line-height: 1.15; max-height: 2.4em; overflow: hidden; }
     .lbl .p { font-size: 14px; font-weight: bold; }
     .lbl .s { font-size: 10px; color: #444; }
+
+    /* Label preview in the window */
+    .lbl-stage { background: radial-gradient(circle at 50% 40%, #ffffff 0%, #eeebe4 100%); border-radius: 12px; padding: 28px 12px; }
+    .lbl-prev { width: 210px; margin: 0 auto; padding: 16px 12px; background: #fff; border: 2px dashed #b9b2a5; border-radius: 10px;
+                text-align: center; font-family: Arial, Helvetica, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.10); position: relative; }
+    .lbl-prev svg { width: 150px; height: 150px; display: block; margin: 0 auto; }
+    .lbl-prev .n { font-size: 15px; font-weight: 700; line-height: 1.2; margin-top: 8px; }
+    .lbl-prev .p { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .lbl-prev .s { font-size: 12px; color: #555; margin-top: 2px; letter-spacing: .5px; }
+    .lbl-count { position: absolute; top: -12px; right: -12px; }
+
     @media print {
         @page { size: A4; margin: 8mm; }
         body { background: #fff !important; }
@@ -102,30 +113,50 @@
 
 {{-- Label window --}}
 <div class="modal fade" id="labelModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Print label</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title mb-0">Print label</h5>
+                    <div class="small text-muted" id="lblProduct"></div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
+
             <div class="modal-body">
-                <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <label class="mb-0" for="lblCopies">Copies</label>
-                        <input type="number" id="lblCopies" min="1" max="60" value="1" class="form-control" style="width:90px">
+                <div class="lbl-stage mb-3">
+                    <div id="labelPreview"></div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="small text-muted mb-1">Copies</div>
+                        <div class="input-group" style="width:150px">
+                            <button type="button" class="btn btn-outline-secondary" id="lblMinus">−</button>
+                            <input type="number" id="lblCopies" min="1" max="60" value="1" class="form-control text-center">
+                            <button type="button" class="btn btn-outline-secondary" id="lblPlus">+</button>
+                        </div>
                     </div>
-                    <div class="form-check mb-0"><input class="form-check-input lbl-opt" type="checkbox" id="optPrice"><label class="form-check-label" for="optPrice">Price</label></div>
-                    <div class="form-check mb-0"><input class="form-check-input lbl-opt" type="checkbox" id="optName"><label class="form-check-label" for="optName">Name</label></div>
-                    <div class="form-check mb-0"><input class="form-check-input lbl-opt" type="checkbox" id="optSku"><label class="form-check-label" for="optSku">SKU number</label></div>
+
+                    <div>
+                        <div class="small text-muted mb-1">Show on label</div>
+                        <div class="d-flex gap-3">
+                            <div class="form-check form-switch mb-0"><input class="form-check-input lbl-opt" type="checkbox" role="switch" id="optPrice"><label class="form-check-label" for="optPrice">Price</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input lbl-opt" type="checkbox" role="switch" id="optName"><label class="form-check-label" for="optName">Name</label></div>
+                            <div class="form-check form-switch mb-0"><input class="form-check-input lbl-opt" type="checkbox" role="switch" id="optSku"><label class="form-check-label" for="optSku">SKU</label></div>
+                        </div>
+                    </div>
                 </div>
-                <div class="border rounded bg-light p-2" style="max-height:340px;overflow-y:auto">
-                    <div id="labelSheet"></div>
-                </div>
-                <p class="text-muted small mt-2 mb-0">Print on sticker paper or plain paper and cut along the dashed lines. The QR code holds the SKU only.</p>
+
+                <p class="text-muted small mt-3 mb-0">
+                    Labels are about 4 cm wide. Print on sticker paper or plain paper and cut along the dashed lines.
+                    The QR code holds the SKU only.
+                </p>
             </div>
-            <div class="modal-footer">
+
+            <div class="modal-footer border-0 pt-0">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-dark" id="lblPrint">Print</button>
+                <button type="button" class="btn btn-dark px-4" id="lblPrint">Print</button>
             </div>
         </div>
     </div>
@@ -203,8 +234,13 @@
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         let label = null;
 
-        function labelHtml() {
-            let h = '<div class="lbl">' + label.svg;
+        function copies() {
+            const n = parseInt($('lblCopies').value) || 1;
+            return Math.max(1, Math.min(n, 60));
+        }
+
+        function labelHtml(cls) {
+            let h = '<div class="' + cls + '">' + label.svg;
             if ($('optName').checked)  h += '<div class="n">' + esc(label.name) + '</div>';
             if ($('optPrice').checked) h += '<div class="p">₱' + esc(label.price) + '</div>';
             if ($('optSku').checked)   h += '<div class="s">' + esc(label.sku) + '</div>';
@@ -213,9 +249,16 @@
 
         function render() {
             if (!label) return;
-            let n = parseInt($('lblCopies').value) || 1;
-            n = Math.max(1, Math.min(n, 60));
-            $('labelSheet').innerHTML = Array(n).fill(labelHtml()).join('');
+            const n = copies();
+            $('labelPreview').innerHTML = labelHtml('lbl-prev');
+            const prev = $('labelPreview').firstElementChild;
+            if (n > 1) {
+                const badge = document.createElement('span');
+                badge.className = 'badge rounded-pill bg-dark lbl-count fs-6';
+                badge.textContent = '×' + n;
+                prev.appendChild(badge);
+            }
+            $('lblPrint').textContent = 'Print ' + n + (n === 1 ? ' label' : ' labels');
         }
 
         document.querySelectorAll('.label-btn').forEach(btn => btn.addEventListener('click', async () => {
@@ -227,23 +270,27 @@
                 alert('Could not load the label. Please try again.');
                 return;
             }
+            $('lblProduct').textContent = label.name + ' · ' + label.sku;
             $('lblCopies').value = 1;
             render();
             bootstrap.Modal.getOrCreateInstance($('labelModal')).show();
         }));
 
         $('lblCopies').addEventListener('input', render);
+        $('lblMinus').addEventListener('click', () => { $('lblCopies').value = Math.max(1, copies() - 1); render(); });
+        $('lblPlus').addEventListener('click', () => { $('lblCopies').value = Math.min(60, copies() + 1); render(); });
         document.querySelectorAll('.lbl-opt').forEach(c => c.addEventListener('change', render));
 
         // Print from a plain area outside the window, so only the labels are printed
         $('lblPrint').addEventListener('click', () => {
+            if (!label) return;
             let area = $('printArea');
             if (!area) {
                 area = document.createElement('div');
                 area.id = 'printArea';
                 document.body.appendChild(area);
             }
-            area.innerHTML = $('labelSheet').innerHTML;
+            area.innerHTML = Array(copies()).fill(labelHtml('lbl')).join('');
             window.print();
         });
     })();
