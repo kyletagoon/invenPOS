@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Services\StockApprovalService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -41,10 +42,15 @@ class ProductController extends Controller implements HasMiddleware
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         return view('products.form', [
-            'product' => new Product(['unit' => 'pc', 'reorder_level' => 5, 'is_active' => true]),
+            'product' => new Product([
+                'unit' => 'pc',
+                'reorder_level' => 5,
+                'is_active' => true,
+                'sku' => $request->query('sku'), // filled in when coming from a scan
+            ]),
             'categories' => Category::orderBy('category_name')->get(),
             'suppliers' => Supplier::orderBy('supplier_name')->get(),
         ]);
@@ -114,6 +120,50 @@ class ProductController extends Controller implements HasMiddleware
         $product->delete();
 
         return redirect()->route('products.index')->with('status', 'Product deleted.');
+    }
+
+    /** Used by the scanner: find a product by the scanned code (SKU or barcode). */
+    public function lookup(Request $request): JsonResponse
+    {
+        $code = trim((string) $request->query('code', ''));
+
+        $product = $code === ''
+            ? null
+            : Product::where('sku', $code)->orWhere('barcode', $code)->first();
+
+        if (! $product) {
+            return response()->json(['found' => false, 'code' => $code]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'product' => [
+                'id'       => $product->id,
+                'name'     => $product->p_name,
+                'sku'      => $product->sku,
+                'quantity' => (int) $product->p_quantity,
+                'image'    => $product->image_url,
+                'add_url'  => route('products.add-stock', $product),
+                'edit_url' => route('products.edit', $product),
+            ],
+        ]);
+    }
+
+    /** Quick "add N pieces" after a scan. Admins add at once, employees send a request. */
+    public function addStock(Request $request, Product $product): RedirectResponse
+    {
+        $data = $request->validate([
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
+        ]);
+
+        try {
+            $message = 'Stock for ' . $product->p_name . ' updated.'
+                . $this->changeStock($product, (int) $data['quantity'], 'Added by QR scan');
+        } catch (RuntimeException $e) {
+            return redirect()->route('products.index')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('products.index')->with('status', $message);
     }
 
     /** Admins change stock at once. Employees send a request for an admin to approve. */

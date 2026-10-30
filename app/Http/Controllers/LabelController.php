@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
+use App\Services\QrCode;
+use Illuminate\Http\JsonResponse;
 
 class LabelController extends Controller
 {
-    public function show(Request $request, Product $product): View
+    /** Data for the label window on the Products page. */
+    public function show(Product $product): JsonResponse
     {
-        $copies = max(1, min(60, (int) $request->query('copies', 1)));
-
-        return view('labels.show', compact('product', 'copies'));
+        return response()->json([
+            'name'  => $product->p_name,
+            'price' => number_format($product->selling_price, 2),
+            'sku'   => $product->sku,
+            'svg'   => QrCode::svg($product->sku ?: (string) $product->id, 140),
+        ]);
     }
 }

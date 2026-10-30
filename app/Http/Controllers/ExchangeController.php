@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ExchangeRequest;
+use App\Models\Category;
 use App\Models\Exchange;
 use App\Models\Product;
 use App\Models\Sale;
@@ -49,13 +50,18 @@ class ExchangeController extends Controller
         $products = $sale
             ? Product::where('is_active', true)->where('p_quantity', '>', 0)->orderBy('p_name')->get()
                 ->map(fn ($p) => [
-                    'id'    => $p->id,
-                    'name'  => $p->p_name,
-                    'sku'   => $p->sku,
-                    'price' => (float) $p->selling_price,
-                    'stock' => (int) $p->p_quantity,
+                    'id'       => $p->id,
+                    'name'     => $p->p_name,
+                    'sku'      => $p->sku,
+                    'barcode'  => $p->barcode,
+                    'category' => $p->category_id,
+                    'image'    => $p->image_url,
+                    'price'    => (float) $p->selling_price,
+                    'stock'    => (int) $p->p_quantity,
                 ])->values()
             : collect();
+
+        $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name']) : collect();
 
         $recent = Exchange::with('sale', 'exchangeSale', 'user')
             ->when(! $user->hasRole('admin'), fn ($q) => $q->where('user_id', $user->id))
@@ -63,7 +69,7 @@ class ExchangeController extends Controller
             ->limit(15)
             ->get();
 
-        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'recent'));
+        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'categories', 'recent'));
     }
 
     public function store(ExchangeRequest $request, ExchangeService $exchanges): RedirectResponse
