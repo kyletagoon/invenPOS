@@ -17,17 +17,25 @@ class ProductRequest extends FormRequest
     {
         /** @var User|null $user */
         $user = $this->user();
+        $existing = $this->route('product'); // null when adding a new product
 
         $this->merge([
             'is_active' => $this->boolean('is_active'),
             'unit'      => 'pc', // the store sells everything by the piece
         ]);
 
-        // Only admins can set the reorder level. Employees keep the current value (or 5 for a new product).
+        // Employees cannot set the reorder level or the cost price.
+        // They also cannot change the selling price of an existing product.
+        // Whatever the browser sends is replaced here, so it cannot be faked.
         if (! $user || ! $user->hasRole('admin')) {
             $this->merge([
-                'reorder_level' => $this->route('product')?->reorder_level ?? 5,
+                'reorder_level' => $existing?->reorder_level ?? 5,
+                'cost_price'    => $existing?->cost_price ?? 0,
             ]);
+
+            if ($existing) {
+                $this->merge(['selling_price' => $existing->selling_price]);
+            }
         }
     }
 

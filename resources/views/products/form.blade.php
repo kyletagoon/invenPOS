@@ -60,18 +60,32 @@
         </div>
 
         <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Cost price</label>
-                <input type="number" step="0.01" min="0" name="cost_price" class="form-control" placeholder="0.00"
-                       value="{{ old('cost_price', $product->exists ? $product->cost_price : '') }}" required>
-                <div class="form-text">What the store paid for it.</div>
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Selling price</label>
-                <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
-                       value="{{ old('selling_price', $product->exists ? $product->selling_price : '') }}" required>
-                <div class="form-text">What the customer pays.</div>
-            </div>
+            @role('admin')
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Cost price</label>
+                    <input type="number" step="0.01" min="0" name="cost_price" class="form-control" placeholder="0.00"
+                           value="{{ old('cost_price', $product->exists ? $product->cost_price : '') }}" required>
+                    <div class="form-text">What the store paid for it.</div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Selling price</label>
+                    <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
+                           value="{{ old('selling_price', $product->exists ? $product->selling_price : '') }}" required>
+                    <div class="form-text">What the customer pays.</div>
+                </div>
+            @else
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Selling price</label>
+                    @if ($product->exists)
+                        <input type="text" class="form-control" value="{{ number_format($product->selling_price, 2) }}" readonly disabled>
+                        <div class="form-text">Only an admin can change the price of an existing product.</div>
+                    @else
+                        <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
+                               value="{{ old('selling_price') }}" required>
+                        <div class="form-text">What the customer pays. An admin can correct it later.</div>
+                    @endif
+                </div>
+            @endrole
         </div>
 
         <div class="row">
