@@ -7,6 +7,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DailySheetController;
 use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExchangeController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
@@ -63,6 +64,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
     Route::post('/pos/void', [PosController::class, 'void'])->name('pos.void');
     Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
+
+    // Exchange (no refunds)
+    Route::get('/exchange', [ExchangeController::class, 'index'])->name('exchange.index');
+    Route::post('/exchange', [ExchangeController::class, 'store'])->name('exchange.store');
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
 
