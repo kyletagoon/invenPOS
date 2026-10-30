@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class Sale extends Model
 {
@@ -41,5 +42,11 @@ class Sale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /** For an exchange sale: the original sale it was exchanged from. */
+    public function exchangeOf(): HasOneThrough
+    {
+        return $this->hasOneThrough(Sale::class, Exchange::class, 'exchange_sale_id', 'id', 'id', 'sale_id');
     }
 }

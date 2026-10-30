@@ -23,6 +23,7 @@
                 <a class="nav-link" href="{{ route('dashboard') }}">Dashboard</a>
                 <a class="nav-link" href="{{ route('products.index') }}">Products</a>
                 <a class="nav-link" href="{{ route('pos.index') }}">POS</a>
+                <a class="nav-link" href="{{ route('exchange.index') }}">Exchange</a>
                 <a class="nav-link" href="{{ route('categories.index') }}">Categories</a>
                 <a class="nav-link" href="{{ route('low-stock.index') }}">Low Stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif</a>
 
