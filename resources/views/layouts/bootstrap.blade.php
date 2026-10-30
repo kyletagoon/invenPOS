@@ -11,6 +11,8 @@
     $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
     $pendingRequests = $isAdminUser ? \App\Models\StockRequest::where('status', 'pending')->count() : 0;
     $showBell = auth()->check() && ! auth()->user()->must_change_password;
+    $scanJs = public_path('js/invenscan.js');
+    $scanVersion = file_exists($scanJs) ? filemtime($scanJs) : 1;
 @endphp
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
     <div class="container">
@@ -79,7 +81,36 @@
     @yield('content')
 </main>
 
+@auth
+{{-- QR scanner window, used by POS, Products and Exchange --}}
+<div class="modal fade" id="scanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="scanTitle">Scan QR code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="scanLive" style="width:100%"></div>
+                <div id="scanTmp" class="d-none"></div>
+                <div id="scanMsg" class="text-muted small mt-2"></div>
+                <hr>
+                <label class="btn btn-outline-dark w-100 mb-0">
+                    Take a photo of the QR code
+                    <input type="file" accept="image/*" capture="environment" id="scanFile" hidden>
+                </label>
+                <div id="scanErr" class="text-danger small mt-2"></div>
+            </div>
+        </div>
+    </div>
+</div>
+@endauth
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+@auth
+<script src="{{ asset('js/invenscan.js') }}?v={{ $scanVersion }}"></script>
+@endauth
 
 @if ($showBell)
 <script>

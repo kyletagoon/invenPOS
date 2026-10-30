@@ -14,13 +14,36 @@
     <div class="alert alert-warning">{{ $error }}</div>
 @endif
 
-<form method="GET" action="{{ route('exchange.index') }}" class="row g-2 mb-4" style="max-width:520px">
+<form method="GET" action="{{ route('exchange.index') }}" class="row g-2 mb-4" style="max-width:560px" id="lookupForm">
     <div class="col">
-        <input type="text" name="receipt" class="form-control" value="{{ $receipt }}"
-               placeholder="Receipt number, e.g. R-000012 or 12" autofocus>
+        <input type="text" name="receipt" id="receiptBox" class="form-control" value="{{ $receipt }}"
+               placeholder="Scan the receipt or type the number (R-000012 or 12)" autocomplete="off" @if (! $sale) autofocus @endif>
     </div>
-    <div class="col-auto"><button class="btn btn-dark">Find receipt</button></div>
+    <div class="col-auto d-flex gap-2">
+        <button type="button" class="btn btn-dark" id="scanReceipt">Scan</button>
+        <button class="btn btn-outline-dark">Find</button>
+    </div>
 </form>
+
+<script>
+    (function () {
+        const box = document.getElementById('receiptBox');
+        const form = document.getElementById('lookupForm');
+
+        // A scanner types the whole receipt number at once, so search by itself when it looks complete.
+        box.addEventListener('input', () => {
+            if (/^R-\d{6}$/i.test(box.value.trim())) form.submit();
+        });
+
+        // Camera scan
+        document.getElementById('scanReceipt').addEventListener('click', () => {
+            InvenScan.open('Scan the receipt QR code', code => {
+                box.value = code;
+                form.submit();
+            });
+        });
+    })();
+</script>
 
 @if ($sale)
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
@@ -55,8 +78,23 @@
     </table>
 
     <h5 class="mt-4">2. Replacement items</h5>
-    <input type="text" id="pSearch" class="form-control mb-2" placeholder="Search name or SKU" autocomplete="off">
-    <div id="pResults" class="list-group mb-3"></div>
+    <p class="text-muted small mb-2">Tap an item to add it, or scan its QR code.</p>
+
+    <div class="input-group mb-2">
+        <input type="text" id="pSearch" class="form-control" placeholder="Search, or scan a code and press Enter" autocomplete="off">
+        <button type="button" class="btn btn-dark" id="scanItem">Scan item</button>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-2" id="catChips">
+        <button type="button" class="btn btn-sm btn-dark chip" data-cat="">All</button>
+        @foreach ($categories as $c)
+            <button type="button" class="btn btn-sm btn-outline-secondary chip" data-cat="{{ $c->id }}">{{ $c->category_name }}</button>
+        @endforeach
+    </div>
+
+    <div class="border rounded bg-white p-2 mb-3" style="max-height:340px;overflow-y:auto">
+        <div class="row g-2" id="grid"></div>
+    </div>
 
     <table class="table align-middle">
         <thead><tr><th>Item</th><th>Price</th><th style="width:110px">Qty</th><th class="text-end">Total</th><th></th></tr></thead>
@@ -72,7 +110,7 @@
         <div class="d-flex justify-content-between"><span>Replacement items</span><span id="sumTaken">₱0.00</span></div>
         <div class="d-flex justify-content-between"><span>Returned items credit</span><span id="sumCredit">-₱0.00</span></div>
         <hr class="my-2">
-        <div class="d-flex justify-content-between fs-5 fw-bold"><span id="diffLabel">Amount due</span><span id="sumDue">₱0.00</span></div>
+        <div class="d-flex justify-content-between fs-5 fw-bold"><span>Amount due</span><span id="sumDue">₱0.00</span></div>
         <div id="warn" class="text-danger small mt-2 d-none"></div>
     </div></div>
 
@@ -104,11 +142,105 @@
     const byId = Object.fromEntries(products.map(p => [p.id, p]));
     const cart = {}; // product id -> quantity
     let amountTouched = false;
+    let activeCat = '';
 
     const $ = id => document.getElementById(id);
     const money = n => '₱' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    /* ---------- the item grid ---------- */
+    function visibleProducts() {
+        const q = $('pSearch').value.trim().toLowerCase();
+        return products.filter(p => {
+            if (activeCat !== '' && String(p.category) !== String(activeCat)) return false;
+            if (!q) return true;
+            return p.name.toLowerCase().includes(q)
+                || (p.sku || '').toLowerCase().includes(q)
+                || (p.barcode || '').toLowerCase().includes(q);
+        });
+    }
+
+    function renderGrid() {
+        const list = visibleProducts();
+        if (!list.length) {
+            $('grid').innerHTML = '<div class="col-12 text-muted p-2">No items found.</div>';
+            return;
+        }
+        $('grid').innerHTML = list.map(p => {
+            const pic = p.image
+                ? `<img src="${esc(p.image)}" alt="" style="width:100%;height:80px;object-fit:cover" class="rounded-top">`
+                : `<div class="d-flex align-items-center justify-content-center fw-bold rounded-top" style="height:80px;background:#E7E2D8;color:#8a8173;font-size:28px">${esc(p.name.charAt(0).toUpperCase())}</div>`;
+            return `<div class="col-6 col-md-4 col-lg-3">
+                <button type="button" class="btn p-0 border text-start bg-white w-100 h-100 pick" data-id="${p.id}">
+                    ${pic}
+                    <div class="p-2">
+                        <div class="small fw-semibold" style="line-height:1.2">${esc(p.name)}</div>
+                        <div class="small">${money(p.price)} <span class="text-muted">&middot; ${p.stock} left</span></div>
+                    </div>
+                </button></div>`;
+        }).join('');
+    }
+
+    function addProduct(id) {
+        cart[id] = Math.min((cart[id] || 0) + 1, byId[id].stock);
+        renderCart();
+    }
+
+    // Add by an exact barcode/SKU. With allowSingle, also the one remaining match.
+    function addByCode(raw, allowSingle) {
+        const q = String(raw).trim().toLowerCase();
+        if (!q) return false;
+        const exact = products.find(p => (p.barcode || '').toLowerCase() === q || (p.sku || '').toLowerCase() === q);
+        let hit = exact || null;
+        if (!hit && allowSingle) {
+            const list = visibleProducts();
+            if (list.length === 1) hit = list[0];
+        }
+        if (!hit) return false;
+        addProduct(hit.id);
+        return true;
+    }
+
+    $('grid').addEventListener('click', e => {
+        const b = e.target.closest('.pick');
+        if (b) addProduct(b.dataset.id);
+    });
+
+    $('catChips').addEventListener('click', e => {
+        const b = e.target.closest('.chip');
+        if (!b) return;
+        activeCat = b.dataset.cat;
+        document.querySelectorAll('.chip').forEach(c => {
+            const on = c === b;
+            c.classList.toggle('btn-dark', on);
+            c.classList.toggle('btn-outline-secondary', !on);
+        });
+        renderGrid();
+    });
+
+    $('pSearch').addEventListener('input', renderGrid);
+
+    // Enter (a USB scanner sends Enter after the code)
+    $('pSearch').addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (addByCode($('pSearch').value, true)) {
+            $('pSearch').value = '';
+            renderGrid();
+        }
+    });
+
+    // Camera scan
+    $('scanItem').addEventListener('click', () => {
+        InvenScan.open('Scan the item QR code', code => {
+            if (!addByCode(code, false)) {
+                $('pSearch').value = code; // shows "No items found" so the cashier sees it
+                renderGrid();
+            }
+        });
+    });
+
+    /* ---------- the cart ---------- */
     function renderCart() {
         const ids = Object.keys(cart);
         if (!ids.length) {
@@ -158,7 +290,6 @@
         $('submitBtn').disabled = !(anyReturn && hasItems && diff >= 0);
     }
 
-    // returned quantities
     document.querySelectorAll('.ret-qty').forEach(i => i.addEventListener('input', () => {
         const max = parseInt(i.dataset.max);
         let v = parseInt(i.value) || 0;
@@ -168,28 +299,6 @@
         recalc();
     }));
 
-    // search replacement items
-    $('pSearch').addEventListener('input', () => {
-        const q = $('pSearch').value.trim().toLowerCase();
-        if (!q) { $('pResults').innerHTML = ''; return; }
-        const hits = products.filter(p => p.name.toLowerCase().includes(q) || (p.sku || '').toLowerCase().includes(q)).slice(0, 8);
-        $('pResults').innerHTML = hits.length
-            ? hits.map(p => `<button type="button" class="list-group-item list-group-item-action d-flex justify-content-between add" data-id="${p.id}">
-                    <span>${esc(p.name)} <small class="text-muted">${esc(p.sku || '')}</small></span>
-                    <span>${money(p.price)} &middot; ${p.stock} left</span></button>`).join('')
-            : '<div class="list-group-item text-muted">No match.</div>';
-    });
-
-    $('pResults').addEventListener('click', e => {
-        const b = e.target.closest('.add');
-        if (!b) return;
-        const id = b.dataset.id;
-        cart[id] = Math.min((cart[id] || 0) + 1, byId[id].stock);
-        $('pSearch').value = '';
-        $('pResults').innerHTML = '';
-        renderCart();
-    });
-
     $('newRows').addEventListener('input', e => {
         const i = e.target.closest('.new-qty');
         if (!i) return;
@@ -197,7 +306,6 @@
         v = Math.max(1, Math.min(v, byId[i.dataset.id].stock));
         cart[i.dataset.id] = v;
         recalc();
-        // update the row total without re-rendering (keeps the cursor in the box)
         i.closest('tr').children[3].textContent = money(byId[i.dataset.id].price * v);
     });
     $('newRows').addEventListener('click', e => {
@@ -210,9 +318,9 @@
     $('payAmount').addEventListener('input', () => { amountTouched = true; });
     $('payMethod').addEventListener('change', () => { amountTouched = false; recalc(); });
 
-    // stop double clicks
     $('exchangeForm').addEventListener('submit', () => { $('submitBtn').disabled = true; });
 
+    renderGrid();
     renderCart();
 })();
 </script>

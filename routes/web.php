@@ -57,6 +57,8 @@ Route::get('/ui/{page}', function (string $page) {
 })->where('page', '[a-z0-9-]+')->middleware(['auth', EnsurePasswordChanged::class]);
 
 Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
+    Route::get('/products/lookup', [ProductController::class, 'lookup'])->name('products.lookup');
+    Route::post('/products/{product}/add-stock', [ProductController::class, 'addStock'])->name('products.add-stock');
     Route::resource('products', ProductController::class)->except('show');
     Route::get('/products/{product}/label', [LabelController::class, 'show'])->name('products.label');
     Route::resource('categories', CategoryController::class)->except('show');
