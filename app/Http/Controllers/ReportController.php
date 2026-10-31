@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\VoidLog;
+use App\Services\CashService;
 use App\Services\ReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function index(Request $request, ReportService $reports)
+    public function index(Request $request, ReportService $reports, CashService $cash)
     {
         [$from, $to] = $this->range($request);
 
@@ -26,6 +28,11 @@ class ReportController extends Controller
             'expenseList'   => $reports->expenseList($from, $to),
             'week'          => $reports->lastDays(7),
             'voids'         => VoidLog::with('user')->whereBetween('created_at', [$from, $to])->latest('created_at')->limit(50)->get(),
+
+            // Cash drawer: cash on hand as of the last day in the range
+            'cash'          => $cash->figures($to),
+            'cashDays'      => $cash->daysBetween($from, $to),
+            'remittances'   => Remittance::with('user')->whereBetween('remitted_at', [$from, $to])->latest('remitted_at')->limit(50)->get(),
         ]);
     }
 
