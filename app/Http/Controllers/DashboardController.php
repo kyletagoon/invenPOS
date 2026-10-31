@@ -4,16 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\Product;
+use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\StockRequest;
 use App\Models\User;
 use App\Services\ActivityService;
+use App\Services\CashService;
 use App\Services\ReportService;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
-    public function index(ReportService $reports, ActivityService $activity)
+    public function index(ReportService $reports, ActivityService $activity, CashService $cash)
     {
         /** @var User $user */
         $user = Auth::user();
@@ -33,6 +35,8 @@ class DashboardController extends Controller
             'lowStock'      => Product::lowStock()->with('category')->orderBy('p_quantity')->limit(5)->get(),
             'mine'          => $activity->summary($user, $from, $to),
             'myFeed'        => $activity->feed($user, $from, $to)->take(8),
+            'cashToday'     => $cash->figures(today()),
+            'myRemitted'    => (float) Remittance::where('user_id', $user->id)->whereBetween('remitted_at', [$from, $to])->sum('amount'),
         ];
 
         if ($isAdmin) {
@@ -53,6 +57,10 @@ class DashboardController extends Controller
                 'pendingApprovals' => StockRequest::where('status', 'pending')->count(),
                 'expensesToday'    => (float) Expense::whereDate('expense_date', now()->toDateString())->sum('amount'),
                 'team'             => $people->map(fn (User $p) => ['user' => $p, 's' => $activity->summary($p, $from, $to)]),
+                'remitByUser'      => Remittance::whereBetween('remitted_at', [$from, $to])
+                                        ->selectRaw('user_id, SUM(amount) as total')
+                                        ->groupBy('user_id')
+                                        ->pluck('total', 'user_id'),
                 'teamFeed'         => $teamFeed->sortByDesc('time')->take(10)->values(),
                 'recentReceipts'   => Sale::with('cashier')->latest('created_at')->limit(5)->get(),
             ];

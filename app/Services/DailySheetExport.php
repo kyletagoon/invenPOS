@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use App\Models\Remittance;
 use App\Models\Sale;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -24,6 +25,10 @@ class DailySheetExport
     private const MONEY_DASH = '#,##0.00;-#,##0.00;"-"';
     private const PINK = 'FDE2E2';
     private const RED = 'C00000';
+
+    public function __construct(private CashService $cash)
+    {
+    }
 
     public function build(Carbon $from, Carbon $to): Spreadsheet
     {
@@ -224,6 +229,13 @@ class DailySheetExport
         [$cash, $gcash, $other] = $this->paymentTotals($start, $end);
         [$expenseTotal, $expenseLines] = $this->expenses($day);
 
+        // What the system recorded for this day (opening balance window and remittances)
+        $fig = $this->cash->figures($day);
+        $remits = Remittance::with('user')
+            ->whereBetween('remitted_at', [$start, $end])
+            ->orderBy('remitted_at')
+            ->get();
+
         $r = $totalRow + 2;   // Cash on hand
         $rGcash = $r + 1;
         $rExpense = $r + 2;
@@ -244,7 +256,20 @@ class DailySheetExport
         $sheet->setCellValue("B$rGcash", $gcash + $other);
         $sheet->setCellValue("B$rExpense", $expenseTotal);
 
-        if ($previousTitle) {
+        // Opening balance: the amount confirmed at login. Without one, carry over from the previous tab.
+        if ($fig['has_row']) {
+            $sheet->setCellValue("B$rOpening", $fig['opening']);
+
+            if ($fig['difference'] !== null && abs($fig['difference']) > 0.009) {
+                $sign = $fig['difference'] > 0 ? '+' : '-';
+                $text = 'Differed from expected by ' . $sign . number_format(abs($fig['difference']), 2);
+                if ($fig['note']) {
+                    $text .= ' (' . $fig['note'] . ')';
+                }
+                $sheet->setCellValue("C$rOpening", $text);
+                $sheet->getStyle("C$rOpening")->getFont()->setItalic(true)->getColor()->setRGB(self::RED);
+            }
+        } elseif ($previousTitle) {
             $sheet->setCellValue("B$rOpening", "='" . $previousTitle . "'!B" . $rNext);
         } else {
             $sheet->setCellValue("B$rOpening", 0);
@@ -252,6 +277,14 @@ class DailySheetExport
 
         $sheet->setCellValue("B$rTotal", "=B$r+B$rGcash+B$rExpense-B$rOpening");
         $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
+
+        // Filled from the system when the day has an opening balance (type over it with the real count if different)
+        if ($fig['has_row']) {
+            $sheet->setCellValue("B$r", round($fig['opening'] + $fig['sales'] - $fig['expenses'], 2));
+        }
+        if ($remits->isNotEmpty()) {
+            $sheet->setCellValue("B$rRemit", round((float) $remits->sum('amount'), 2));
+        }
 
         // OVER / SHORT next to Total Sales
         $sheet->setCellValue("E$rTotal", "=M$totalRow-B$rTotal");
@@ -270,6 +303,10 @@ class DailySheetExport
         // Cash note (system figure, to help the cashier count)
         $sheet->setCellValue("H$r", 'System cash sales: ' . number_format($cash, 2));
         $sheet->getStyle("H$r")->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
+        if ($fig['has_row']) {
+            $sheet->setCellValue('H' . ($r + 1), 'Cash on hand is filled in by the system. Type the real count to check over or short.');
+            $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
+        }
 
         // Styles of the block
         $sheet->getStyle("B$r:B$rNext")->getNumberFormat()->setFormatCode(self::MONEY);
@@ -279,6 +316,22 @@ class DailySheetExport
         $sheet->getStyle("B$rTotal")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("A$rNext:B$rNext")->getFont()->getColor()->setRGB(self::RED);
         $sheet->getStyle("B$rNext")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_DOUBLE);
+
+        // Who remitted what (below the block)
+        if ($remits->isNotEmpty()) {
+            $listRow = $rNext + 2;
+            $sheet->setCellValue("A$listRow", 'Remittances');
+            $sheet->getStyle("A$listRow")->getFont()->setBold(true);
+
+            foreach ($remits as $remit) {
+                $listRow++;
+                $text = number_format((float) $remit->amount, 2)
+                    . ' - ' . $remit->remitted_at->format('h:i A')
+                    . ' - ' . ($remit->user->name ?? '-')
+                    . ($remit->note ? ' (' . $remit->note . ')' : '');
+                $sheet->setCellValue("A$listRow", $text);
+            }
+        }
 
         // Sizes
         $sheet->getColumnDimension('A')->setWidth(26);
