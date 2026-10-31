@@ -31,10 +31,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Products</h2>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-dark" id="scanBtn">Scan QR</button>
-        <a href="{{ route('products.create') }}" class="btn btn-success">Add product</a>
-    </div>
+    <a href="{{ route('products.create') }}" class="btn btn-success">Add product</a>
 </div>
 
 @if (session('status'))
@@ -46,8 +43,13 @@
 
 <form method="GET" action="{{ route('products.index') }}" class="row g-2 mb-3" id="filterForm">
     <div class="col-md-7">
-        <input type="text" name="q" id="searchBox" class="form-control" value="{{ request('q') }}"
-               placeholder="Search name, SKU, barcode" autocomplete="off">
+        <div class="input-group">
+            <input type="text" name="q" id="searchBox" class="form-control" value="{{ request('q') }}"
+                   placeholder="Search by name or SKU" autocomplete="off">
+            <button type="button" class="btn btn-dark px-3" id="scanBtn" aria-label="Scan product QR code" title="Scan product QR code">
+                @include('partials.qr-icon', ['size' => 22])
+            </button>
+        </div>
     </div>
     <div class="col-md-5">
         <select name="category" class="form-select" onchange="this.form.submit()">

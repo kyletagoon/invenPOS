@@ -17,6 +17,9 @@
 </style>
 
 @php
+    // A reprint opened from the Receipts page
+    $isCopy = request()->boolean('copy');
+
     // The stored cash amount is net of change. On the receipt, show what the customer actually handed over.
     $lastCashId = $sale->payments->where('m_payment', 'cash')->last()?->id;
     $logo = config('store.logo');
@@ -33,6 +36,14 @@
 @endphp
 
 <div class="receipt mx-auto bg-white p-3" style="max-width:380px">
+    @if ($isCopy)
+        <div class="center">
+            <strong>*** REPRINT / COPY ***</strong><br>
+            <small>Printed {{ now()->format('d/m/Y h:i a') }} by {{ auth()->user()->name }}</small>
+        </div>
+        <div class="sep"></div>
+    @endif
+
     <div class="center">
         @if ($logo && file_exists(public_path($logo)))
             <img src="{{ asset($logo) }}" alt="" style="max-height:70px;max-width:100%"><br>
@@ -48,6 +59,9 @@
     Receipt No.: {{ $sale->receipt_no }}<br>
     {{ $sale->created_at->format('d/m/Y h:i:s a') }}<br>
     Cashier: {{ $sale->cashier->name ?? '-' }}
+    @if ($sale->status === 'voided')
+        <br><strong>*** VOIDED ***</strong>
+    @endif
     @if ($isExchange && $sale->exchangeOf)
         <br><strong>EXCHANGE</strong> for: {{ $sale->exchangeOf->receipt_no }}
     @endif
@@ -129,10 +143,19 @@
         {{ config('store.footer') }}<br>
         <small>{{ config('store.notice') }}</small>
     </div>
+
+    @if ($isCopy)
+        <div class="sep"></div>
+        <div class="center"><strong>*** COPY - NOT AN ORIGINAL RECEIPT ***</strong></div>
+    @endif
 </div>
 
 <div class="d-flex gap-2 mt-4 justify-content-center d-print-none">
     <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
-    <a class="btn btn-success" href="{{ route('pos.index') }}">New sale</a>
+    @if ($isCopy)
+        <a class="btn btn-success" href="{{ route('receipts.index') }}">Back to receipts</a>
+    @else
+        <a class="btn btn-success" href="{{ route('pos.index') }}">New sale</a>
+    @endif
 </div>
 @endsection
