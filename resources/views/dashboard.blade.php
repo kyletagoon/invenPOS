@@ -13,6 +13,7 @@
     .stat .sub { font-size: .82rem; color: #8a8f94; }
     a.lowrow { text-decoration: none; color: inherit; }
     a.lowrow:hover { background: #f4f1ea; }
+    .stack .card { height: auto !important; }
 </style>
 
 @php
@@ -46,12 +47,12 @@
     <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('receipts.index') }}" style="--c:#B5483F"><div class="card h-100"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2"><span class="lbl">Sales today</span><span class="ico">₱</span></div>
         <div class="val">₱{{ number_format($today['total'], 2) }}</div>
-        <div class="sub">Total revenue</div>
+        <div class="sub">{{ $today['transactions'] }} {{ Str::plural('transaction', $today['transactions']) }}</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('receipts.index') }}" style="--c:#2f6fb3"><div class="card h-100"><div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2"><span class="lbl">Transactions</span><span class="ico">#</span></div>
-        <div class="val">{{ $today['transactions'] }}</div>
-        <div class="sub">Completed today</div>
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('reports.index', ['from' => today()->format('Y-m-d'), 'to' => today()->format('Y-m-d')]) }}#cash" style="--c:#0f766e"><div class="card h-100"><div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-2"><span class="lbl">Cash on hand</span><span class="ico">◎</span></div>
+        <div class="val">₱{{ number_format($cashToday['on_hand'], 2) }}</div>
+        <div class="sub">Opened with ₱{{ number_format($cashToday['opening'], 2) }}</div>
     </div></div></a></div>
     <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('products.index') }}" style="--c:#198754"><div class="card h-100"><div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-2"><span class="lbl">Stock on hand</span><span class="ico">▤</span></div>
@@ -138,7 +139,7 @@
                 </div>
                 <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
-                    <thead><tr><th>Name</th><th class="text-end">Sales</th><th class="text-end">Total</th><th class="text-end">Requests</th><th class="text-end">Voids</th></tr></thead>
+                    <thead><tr><th>Name</th><th class="text-end">Sales</th><th class="text-end">Total</th><th class="text-end">Requests</th><th class="text-end">Voids</th><th class="text-end">Remitted</th></tr></thead>
                     <tbody>
                     @foreach ($team as $row)
                         <tr style="cursor:pointer" onclick="window.location='{{ route('activity.index', ['user_id' => $row['user']->id]) }}'">
@@ -147,11 +148,15 @@
                             <td class="text-end">₱{{ number_format($row['s']['sales_total'], 2) }}</td>
                             <td class="text-end">{{ $row['s']['stock_requests'] }}</td>
                             <td class="text-end">{{ $row['s']['voids'] }}</td>
+                            <td class="text-end">₱{{ number_format($remitByUser[$row['user']->id] ?? 0, 2) }}</td>
                         </tr>
                     @endforeach
                     </tbody>
                 </table>
                 </div>
+                @if ($cashToday['has_row'] && $cashToday['user'])
+                    <div class="text-muted small mt-2">Today's drawer was opened by {{ $cashToday['user'] }}.</div>
+                @endif
             </div></div>
         </div>
         <div class="col-lg-5">
@@ -197,7 +202,26 @@
                 @include('dashboard._feed', ['events' => $myFeed])
             </div></div>
         </div>
-        <div class="col-lg-4">{!! $lowPanel !!}</div>
+        <div class="col-lg-4">
+            <div class="stack d-flex flex-column gap-3">
+                <div class="card"><div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="mb-0">My cash today</h5>
+                        <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button>
+                    </div>
+                    <div class="d-flex justify-content-between border-top py-2">
+                        <span>Opening balance</span><strong>₱{{ number_format($cashToday['opening'], 2) }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between border-top py-2">
+                        <span>Remitted by me</span><strong>₱{{ number_format($myRemitted, 2) }}</strong>
+                    </div>
+                    @if ($cashToday['has_row'] && $cashToday['user'])
+                        <div class="text-muted small">Drawer opened by {{ $cashToday['user'] }}</div>
+                    @endif
+                </div></div>
+                {!! $lowPanel !!}
+            </div>
+        </div>
     </div>
 @endif
 
