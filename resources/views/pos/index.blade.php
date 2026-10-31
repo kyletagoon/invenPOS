@@ -22,8 +22,10 @@
         <div class="card"><div class="card-body">
             <div class="input-group input-group-lg mb-1">
                 <input id="search" class="form-control" autofocus
-                       placeholder="Search products or SKU, or scan a barcode and press Enter">
-                <button type="button" class="btn btn-dark" id="scanBtn">Scan</button>
+                       placeholder="Search by name or SKU, or tap the QR button to scan">
+                <button type="button" class="btn btn-dark px-3" id="scanBtn" aria-label="Scan product QR code" title="Scan product QR code">
+                    @include('partials.qr-icon', ['size' => 24])
+                </button>
             </div>
             <div id="scanNote" class="small mb-2" style="min-height:1.25rem"></div>
             <div id="chips" class="d-flex flex-wrap gap-2 mb-3"></div>

@@ -15,6 +15,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StockRequestController;
 use App\Http\Middleware\EnsurePasswordChanged;
@@ -68,6 +69,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
     Route::post('/pos/void', [PosController::class, 'void'])->name('pos.void');
     Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
+
+    // Receipts list and reprints
+    Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
 
     // Exchange (no refunds)
     Route::get('/exchange', [ExchangeController::class, 'index'])->name('exchange.index');
