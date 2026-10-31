@@ -14,13 +14,15 @@
     <div class="alert alert-warning">{{ $error }}</div>
 @endif
 
-<form method="GET" action="{{ route('exchange.index') }}" class="row g-2 mb-4" style="max-width:560px" id="lookupForm">
-    <div class="col">
+<form method="GET" action="{{ route('exchange.index') }}" class="row g-2 mb-4" style="max-width:640px" id="lookupForm">
+    <div class="col-12 col-sm">
         <input type="text" name="receipt" id="receiptBox" class="form-control" value="{{ $receipt }}"
-               placeholder="Scan the receipt or type the number (R-000012 or 12)" autocomplete="off" @if (! $sale) autofocus @endif>
+               placeholder="Receipt number (R-000012 or 12)" autocomplete="off" @if (! $sale) autofocus @endif>
     </div>
-    <div class="col-auto d-flex gap-2">
-        <button type="button" class="btn btn-dark" id="scanReceipt">Scan</button>
+    <div class="col-12 col-sm-auto d-flex gap-2">
+        <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan the receipt QR code">
+            @include('partials.qr-icon') Scan receipt
+        </button>
         <button class="btn btn-outline-dark">Find</button>
     </div>
 </form>
@@ -81,8 +83,10 @@
     <p class="text-muted small mb-2">Tap an item to add it, or scan its QR code.</p>
 
     <div class="input-group mb-2">
-        <input type="text" id="pSearch" class="form-control" placeholder="Search, or scan a code and press Enter" autocomplete="off">
-        <button type="button" class="btn btn-dark" id="scanItem">Scan item</button>
+        <input type="text" id="pSearch" class="form-control" placeholder="Search by name or SKU" autocomplete="off">
+        <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanItem" aria-label="Scan the item QR code">
+            @include('partials.qr-icon') Scan item
+        </button>
     </div>
 
     <div class="d-flex flex-wrap gap-2 mb-2" id="catChips">
