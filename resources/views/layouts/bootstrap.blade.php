@@ -54,6 +54,8 @@
             </div>
 
             @if ($showBell)
+            <button type="button" class="btn btn-outline-light btn-sm me-3" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button>
+
             <div class="dropdown me-3" id="bellWrap">
                 <button type="button" id="bellBtn" class="btn btn-dark position-relative rounded-circle p-0 d-flex align-items-center justify-content-center"
                         style="width:40px;height:40px" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Notifications">
@@ -79,6 +81,12 @@
 </nav>
 
 <main class="container pb-5">
+    @if (session('cash_status'))
+        <div class="alert alert-success alert-dismissible fade show">
+            {{ session('cash_status') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
     @yield('content')
 </main>
 
@@ -112,6 +120,10 @@
 @auth
 <script src="{{ asset('js/invenscan.js') }}?v={{ $scanVersion }}"></script>
 @endauth
+
+@if ($showBell)
+    @include('partials.cash-modals')
+@endif
 
 @if ($showBell)
 <script>

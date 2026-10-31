@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\ForcePasswordController;
+use App\Http\Controllers\CashDrawerController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DailySheetController;
 use App\Http\Controllers\DamagedItemController;
@@ -76,6 +77,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // Exchange (no refunds)
     Route::get('/exchange', [ExchangeController::class, 'index'])->name('exchange.index');
     Route::post('/exchange', [ExchangeController::class, 'store'])->name('exchange.store');
+
+    // Cash drawer: opening balance window and remittance
+    Route::post('/cash/open', [CashDrawerController::class, 'open'])->name('cash.open');
+    Route::post('/cash/remit', [CashDrawerController::class, 'remit'])->name('cash.remit');
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
 

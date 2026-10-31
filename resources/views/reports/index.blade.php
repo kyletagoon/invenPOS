@@ -69,6 +69,97 @@
     </div></div></div>
 </div>
 
+{{-- Cash drawer --}}
+<div class="d-flex justify-content-between align-items-end mb-2">
+    <h5 class="mb-0">Cash drawer</h5>
+    <span class="text-muted small">As of {{ $cash['date']->format('M d, Y') }}</span>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Opening balance</div>
+        <div class="fs-5 fw-bold">PHP {{ number_format($cash['opening'], 2) }}</div>
+        <div class="text-muted small">{{ $cash['has_row'] ? 'Confirmed at login' : 'Carried over (not confirmed yet)' }}</div>
+    </div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Cash sales</div>
+        <div class="fs-5 fw-bold text-success">+ PHP {{ number_format($cash['sales'], 2) }}</div>
+        <div class="text-muted small">Cash payments only</div>
+    </div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Expenses paid</div>
+        <div class="fs-5 fw-bold text-danger">− PHP {{ number_format($cash['expenses'], 2) }}</div>
+        <div class="text-muted small">Recorded expenses</div>
+    </div></div></div>
+    <div class="col-6 col-lg"><div class="card h-100"><div class="card-body">
+        <div class="text-muted small">Remitted</div>
+        <div class="fs-5 fw-bold text-danger">− PHP {{ number_format($cash['remitted'], 2) }}</div>
+        <div class="text-muted small">Handed over</div>
+    </div></div></div>
+    <div class="col-12 col-lg"><div class="card h-100 border-dark"><div class="card-body">
+        <div class="text-muted small">Cash on hand</div>
+        <div class="fs-4 fw-bold {{ $cash['on_hand'] < 0 ? 'text-danger' : '' }}">PHP {{ number_format($cash['on_hand'], 2) }}</div>
+        <div class="text-muted small">Becomes tomorrow's opening balance</div>
+    </div></div></div>
+</div>
+
+<div class="card mb-4"><div class="card-body">
+    <h5>Daily cash</h5>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr>
+            <th>Date</th><th class="text-end">Opening</th><th class="text-end">Cash sales</th><th class="text-end">Expenses</th>
+            <th class="text-end">Remitted</th><th class="text-end">Cash on hand</th><th class="text-end">Opening difference</th><th>Opened by</th>
+        </tr></thead>
+        <tbody>
+            @forelse ($cashDays as $d)
+                <tr>
+                    <td>{{ $d['date']->format('M d, Y') }}</td>
+                    <td class="text-end">{{ number_format($d['opening'], 2) }}</td>
+                    <td class="text-end">{{ number_format($d['sales'], 2) }}</td>
+                    <td class="text-end">{{ number_format($d['expenses'], 2) }}</td>
+                    <td class="text-end">{{ number_format($d['remitted'], 2) }}</td>
+                    <td class="text-end fw-semibold">{{ number_format($d['on_hand'], 2) }}</td>
+                    <td class="text-end">
+                        @if ($d['difference'] === null)
+                            <span class="text-muted">First day</span>
+                        @elseif (abs($d['difference']) < 0.01)
+                            <span class="text-muted">Matched</span>
+                        @else
+                            <span class="{{ $d['difference'] < 0 ? 'text-danger' : 'text-success' }} fw-semibold">{{ $d['difference'] > 0 ? '+' : '−' }}{{ number_format(abs($d['difference']), 2) }}</span>
+                            @if ($d['note'])<div class="small text-muted">{{ $d['note'] }}</div>@endif
+                        @endif
+                    </td>
+                    <td>{{ $d['user'] ?? '-' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="8" class="text-muted">No opening balance was recorded in this range.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+    </div>
+</div></div>
+
+<div class="card mb-4"><div class="card-body">
+    <h5>Remittances</h5>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>When</th><th>Recorded by</th><th>Note</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+            @forelse ($remittances as $r)
+                <tr>
+                    <td>{{ $r->remitted_at->format('M d, Y h:i A') }}</td>
+                    <td>{{ $r->user->name ?? '-' }}</td>
+                    <td>{{ $r->note }}</td>
+                    <td class="text-end">{{ number_format($r->amount, 2) }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="text-muted">No remittances in this range.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+    </div>
+</div></div>
+
 <div class="card mb-4"><div class="card-body">
     <div class="d-flex justify-content-between">
         <h5>Sales overview</h5>
