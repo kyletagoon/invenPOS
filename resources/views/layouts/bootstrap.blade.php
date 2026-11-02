@@ -274,9 +274,12 @@
     wrap.addEventListener('hidden.bs.dropdown', load);
 
     load();
-    setInterval(load, 30000);
+    setInterval(() => { if (!document.hidden) load(); }, 5000);
 })();
 </script>
 @endif
+@auth
+    @include('partials.idle-logout')
+@endauth
 </body>
 </html>

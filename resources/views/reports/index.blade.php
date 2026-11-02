@@ -84,6 +84,7 @@
 <ul class="nav nav-tabs mb-3" role="tablist">
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab">Overview</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#cash" type="button" role="tab">Cash drawer</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#epay" type="button" role="tab">E-payments</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#products" type="button" role="tab">Products</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#expenses" type="button" role="tab">Expenses and voids</button></li>
 </ul>
@@ -267,6 +268,11 @@
                 Matched means the drawer was exactly as expected.
             </div>
         </div></div>
+    </div>
+
+    {{-- E-PAYMENTS --}}
+    <div class="tab-pane fade" id="epay" role="tabpanel">
+        @include('reports._epayments')
     </div>
 
     {{-- PRODUCTS --}}
