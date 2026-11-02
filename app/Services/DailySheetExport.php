@@ -30,7 +30,8 @@ class DailySheetExport
     {
     }
 
-    public function build(Carbon $from, Carbon $to): Spreadsheet
+    /** $counted = cash counted in the export window. It goes on the last day of the range. */
+    public function build(Carbon $from, Carbon $to, ?float $counted = null): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
@@ -44,7 +45,7 @@ class DailySheetExport
             $sheet = $spreadsheet->createSheet();
             $sheet->setTitle($day->format('m.d.y'));
 
-            $this->fillDay($sheet, $day, $products, $previousTitle);
+            $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null);
             $previousTitle = $sheet->getTitle();
         }
 
@@ -119,7 +120,7 @@ class DailySheetExport
         $sheet->freezePane('A2');
     }
 
-    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle): void
+    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted = null): void
     {
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
@@ -278,9 +279,15 @@ class DailySheetExport
         $sheet->setCellValue("B$rTotal", "=B$r+B$rGcash+B$rExpense-B$rOpening");
         $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
 
-        // Filled from the system when the day has an opening balance (type over it with the real count if different)
-        if ($fig['has_row']) {
-            $sheet->setCellValue("B$r", round($fig['opening'] + $fig['sales'] - $fig['expenses'], 2));
+        // What the drawer should hold before remittance, according to the system
+        $expected = round($fig['opening'] + $fig['sales'] - $fig['expenses'], 2);
+
+        if ($counted !== null) {
+            // The cash counted in the export window
+            $sheet->setCellValue("B$r", round($counted, 2));
+        } elseif ($fig['has_row']) {
+            // Filled from the system (type over it with the real count if different)
+            $sheet->setCellValue("B$r", $expected);
         }
         if ($remits->isNotEmpty()) {
             $sheet->setCellValue("B$rRemit", round((float) $remits->sum('amount'), 2));
@@ -303,7 +310,21 @@ class DailySheetExport
         // Cash note (system figure, to help the cashier count)
         $sheet->setCellValue("H$r", 'System cash sales: ' . number_format($cash, 2));
         $sheet->getStyle("H$r")->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
-        if ($fig['has_row']) {
+
+        if ($counted !== null) {
+            $diff = round($counted - $expected, 2);
+            if (abs($diff) < 0.01) {
+                $verdict = 'EQUAL';
+            } elseif ($diff < 0) {
+                $verdict = 'SHORT by ' . number_format(abs($diff), 2);
+            } else {
+                $verdict = 'OVER by ' . number_format($diff, 2);
+            }
+            $sheet->setCellValue('H' . ($r + 1), 'Counted at export: ' . number_format($counted, 2)
+                . '. System expected: ' . number_format($expected, 2) . '. ' . $verdict . '.');
+            $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()
+                ->setRGB(abs($diff) < 0.01 ? '7F7F7F' : self::RED);
+        } elseif ($fig['has_row']) {
             $sheet->setCellValue('H' . ($r + 1), 'Cash on hand is filled in by the system. Type the real count to check over or short.');
             $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
         }

@@ -19,6 +19,7 @@ class DailySheetController extends Controller
         $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
+            'counted' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
         $from = Carbon::parse($request->query('from', now()->subDays(6)->toDateString()))->startOfDay();
@@ -33,7 +34,10 @@ class DailySheetController extends Controller
             $from = $to->copy()->subDays(30);
         }
 
-        $spreadsheet = $this->exporter->build($from, $to);
+        // Cash counted in the export window (applies to the last day of the range)
+        $counted = $request->filled('counted') ? (float) $request->query('counted') : null;
+
+        $spreadsheet = $this->exporter->build($from, $to, $counted);
         $filename = 'daily-sheet_' . $from->toDateString() . '_to_' . $to->toDateString() . '.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet) {

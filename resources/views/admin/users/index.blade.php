@@ -61,7 +61,7 @@
                     @if ($user->id !== auth()->id())
                         @if ($user->email)
                             <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" class="d-inline"
-                                  onsubmit="return confirm('Generate a new PIN for {{ $user->name }} and email it?')">
+                                  data-confirm="Generate a new PIN for {{ $user->name }} and email it?" data-confirm-ok="Generate PIN" data-confirm-class="btn-dark">
                                 @csrf @method('PATCH')
                                 <button class="btn btn-sm btn-outline-primary">Reset PIN</button>
                             </form>
@@ -75,7 +75,7 @@
                         </form>
 
                         <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="d-inline"
-                              onsubmit="return confirm('Delete {{ $user->name }}? This cannot be undone.')">
+                              data-confirm="Delete {{ $user->name }}? This cannot be undone." data-confirm-ok="Delete">
                             @csrf @method('DELETE')
                             <button class="btn btn-sm btn-outline-danger">Delete</button>
                         </form>

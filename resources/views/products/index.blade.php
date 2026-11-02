@@ -97,7 +97,7 @@
                     <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                     @role('admin')
                         <form method="POST" action="{{ route('products.destroy', $product) }}" class="d-inline"
-                              onsubmit="return confirm('Delete this product?')">
+                              data-confirm="Delete this product?" data-confirm-ok="Delete">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
@@ -269,7 +269,7 @@
                 if (!res.ok) throw new Error();
                 label = await res.json();
             } catch (e) {
-                alert('Could not load the label. Please try again.');
+                appAlert('Could not load the label. Please try again.', 'Label error');
                 return;
             }
             $('lblProduct').textContent = label.name + ' · ' + label.sku;
@@ -311,7 +311,7 @@
                     const res = await fetch(LOOKUP + '?code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } });
                     d = await res.json();
                 } catch (e) {
-                    alert('Could not look up that code. Check the connection and try again.');
+                    appAlert('Could not look up that code. Check the connection and try again.', 'Lookup failed');
                     return;
                 }
 

@@ -1,0 +1,77 @@
+@extends('layouts.bootstrap')
+@section('title', 'Discount shortcuts')
+
+@section('content')
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">Discount shortcuts</h2>
+        <div class="text-muted">The quick buttons cashiers see in the POS discount window. Newest first.</div>
+    </div>
+    <a href="{{ route('pos.index') }}" class="btn btn-outline-dark">Back to POS</a>
+</div>
+
+@if (session('status'))
+    <div class="alert alert-success">{{ session('status') }}</div>
+@endif
+
+<div class="card mb-4"><div class="card-body">
+    <h5>Add a shortcut</h5>
+    <form method="POST" action="{{ route('discounts.store') }}" class="row g-2 align-items-end">
+        @csrf
+        <div class="col-md-5">
+            <label class="form-label small mb-1">Name</label>
+            <input type="text" name="name" value="{{ old('name') }}" maxlength="60" class="form-control @error('name') is-invalid @enderror"
+                   placeholder="Example: 3 for 100, Jeans sale, Senior" required>
+            @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Type</label>
+            <select name="type" class="form-select">
+                <option value="fixed" @selected(old('type') === 'fixed')>Fixed (₱ off)</option>
+                <option value="percent" @selected(old('type') === 'percent')>Percentage (% off)</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Value</label>
+            <input type="number" name="value" step="0.01" min="0.01" value="{{ old('value') }}" class="form-control @error('value') is-invalid @enderror" required>
+            @error('value')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
+        <div class="col-md-2"><button class="btn btn-dark w-100">Add</button></div>
+    </form>
+</div></div>
+
+<div class="card"><div class="card-body">
+    <h5>Current shortcuts</h5>
+    <div class="table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Name</th><th>Discount</th><th>Shown in POS</th><th></th></tr></thead>
+        <tbody>
+        @forelse ($presets->sortByDesc('id') as $p)
+            <tr>
+                <td class="fw-semibold">{{ $p->name }}</td>
+                <td>
+                    <div class="fw-bold">{{ $p->valueLabel() }} off</div>
+                    <div class="small text-muted">{{ $p->type === 'percent' ? 'Percentage' : 'Fixed amount' }}</div>
+                </td>
+                <td>
+                    @if ($p->is_active)<span class="badge bg-success">Shown</span>@else<span class="badge bg-secondary">Hidden</span>@endif
+                </td>
+                <td class="text-end">
+                    <form method="POST" action="{{ route('discounts.toggle', $p) }}" class="d-inline">
+                        @csrf @method('PATCH')
+                        <button class="btn btn-sm btn-outline-secondary">{{ $p->is_active ? 'Hide' : 'Show' }}</button>
+                    </form>
+                    <form method="POST" action="{{ route('discounts.destroy', $p) }}" class="d-inline" data-confirm="Delete this shortcut?" data-confirm-ok="Delete">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+        @empty
+            <tr><td colspan="4" class="text-muted">No shortcuts yet. Add the discounts your store gives, such as "3 for 100".</td></tr>
+        @endforelse
+        </tbody>
+    </table>
+    </div>
+</div></div>
+@endsection

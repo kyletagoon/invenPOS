@@ -9,7 +9,12 @@
                         justify-content: center; font-size: 2rem; color: #8a8173; }
     .bill-btn { background: #B5483F; color: #fff; font-size: 1.4rem; padding: .8rem 0; border: 0; }
     .bill-btn:hover { background: #9c3c34; color: #fff; }
+    .disc-bar { background: #e8f5ec; color: #146c43; }
 </style>
+
+@php
+    $presets = \App\Models\DiscountPreset::where('is_active', true)->orderByDesc('id')->get();
+@endphp
 
 <div class="mb-3">
     <div class="text-uppercase small text-muted">Checkout</div>
@@ -45,20 +50,14 @@
             <hr>
 
             <div class="d-flex justify-content-between"><span>Subtotal</span><strong id="subtotal">0.00</strong></div>
-            <a href="#" class="small" id="odToggle">Add order discount</a>
-            <div id="odBox" class="my-2 d-none">
-                <div class="input-group input-group-sm">
-                    <select id="odType" class="form-select" style="max-width:120px">
-                        <option value="fixed">₱ Peso</option>
-                        <option value="percent">% Percent</option>
-                    </select>
-                    <span class="input-group-text" id="odPre">₱</span>
-                    <input id="odValue" type="number" min="0" step="0.01" class="form-control" placeholder="0.00">
-                    <span class="input-group-text d-none" id="odSuf">%</span>
+            <button type="button" class="btn btn-outline-success btn-sm w-100 my-2" id="odToggle">Add order discount</button>
+            <input type="hidden" id="odType" value="fixed">
+            <input type="hidden" id="odValue" value="">
+            <div id="odRow" class="d-none">
+                <div class="d-flex justify-content-between text-success fw-semibold mt-1">
+                    <span id="odLabel">Order discount</span><span id="odAmount">0.00</span>
                 </div>
-                <div id="odWarn" class="text-danger small d-none"></div>
             </div>
-            <div class="d-flex justify-content-between small text-muted"><span>Discount</span><span id="odAmount">0.00</span></div>
 
             <div class="d-flex justify-content-between small text-muted mt-2">
                 <span>VATable sales</span><span id="vatable">0.00</span>
@@ -71,9 +70,94 @@
                 <span class="fs-5">Total</span><strong class="fs-2" id="total">0.00</strong>
             </div>
 
+            <div id="saveBox" class="d-none">
+                <div class="alert alert-success d-flex justify-content-between align-items-center py-2 px-3 mt-2 mb-0">
+                    <span>You save</span><strong id="saveAmt">₱0.00</strong>
+                </div>
+            </div>
+
             <div id="error" class="alert alert-danger mt-3 d-none"></div>
             <button id="charge" class="btn btn-danger btn-lg w-100 mt-3" disabled>Charge ₱0.00</button>
         </div></div>
+    </div>
+</div>
+
+<!-- Discount window -->
+<div class="modal fade" id="discModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title mb-0" id="discTitle">Discount</h5>
+                    <div class="small text-muted" id="discSub"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="btn-group w-100 mb-3" role="group">
+                    <button type="button" class="btn btn-dark" id="discFix">Fixed (₱)</button>
+                    <button type="button" class="btn btn-outline-dark" id="discPct">Percentage (%)</button>
+                </div>
+
+                <label class="form-label fw-semibold small text-uppercase mb-1">Discount value</label>
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text" id="discPre">₱</span>
+                    <input id="discValue" type="number" min="0" step="0.01" class="form-control text-center" placeholder="0.00">
+                    <span class="input-group-text d-none" id="discSuf">%</span>
+                </div>
+                <div id="discWarn" class="text-danger small mt-1 d-none"></div>
+                <div id="discPreview" class="small text-muted mt-1" style="min-height:1.25rem"></div>
+
+                <div class="small text-uppercase fw-semibold text-muted mt-3 mb-2">Quick discounts</div>
+                <div id="discPresets" class="row g-2">
+                    @forelse ($presets as $p)
+                        <div class="col-6 col-md-4">
+                            <button type="button" class="btn btn-outline-dark w-100 preset py-2" data-type="{{ $p->type }}" data-value="{{ $p->plainValue() }}">
+                                <div class="small fw-semibold" style="line-height:1.2">{{ $p->name }}</div>
+                                <div class="fs-5 fw-bold">{{ $p->valueLabel() }}</div>
+                            </button>
+                        </div>
+                    @empty
+                        <div class="col-12 text-muted small">
+                            No shortcuts yet. Type a discount value above.
+                            @role('admin')
+                                To add quick buttons, press <strong>Manage shortcuts</strong>.
+                            @endrole
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0 d-flex">
+                @role('admin')
+                    <a href="{{ route('discounts.index') }}" class="btn btn-outline-secondary me-auto">Manage shortcuts</a>
+                @endrole
+                <button type="button" class="btn btn-outline-danger d-none" id="discRemove">Remove discount</button>
+                <button type="button" class="btn btn-dark px-4" id="discConfirm">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Review window (shown before payment when the sale has a discount) -->
+<div class="modal fade" id="reviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title mb-0">Review the sale</h5>
+                    <div class="small text-muted">This sale has a discount. Please check it before taking payment.</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="reviewLines"></div>
+                <div id="reviewTotals" class="mt-3"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0 d-flex">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back to edit</button>
+                <button type="button" class="btn btn-danger btn-lg flex-fill" id="reviewGo">Continue to payment</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -144,6 +228,13 @@ const CSRF = '{{ csrf_token() }}';
 const CHECKOUT_URL = '{{ route('pos.checkout') }}';
 const VOID_URL = '{{ route('pos.void') }}';
 const PRODUCTS = @json($products);
+
+// Event prices running today (set in Manage > Events). The server uses the same prices at checkout.
+const EVENT_PRICES = @json(app(\App\Services\PricingService::class)->priceMap());
+PRODUCTS.forEach(p => {
+  const e = EVENT_PRICES[p.id];
+  if (e) { p.regular_price = p.selling_price; p.selling_price = e.price; p.event = e.name; }
+});
 const CATEGORIES = @json($categories);
 const VAT_RATE = {{ (float) config('vat.rate', 12) }};
 const VAT_INCLUSIVE = {{ config('vat.inclusive', true) ? 'true' : 'false' }};
@@ -160,6 +251,7 @@ let activeCat = null;
 let voidIndex = null;
 let uuid = makeUuid();
 let pay = { lines: [], method: 'cash', amount: '', ref: '' };
+let disc = { mode: 'item', index: null, type: 'fixed' };
 
 function makeUuid() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -181,8 +273,12 @@ function lineTotal(l) {
   return r2(unit * l.qty);
 }
 
+function cartSubtotal() {
+  return r2(cart.reduce((s, l) => s + lineTotal(l), 0));
+}
+
 function totals() {
-  const subtotal = r2(cart.reduce((s, l) => s + lineTotal(l), 0));
+  const subtotal = cartSubtotal();
   const od = discountOf(el('odType').value, el('odValue').value, subtotal);
   const base = r2(subtotal - od);
 
@@ -195,6 +291,16 @@ function totals() {
     total = r2(base + vat);
   }
   return { subtotal, od, base, vat, total, vatable: r2(total - vat) };
+}
+
+/* How much the customer saves: item discounts + event prices + order discount */
+function itemSaved(l) { return r2(discountOf(l.dtype, l.dvalue, l.price) * l.qty); }
+function eventSaved(l) { return r2(Math.max(0, (l.regular || l.price) - l.price) * l.qty); }
+function totalSaved(t) {
+  return r2(cart.reduce((s, l) => s + itemSaved(l) + eventSaved(l), 0) + t.od);
+}
+function hasManualDiscount() {
+  return cart.some(l => discountOf(l.dtype, l.dvalue, l.price) > 0) || totals().od > 0;
 }
 
 /* Keeps a typed discount inside its limit. Returns [value, warningText]. */
@@ -237,9 +343,10 @@ function renderGrid() {
           : `<div class="ph">${esc(p.p_name.charAt(0).toUpperCase())}</div>`}
         <div class="card-body p-2">
           <div class="fw-semibold small">${esc(p.p_name)}</div>
+          ${p.event ? `<span class="badge bg-danger mb-1">${esc(p.event)}</span>` : ''}
           <div class="text-muted small">${p.p_quantity} in stock</div>
           <div class="d-flex justify-content-between align-items-center">
-            <strong>₱${p.selling_price.toFixed(2)}</strong>
+            <span>${p.event ? `<s class="text-muted small">₱${p.regular_price.toFixed(2)}</s> ` : ''}<strong>₱${p.selling_price.toFixed(2)}</strong></span>
             <span class="btn btn-sm btn-outline-danger">+</span>
           </div>
         </div>
@@ -250,21 +357,35 @@ function renderGrid() {
 function addById(id) {
   const p = PRODUCTS.find(x => x.id === id);
   if (!p) return;
-  if (p.p_quantity < 1) { alert(p.p_name + ' is out of stock.'); return; }
+  if (p.p_quantity < 1) { appAlert(p.p_name + ' is out of stock.', 'Out of stock'); return; }
   const found = cart.find(l => l.id === id);
   if (found) { found.qty = Math.min(found.qty + 1, p.p_quantity); }
-  else { cart.push({ id: p.id, name: p.p_name, price: p.selling_price, stock: p.p_quantity, qty: 1, dtype: 'fixed', dvalue: '', showDisc: false }); }
+  else {
+    cart.push({
+      id: p.id, name: p.p_name, price: p.selling_price,
+      regular: p.regular_price ?? p.selling_price, event: p.event || null,
+      stock: p.p_quantity, qty: 1, dtype: 'fixed', dvalue: '',
+    });
+  }
   renderCart();
 }
 
 /* ---------- Cart ---------- */
 function renderCart() {
   el('count').textContent = cart.reduce((s, l) => s + l.qty, 0) + ' items';
-  el('cart').innerHTML = cart.length ? cart.map((l, i) => `
+  el('cart').innerHTML = cart.length ? cart.map((l, i) => {
+    const d = discountOf(l.dtype, l.dvalue, l.price);
+    const how = l.dtype === 'percent' ? ' (' + (parseFloat(l.dvalue) || 0) + '%)' : '';
+    const gross = r2(l.price * l.qty);
+    return `
     <div class="border rounded p-2 mb-2">
       <div class="d-flex justify-content-between">
-        <div><div class="fw-semibold">${esc(l.name)}</div><div class="text-muted small">₱${l.price.toFixed(2)} each</div></div>
+        <div>
+          <div class="fw-semibold">${esc(l.name)}${l.event ? ` <span class="badge bg-danger">${esc(l.event)}</span>` : ''}</div>
+          <div class="text-muted small">${l.event ? `<s>₱${l.regular.toFixed(2)}</s> ` : ''}₱${l.price.toFixed(2)} each</div>
+        </div>
         <div class="text-end">
+          ${d > 0 ? `<div class="small text-muted"><s>₱${gross.toFixed(2)}</s></div>` : ''}
           <div class="fw-semibold" id="lt${i}">₱${lineTotal(l).toFixed(2)}</div>
           <a href="#" class="text-danger small" onclick="openVoid(${i});return false">Void</a>
         </div>
@@ -273,42 +394,22 @@ function renderCart() {
         <button class="btn btn-sm btn-outline-secondary" onclick="changeQty(${i},-1)">−</button>
         <span>${l.qty}</span>
         <button class="btn btn-sm btn-outline-secondary" onclick="changeQty(${i},1)">+</button>
-        <a href="#" class="small ms-auto" onclick="toggleDisc(${i});return false">Discount</a>
+        <button type="button" class="btn btn-sm ${d > 0 ? 'btn-success' : 'btn-outline-success'} ms-auto" onclick="openDisc('item',${i})">${d > 0 ? 'Edit discount' : '% Discount'}</button>
       </div>
-      ${l.showDisc ? `
-      <div class="small text-muted mt-2">Discount per item</div>
-      <div class="input-group input-group-sm">
-        <select class="form-select" style="max-width:120px" onchange="setItemType(${i}, this.value)">
-          <option value="fixed" ${l.dtype === 'fixed' ? 'selected' : ''}>₱ Peso</option>
-          <option value="percent" ${l.dtype === 'percent' ? 'selected' : ''}>% Percent</option>
-        </select>
-        ${l.dtype === 'fixed' ? '<span class="input-group-text">₱</span>' : ''}
-        <input id="di${i}" type="number" min="0" step="0.01" class="form-control" value="${esc(l.dvalue)}"
-               placeholder="${l.dtype === 'fixed' ? '0.00' : '0'}"
-               oninput="onItemDisc(${i}, this)">
-        ${l.dtype === 'percent' ? '<span class="input-group-text">%</span>' : ''}
-      </div>
-      <div id="dw${i}" class="text-danger small d-none"></div>` : ''}
-    </div>`).join('') : '<p class="text-muted mb-0">No items yet. Tap a product to add it.</p>';
+      ${d > 0 ? `
+      <div class="disc-bar rounded px-2 py-1 mt-2 small d-flex justify-content-between align-items-center">
+        <span><strong>Discount −₱${d.toFixed(2)} each</strong>${how} · saves ₱${(d * l.qty).toFixed(2)}</span>
+        <a href="#" class="text-danger" onclick="clearItemDisc(${i});return false">Remove</a>
+      </div>` : ''}
+    </div>`;
+  }).join('') : '<p class="text-muted mb-0">No items yet. Tap a product to add it.</p>';
   update();
 }
 
-function setItemType(i, type) {
-  const l = cart[i];
-  l.dtype = type;
-  const [v] = limitDiscount(type, l.dvalue, l.price);
-  l.dvalue = v;
+function clearItemDisc(i) {
+  cart[i].dtype = 'fixed';
+  cart[i].dvalue = '';
   renderCart();
-}
-
-function onItemDisc(i, input) {
-  const l = cart[i];
-  const [v, warn] = limitDiscount(l.dtype, input.value, l.price);
-  if (v !== input.value) input.value = v;
-  l.dvalue = v;
-  const w = el('dw' + i);
-  if (w) { w.textContent = warn; w.classList.toggle('d-none', !warn); }
-  update();
 }
 
 function changeQty(i, d) {
@@ -317,42 +418,127 @@ function changeQty(i, d) {
   renderCart();
 }
 
-function toggleDisc(i) { cart[i].showDisc = !cart[i].showDisc; renderCart(); }
-
 function update() {
+  // Keep the order discount inside the sale total, even after items are removed
+  const [odFixed] = limitDiscount(el('odType').value, el('odValue').value, cartSubtotal());
+  if (odFixed !== el('odValue').value) el('odValue').value = odFixed;
+
   cart.forEach((l, i) => { const c = el('lt' + i); if (c) c.textContent = '₱' + lineTotal(l).toFixed(2); });
   const t = totals();
   el('subtotal').textContent = t.subtotal.toFixed(2);
-  el('odAmount').textContent = t.od.toFixed(2);
+
+  el('odRow').classList.toggle('d-none', !(t.od > 0));
+  el('odAmount').textContent = '−₱' + t.od.toFixed(2);
+  el('odLabel').textContent = 'Order discount' + (el('odType').value === 'percent' ? ' (' + (parseFloat(el('odValue').value) || 0) + '%)' : '');
+  el('odToggle').textContent = t.od > 0 ? 'Edit order discount' : 'Add order discount';
+  el('odToggle').className = 'btn btn-sm w-100 my-2 ' + (t.od > 0 ? 'btn-success' : 'btn-outline-success');
+
   el('vatable').textContent = t.vatable.toFixed(2);
   el('vatLabel').textContent = 'VAT (' + VAT_RATE + '%)' + (VAT_INCLUSIVE ? ' included' : '');
   el('vatAmount').textContent = t.vat.toFixed(2);
   el('total').textContent = t.total.toFixed(2);
+
+  const saved = totalSaved(t);
+  el('saveBox').classList.toggle('d-none', !(saved > 0));
+  el('saveAmt').textContent = '₱' + saved.toFixed(2);
+
   el('charge').textContent = 'Charge ₱' + t.total.toFixed(2);
   el('charge').disabled = cart.length === 0;
 }
 
-function syncOd() {
-  const fixed = el('odType').value === 'fixed';
-  el('odPre').classList.toggle('d-none', !fixed);
-  el('odSuf').classList.toggle('d-none', fixed);
-  el('odValue').placeholder = fixed ? '0.00' : '0';
-  onOdInput();
+/* ---------- Discount window ---------- */
+function discMax() {
+  return disc.mode === 'item' ? cart[disc.index].price : cartSubtotal();
 }
 
-function onOdInput() {
-  const subtotal = r2(cart.reduce((s, l) => s + lineTotal(l), 0));
-  const input = el('odValue');
-  const [v, warn] = limitDiscount(el('odType').value, input.value, subtotal);
+function setDiscType(type) {
+  disc.type = type;
+  el('discFix').className = 'btn ' + (type === 'fixed' ? 'btn-dark' : 'btn-outline-dark');
+  el('discPct').className = 'btn ' + (type === 'percent' ? 'btn-dark' : 'btn-outline-dark');
+  el('discPre').classList.toggle('d-none', type !== 'fixed');
+  el('discSuf').classList.toggle('d-none', type !== 'percent');
+  el('discValue').placeholder = type === 'fixed' ? '0.00' : '0';
+  onDiscInput();
+}
+
+function onDiscInput() {
+  const input = el('discValue');
+  const [v, warn] = limitDiscount(disc.type, input.value, discMax());
   if (v !== input.value) input.value = v;
-  el('odWarn').textContent = warn;
-  el('odWarn').classList.toggle('d-none', !warn);
-  update();
+  el('discWarn').textContent = warn;
+  el('discWarn').classList.toggle('d-none', !warn);
+
+  const amt = discountOf(disc.type, input.value, discMax());
+  if (amt <= 0) {
+    el('discPreview').textContent = '';
+  } else if (disc.mode === 'item') {
+    el('discPreview').textContent = 'Takes off ₱' + amt.toFixed(2) + ' per item. New price: ₱' + (cart[disc.index].price - amt).toFixed(2) + '.';
+  } else {
+    el('discPreview').textContent = 'Takes off ₱' + amt.toFixed(2) + ' from the whole sale.';
+  }
+
+  const typed = parseFloat(input.value) || 0;
+  document.querySelectorAll('.preset').forEach(b =>
+    b.classList.toggle('active', b.dataset.type === disc.type && typed > 0 && parseFloat(b.dataset.value) === typed));
 }
 
-el('odToggle').addEventListener('click', e => { e.preventDefault(); el('odBox').classList.toggle('d-none'); });
-el('odType').addEventListener('change', syncOd);
-el('odValue').addEventListener('input', onOdInput);
+function openDisc(mode, index) {
+  if (mode === 'order' && !cart.length) return;
+  disc = { mode, index: index ?? null, type: 'fixed' };
+
+  let type, value;
+  if (mode === 'item') {
+    const l = cart[index];
+    type = l.dtype; value = l.dvalue;
+    el('discTitle').textContent = 'Item discount';
+    el('discSub').textContent = l.name + ' · ₱' + l.price.toFixed(2) + ' each';
+  } else {
+    type = el('odType').value; value = el('odValue').value;
+    el('discTitle').textContent = 'Order discount';
+    el('discSub').textContent = 'Applies to the whole sale';
+  }
+
+  el('discValue').value = value;
+  setDiscType(type);
+  el('discRemove').classList.toggle('d-none', !(parseFloat(value) > 0));
+  bootstrap.Modal.getOrCreateInstance(el('discModal')).show();
+}
+
+el('discFix').addEventListener('click', () => setDiscType('fixed'));
+el('discPct').addEventListener('click', () => setDiscType('percent'));
+el('discValue').addEventListener('input', onDiscInput);
+
+el('discPresets').addEventListener('click', e => {
+  const b = e.target.closest('.preset');
+  if (!b) return;
+  setDiscType(b.dataset.type);
+  el('discValue').value = b.dataset.value;
+  onDiscInput();
+});
+
+el('discConfirm').addEventListener('click', () => {
+  const typed = parseFloat(el('discValue').value) || 0;
+  const value = typed > 0 ? String(el('discValue').value) : '';
+
+  if (disc.mode === 'item') {
+    const l = cart[disc.index];
+    l.dtype = disc.type;
+    l.dvalue = value;
+    renderCart();
+  } else {
+    el('odType').value = disc.type;
+    el('odValue').value = value;
+    update();
+  }
+  bootstrap.Modal.getOrCreateInstance(el('discModal')).hide();
+});
+
+el('discRemove').addEventListener('click', () => {
+  el('discValue').value = '';
+  el('discConfirm').click();
+});
+
+el('odToggle').addEventListener('click', e => { e.preventDefault(); openDisc('order'); });
 
 /* ---------- Void ---------- */
 function openVoid(i) {
@@ -381,6 +567,47 @@ el('voidConfirm').addEventListener('click', async () => {
     el('voidError').textContent = 'Could not record the void. Try again.';
   }
   el('voidConfirm').disabled = false;
+});
+
+/* ---------- Review window ---------- */
+function showReview() {
+  const t = totals();
+
+  el('reviewLines').innerHTML = cart.map(l => {
+    const d = discountOf(l.dtype, l.dvalue, l.price);
+    const gross = r2(l.price * l.qty);
+    return `
+    <div class="d-flex justify-content-between border-bottom py-2">
+      <div>
+        <div class="fw-semibold">${esc(l.name)} <span class="text-muted">× ${l.qty}</span></div>
+        <div class="small text-muted">${l.event ? `<s>₱${l.regular.toFixed(2)}</s> ` : ''}₱${l.price.toFixed(2)} each</div>
+        ${d > 0 ? `<div class="small text-success fw-semibold">Discount −₱${d.toFixed(2)} each (−₱${(d * l.qty).toFixed(2)} total)</div>` : ''}
+      </div>
+      <div class="text-end">
+        ${d > 0 ? `<div class="small text-muted"><s>₱${gross.toFixed(2)}</s></div>` : ''}
+        <strong>₱${lineTotal(l).toFixed(2)}</strong>
+      </div>
+    </div>`;
+  }).join('');
+
+  let html = `<div class="d-flex justify-content-between"><span>Subtotal</span><strong>₱${t.subtotal.toFixed(2)}</strong></div>`;
+  if (t.od > 0) {
+    html += `<div class="d-flex justify-content-between text-success fw-semibold"><span>${esc(el('odLabel').textContent)}</span><span>−₱${t.od.toFixed(2)}</span></div>`;
+  }
+  const saved = totalSaved(t);
+  if (saved > 0) {
+    html += `<div class="alert alert-success d-flex justify-content-between py-2 px-3 my-2"><span>Customer saves</span><strong>₱${saved.toFixed(2)}</strong></div>`;
+  }
+  html += `<div class="d-flex justify-content-between align-items-center mt-2"><span class="fs-5">Total to pay</span><strong class="fs-2">₱${t.total.toFixed(2)}</strong></div>`;
+  el('reviewTotals').innerHTML = html;
+
+  bootstrap.Modal.getOrCreateInstance(el('reviewModal')).show();
+}
+
+el('reviewGo').addEventListener('click', () => {
+  const m = el('reviewModal');
+  m.addEventListener('hidden.bs.modal', openPay, { once: true });
+  bootstrap.Modal.getOrCreateInstance(m).hide();
 });
 
 /* ---------- Payment window ---------- */
@@ -467,7 +694,13 @@ function openPay() {
   renderDiff();
   bootstrap.Modal.getOrCreateInstance(el('payModal')).show();
 }
-el('charge').addEventListener('click', openPay);
+
+// Charge: sales with a manual discount are reviewed first. Normal sales go straight to payment.
+function startCharge() {
+  if (!cart.length) return;
+  if (hasManualDiscount()) showReview(); else openPay();
+}
+el('charge').addEventListener('click', startCharge);
 
 function validateEntry() {
   const amt = parseFloat(pay.amount) || 0;
@@ -582,20 +815,25 @@ el('scanBtn').addEventListener('click', () => {
 });
 
 /* ---------- New sale ---------- */
-el('newSale').addEventListener('click', () => {
-  if (cart.length && !confirm('Clear the current sale?')) return;
+function clearSale() {
   cart = [];
   uuid = makeUuid();
   el('odType').value = 'fixed';
   el('odValue').value = '';
-  syncOd();
   el('error').classList.add('d-none');
   renderCart();
+}
+
+el('newSale').addEventListener('click', () => {
+  if (cart.length) {
+    appConfirm('Clear the current sale? All items will be removed.', clearSale, { title: 'Start a new sale?', ok: 'Clear sale' });
+  } else {
+    clearSale();
+  }
 });
 
 renderChips();
 renderGrid();
-syncOd();
 renderCart();
 </script>
 @endsection

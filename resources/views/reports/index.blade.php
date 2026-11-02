@@ -20,24 +20,39 @@
     <h2 class="mb-0">Sales &amp; Reports</h2>
     <div class="d-flex gap-2 flex-wrap">
         <a href="{{ route('expenses.index') }}" class="btn btn-outline-dark">Expenses</a>
-        <a href="{{ route('reports.daily-sheet', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="btn btn-success">Export Reports</a>
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#exportModal">Export Reports</button>
     </div>
 </div>
 
+@php
+    $todayS = now()->format('Y-m-d');
+    $fromS  = $from->format('Y-m-d');
+    $toS    = $to->format('Y-m-d');
+    $quick  = [
+        'Today'       => [$todayS, $todayS],
+        'Last 7 days' => [now()->subDays(6)->format('Y-m-d'), $todayS],
+        'This month'  => [now()->startOfMonth()->format('Y-m-d'), $todayS],
+    ];
+    $picked = false;
+@endphp
 <form method="GET" class="d-flex flex-wrap gap-2 align-items-end mb-3">
     <div>
         <label class="form-label small mb-1">From</label>
-        <input type="date" name="from" class="form-control" value="{{ $from->format('Y-m-d') }}">
+        <input type="date" name="from" class="form-control" value="{{ $fromS }}" max="{{ $toS }}" onchange="this.form.submit()">
     </div>
     <div>
         <label class="form-label small mb-1">To</label>
-        <input type="date" name="to" class="form-control" value="{{ $to->format('Y-m-d') }}">
+        <input type="date" name="to" class="form-control" value="{{ $toS }}" min="{{ $fromS }}" onchange="this.form.submit()">
     </div>
-    <button class="btn btn-primary">Generate</button>
-    <div class="ms-md-2 d-flex gap-1">
-        <a class="btn btn-outline-secondary" href="{{ route('reports.index', ['from' => now()->format('Y-m-d'), 'to' => now()->format('Y-m-d')]) }}">Today</a>
-        <a class="btn btn-outline-secondary" href="{{ route('reports.index', ['from' => now()->subDays(6)->format('Y-m-d'), 'to' => now()->format('Y-m-d')]) }}">Last 7 days</a>
-        <a class="btn btn-outline-secondary" href="{{ route('reports.index', ['from' => now()->startOfMonth()->format('Y-m-d'), 'to' => now()->format('Y-m-d')]) }}">This month</a>
+    <div class="btn-group ms-md-2" role="group">
+        @foreach ($quick as $label => [$qFrom, $qTo])
+            @php
+                $on = ! $picked && $fromS === $qFrom && $toS === $qTo;
+                $picked = $picked || $on;
+            @endphp
+            <a class="btn {{ $on ? 'btn-dark' : 'btn-outline-secondary' }}"
+               href="{{ route('reports.index', ['from' => $qFrom, 'to' => $qTo]) }}">{{ $label }}</a>
+        @endforeach
     </div>
 </form>
 
@@ -316,6 +331,78 @@
         @include('reports._voids')
     </div>
 </div>
+
+{{-- Count window: asks for the counted cash before exporting --}}
+@php
+    $expectedDrawer = round($cash['opening'] + $cash['sales'] - $cash['expenses'], 2);
+@endphp
+<div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm">
+            <input type="hidden" name="from" value="{{ $fromS }}">
+            <input type="hidden" name="to" value="{{ $toS }}">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title mb-0">Count the cash on hand</h5>
+                    <div class="small text-muted">For {{ $cash['date']->format('M d, Y') }} (last day of the report)</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="border rounded p-3 mb-3 bg-light">
+                    <div class="d-flex justify-content-between">
+                        <span>Opening balance</span><span>₱{{ number_format($cash['opening'], 2) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-success">
+                        <span>Cash sales</span><span>+ ₱{{ number_format($cash['sales'], 2) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-danger">
+                        <span>Expenses</span><span>− ₱{{ number_format($cash['expenses'], 2) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">
+                        <span>Should be in the drawer</span><span>₱{{ number_format($expectedDrawer, 2) }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">Before remittance.</div>
+                </div>
+
+                <label class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text">₱</span>
+                    <input type="number" name="counted" id="exCounted" min="0" step="0.01" class="form-control text-center" placeholder="0.00" required>
+                </div>
+                <div id="exResult" class="mt-3 text-center" style="min-height:3rem"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0 d-flex">
+                <a class="small me-auto" href="{{ route('reports.daily-sheet', ['from' => $fromS, 'to' => $toS]) }}">Export without counting</a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success px-4">Export</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    (function () {
+        const expected = @json($expectedDrawer);
+        const input = document.getElementById('exCounted');
+        const out = document.getElementById('exResult');
+
+        input.addEventListener('input', function () {
+            if (input.value === '') { out.innerHTML = ''; return; }
+            const diff = Math.round((parseFloat(input.value) - expected) * 100) / 100;
+            const money = n => '₱' + Math.abs(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            if (Math.abs(diff) < 0.01) {
+                out.innerHTML = '<span class="badge bg-success fs-6 px-3 py-2">Equal</span><div class="small text-muted mt-1">The count matches the system.</div>';
+            } else if (diff < 0) {
+                out.innerHTML = '<span class="badge bg-danger fs-6 px-3 py-2">Short ' + money(diff) + '</span><div class="small text-muted mt-1">There is less cash than the system expects.</div>';
+            } else {
+                out.innerHTML = '<span class="badge bg-warning text-dark fs-6 px-3 py-2">Over ' + money(diff) + '</span><div class="small text-muted mt-1">There is more cash than the system expects.</div>';
+            }
+        });
+
+        document.getElementById('exportModal').addEventListener('shown.bs.modal', () => input.focus());
+    })();
+</script>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
