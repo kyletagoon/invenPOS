@@ -14,6 +14,16 @@
 
 @php
     $presets = \App\Models\DiscountPreset::where('is_active', true)->orderByDesc('id')->get();
+
+    // Shop QR codes shown in the payment window. Save the images as:
+    // public/images/pay-qr/gcash.png, maya.png, bank_transfer.png (optional)
+    $payQr = collect(['gcash', 'maya', 'bank_transfer'])
+        ->mapWithKeys(function ($m) {
+            $file = public_path("images/pay-qr/$m.png");
+            return [$m => file_exists($file) ? asset("images/pay-qr/$m.png") . '?v=' . filemtime($file) : null];
+        })
+        ->filter()
+        ->all();
 @endphp
 
 <div class="mb-3">
@@ -163,7 +173,7 @@
 
 <!-- Payment window -->
 <div class="modal fade" id="payModal" tabindex="-1" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">
         <div class="modal-header">
             <h5 class="modal-title">Payment</h5>
             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -185,8 +195,14 @@
                 <a href="#" id="payClear">Clear</a>
             </div>
 
-            <div id="refBox" class="mt-2 d-none">
-                <input id="payRef" type="text" class="form-control">
+            <div id="refBox" class="mt-3 d-none">
+                <div id="qrBox" class="text-center mb-3 d-none">
+                    <img id="qrImg" alt="Shop QR code" class="border rounded" style="max-width:220px;width:100%">
+                    <div class="small text-muted mt-1">The customer scans this to pay the shop</div>
+                </div>
+                <label class="small fw-bold" id="refLabel">Reference number</label>
+                <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
+                <div class="small text-muted mt-1" id="refHelp"></div>
             </div>
 
             <div id="bills" class="row g-2 mt-1"></div>
@@ -241,6 +257,10 @@ const VAT_INCLUSIVE = {{ config('vat.inclusive', true) ? 'true' : 'false' }};
 const MAX_PERCENT = 100; // keep the same as MAX_PERCENT in CheckoutRequest.php
 const METHODS = { cash: 'Cash', gcash: 'G-Cash', maya: 'Maya', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const BILLS = [10, 20, 50, 100, 200, 300, 400, 500, 1000];
+
+// These methods need the last 6 digits of the reference number (same rule as CheckoutService.php)
+const REF_METHODS = ['gcash', 'maya', 'bank_transfer'];
+const PAY_QR = @json($payQr);
 
 const el = id => document.getElementById(id);
 const r2 = n => Math.round(n * 100) / 100;
@@ -633,9 +653,23 @@ function renderPay() {
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
   el('refBox').classList.toggle('d-none', pay.method === 'cash');
-  el('payRef').placeholder = pay.method === 'other'
-    ? 'Specify payment type (required)'
-    : 'Reference no. (from the GCash, Maya or bank receipt)';
+
+  // Shop QR code (only if the image exists in public/images/pay-qr)
+  const qr = PAY_QR[pay.method];
+  el('qrBox').classList.toggle('d-none', !qr);
+  if (qr) el('qrImg').src = qr;
+
+  // Reference field: 6 digits for e-payments, free text for the rest
+  const isRef = REF_METHODS.includes(pay.method);
+  const pr = el('payRef');
+  pr.inputMode = isRef ? 'numeric' : 'text';
+  pr.maxLength = isRef ? 6 : 60;
+  pr.placeholder = isRef ? '000000' : (pay.method === 'other' ? 'Specify payment type (required)' : 'Approval code (optional)');
+  el('refLabel').textContent = isRef ? 'Last 6 digits of the reference number'
+    : (pay.method === 'other' ? 'Payment type' : 'Approval code');
+  el('refHelp').textContent = isRef
+    ? "Open the payment receipt on the customer's phone and type the last 6 digits of the reference number."
+    : '';
 }
 
 function renderDiff() {
@@ -653,6 +687,7 @@ function setPayMethod(m) {
   payFail('');
   renderPay();
   renderDiff();
+  if (m !== 'cash') setTimeout(() => el('payRef').focus(), 60);
 }
 
 // A bill shortcut REPLACES the amount (it no longer adds to it)
@@ -669,7 +704,11 @@ el('bills').innerHTML = BILLS.map(b =>
   `<div class="col-4"><button type="button" class="bill-btn w-100" onclick="addBill(${b})">${b}</button></div>`).join('');
 
 el('payAmount').addEventListener('input', e => { pay.amount = e.target.value; payFail(''); renderDiff(); });
-el('payRef').addEventListener('input', e => { pay.ref = e.target.value; });
+el('payRef').addEventListener('input', e => {
+  if (REF_METHODS.includes(pay.method)) e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  pay.ref = e.target.value;
+  payFail('');
+});
 el('payClear').addEventListener('click', e => {
   e.preventDefault();
   pay.amount = '';
@@ -706,6 +745,11 @@ function validateEntry() {
   const amt = parseFloat(pay.amount) || 0;
   if (amt <= 0) return 'Enter the amount received.';
   if (pay.method === 'other' && !pay.ref.trim()) return 'Please specify the payment type for "Other".';
+  if (REF_METHODS.includes(pay.method)) {
+    const ref = pay.ref.trim();
+    if (!/^\d{6}$/.test(ref)) return 'Enter the last 6 digits of the reference number.';
+    if (pay.lines.some(l => l.method === pay.method && l.ref === ref)) return 'That reference number is already added to this sale.';
+  }
   if (pay.method !== 'cash' && amt > dueNow() + 0.009) return 'Only cash can have change. Enter the exact amount.';
   return null;
 }

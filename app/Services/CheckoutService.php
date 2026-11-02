@@ -15,6 +15,13 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
+    /** Payment methods that need the last 6 digits of the reference number. */
+    private const REFERENCE_METHODS = [
+        'gcash'         => 'G-Cash',
+        'maya'          => 'Maya',
+        'bank_transfer' => 'Bank transfer',
+    ];
+
     public function __construct(private DiscountFactory $discounts, private PricingService $pricing) {}
 
     public function checkout(User $cashier, array $data): Sale
@@ -49,7 +56,10 @@ class CheckoutService
                 $total     = round($base + $vatAmount, 2);
             }
 
-            $payments = $this->settlePayments($data['payments'] ?? [], $total);
+            $payments = $this->settlePayments(
+                $this->checkReferences($data['payments'] ?? []),
+                $total
+            );
 
             $sale = Sale::create([
                 'receipt_no'  => 'TMP-' . Str::uuid(),
@@ -123,6 +133,63 @@ class CheckoutService
         }
 
         return $lines;
+    }
+
+    /**
+     * E-payments need the last 6 digits of the reference number, and the same
+     * reference cannot be used on two sales. Returns the payments with clean references.
+     */
+    private function checkReferences(array $payments): array
+    {
+        $seen = [];
+
+        foreach ($payments as $i => $p) {
+            $method = (string) ($p['method'] ?? '');
+
+            if ($method === 'other' && trim((string) ($p['reference_no'] ?? '')) === '') {
+                throw ValidationException::withMessages([
+                    'payments' => 'Please specify the payment type for "Other".',
+                ]);
+            }
+
+            if (! isset(self::REFERENCE_METHODS[$method])) {
+                continue;
+            }
+
+            $label = self::REFERENCE_METHODS[$method];
+            $ref   = preg_replace('/\s+/', '', (string) ($p['reference_no'] ?? ''));
+
+            if (! preg_match('/^\d{6}$/', $ref)) {
+                throw ValidationException::withMessages([
+                    'payments' => "Enter the last 6 digits of the {$label} reference number.",
+                ]);
+            }
+
+            $key = $method . ':' . $ref;
+            if (isset($seen[$key])) {
+                throw ValidationException::withMessages([
+                    'payments' => "{$label} reference {$ref} is entered twice in this sale.",
+                ]);
+            }
+            $seen[$key] = true;
+
+            $receipt = DB::table('payments')
+                ->join('sales', 'sales.id', '=', 'payments.sale_id')
+                ->where('sales.status', Sale::STATUS_COMPLETED)
+                ->where('payments.m_payment', $method)
+                ->where('payments.reference_no', $ref)
+                ->value('sales.receipt_no');
+
+            if ($receipt) {
+                throw ValidationException::withMessages([
+                    'payments' => "{$label} reference {$ref} was already used on receipt {$receipt}. Please check the number.",
+                ]);
+            }
+
+            $payments[$i]['reference_no'] = $ref;
+        }
+
+        return $payments;
     }
 
     /** Payments must cover the total. Extra money is change and can only come out of cash. */
