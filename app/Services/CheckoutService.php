@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
-    public function __construct(private DiscountFactory $discounts) {}
+    public function __construct(private DiscountFactory $discounts, private PricingService $pricing) {}
 
     public function checkout(User $cashier, array $data): Sale
     {
@@ -83,6 +83,9 @@ class CheckoutService
             throw ValidationException::withMessages(['items' => 'The cart is empty.']);
         }
 
+        // Store events that are running today (for example "all items 99")
+        $events = $this->pricing->running();
+
         $lines = [];
         foreach ($items as $item) {
             $product = Product::lockForUpdate()->findOrFail($item['product_id']);
@@ -90,7 +93,7 @@ class CheckoutService
 
             // COLUMN NAMES (change here only if your products table differs)
             $name  = $product->p_name;
-            $price = (float) $product->selling_price;
+            $price = $this->pricing->effective($product, $events)['price'];
             $cost  = (float) $product->cost_price;
             $stock = (int) $product->p_quantity;
 

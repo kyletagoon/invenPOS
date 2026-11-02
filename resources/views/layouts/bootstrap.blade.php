@@ -13,6 +13,10 @@
     $showBell = auth()->check() && ! auth()->user()->must_change_password;
     $scanJs = public_path('js/invenscan.js');
     $scanVersion = file_exists($scanJs) ? filemtime($scanJs) : 1;
+
+    // Highlights the current page in the menu
+    $navOn = fn (...$names) => request()->routeIs(...$names) ? 'active' : '';
+    $invAlerts = ($lowStockCount ?? 0) + $pendingRequests;
 @endphp
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
     <div class="container">
@@ -22,34 +26,45 @@
         </button>
         <div class="collapse navbar-collapse" id="mainNav">
             <div class="navbar-nav me-auto">
-                <a class="nav-link" href="{{ route('dashboard') }}">Dashboard</a>
-                <a class="nav-link" href="{{ route('products.index') }}">Products</a>
-                <a class="nav-link" href="{{ route('pos.index') }}">POS</a>
-                <a class="nav-link" href="{{ route('exchange.index') }}">Exchange</a>
-                <a class="nav-link" href="{{ route('receipts.index') }}">Receipts</a>
-                <a class="nav-link" href="{{ route('categories.index') }}">Categories</a>
-                <a class="nav-link" href="{{ route('low-stock.index') }}">Low Stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif</a>
+                <a class="nav-link {{ $navOn('dashboard') }}" href="{{ route('dashboard') }}">Dashboard</a>
+                <a class="nav-link {{ $navOn('pos.*') }}" href="{{ route('pos.index') }}">POS</a>
+                <a class="nav-link {{ $navOn('exchange.*') }}" href="{{ route('exchange.index') }}">Exchange</a>
+                <a class="nav-link {{ $navOn('receipts.*') }}" href="{{ route('receipts.index') }}">Receipts</a>
 
                 <div class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        Stock @if ($pendingRequests > 0)<span class="badge bg-warning text-dark">{{ $pendingRequests }}</span>@endif
+                    <a class="nav-link dropdown-toggle {{ $navOn('products.*', 'categories.*', 'low-stock.*', 'stock-requests.*', 'damaged.*') }}" href="#" data-bs-toggle="dropdown">
+                        Inventory @if ($invAlerts > 0)<span class="badge bg-danger">{{ $invAlerts }}</span>@endif
                     </a>
                     <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{{ route('products.index') }}">Products</a></li>
+                        <li><a class="dropdown-item" href="{{ route('categories.index') }}">Categories</a></li>
+                        <li><a class="dropdown-item" href="{{ route('low-stock.index') }}">
+                            Low stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif
+                        </a></li>
+                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="{{ route('stock-requests.index') }}">
-                            {{ $isAdminUser ? 'Approvals' : 'My requests' }}
+                            {{ $isAdminUser ? 'Stock approvals' : 'My stock requests' }}
                             @if ($pendingRequests > 0)<span class="badge bg-warning text-dark">{{ $pendingRequests }}</span>@endif
                         </a></li>
                         <li><a class="dropdown-item" href="{{ route('damaged.index') }}">Damaged products</a></li>
                     </ul>
                 </div>
 
-                <a class="nav-link" href="{{ route('activity.index') }}">{{ $isAdminUser ? 'Activity' : 'My activity' }}</a>
+                <a class="nav-link {{ $navOn('activity.*') }}" href="{{ route('activity.index') }}">{{ $isAdminUser ? 'Activity' : 'My activity' }}</a>
 
                 @role('admin')
-                <a class="nav-link" href="{{ route('reports.index') }}">Reports</a>
-                @endrole
-                @role('admin')
-                    <a class="nav-link" href="{{ route('admin.users.index') }}">Employees</a>
+                    <a class="nav-link {{ $navOn('reports.*') }}" href="{{ route('reports.index') }}">Reports</a>
+
+                    <div class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {{ $navOn('discounts.*', 'events.*', 'expenses.*', 'admin.*') }}" href="#" data-bs-toggle="dropdown">Manage</a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="{{ route('discounts.index') }}">Discount shortcuts</a></li>
+                            <li><a class="dropdown-item" href="{{ route('events.index') }}">Events</a></li>
+                            <li><a class="dropdown-item" href="{{ route('expenses.index') }}">Expenses</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ route('admin.users.index') }}">Employees</a></li>
+                        </ul>
+                    </div>
                 @endrole
             </div>
 
@@ -115,7 +130,75 @@
 </div>
 @endauth
 
+{{-- Confirm / notice window. Replaces the browser pop-ups. --}}
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-body pt-4 text-center">
+                <h5 class="mb-2" id="cfmTitle">Please confirm</h5>
+                <div class="text-muted" id="cfmText"></div>
+            </div>
+            <div class="modal-footer justify-content-center border-0 pt-0 pb-4">
+                <button type="button" class="btn btn-outline-secondary px-4" id="cfmCancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger px-4" id="cfmOk">Yes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+(function () {
+    const box = document.getElementById('confirmModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(box);
+    const title = document.getElementById('cfmTitle');
+    const text = document.getElementById('cfmText');
+    const ok = document.getElementById('cfmOk');
+    const cancel = document.getElementById('cfmCancel');
+    let action = null;
+
+    function open(message, o) {
+        title.textContent = o.title || 'Please confirm';
+        text.textContent = message;
+        ok.textContent = o.ok || 'Yes';
+        ok.className = 'btn px-4 ' + (o.btnClass || 'btn-danger');
+        cancel.classList.toggle('d-none', !!o.noCancel);
+        modal.show();
+    }
+
+    // appConfirm('Delete this?', () => doIt(), { title: 'Delete', ok: 'Delete' })
+    window.appConfirm = function (message, onOk, o) {
+        action = onOk || null;
+        open(message, o || {});
+    };
+
+    // appAlert('Something happened')
+    window.appAlert = function (message, heading) {
+        action = null;
+        open(message, { title: heading || 'Notice', ok: 'OK', btnClass: 'btn-dark', noCancel: true });
+    };
+
+    ok.addEventListener('click', function () {
+        const run = action;
+        action = null;
+        modal.hide();
+        if (run) run();
+    });
+
+    // Forms with data-confirm="..." ask here before they submit
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        const msg = f.dataset ? f.dataset.confirm : null;
+        if (!msg) return;
+        e.preventDefault();
+        window.appConfirm(msg, function () { f.submit(); }, {
+            ok: f.dataset.confirmOk,
+            btnClass: f.dataset.confirmClass,
+        });
+    }, true);
+})();
+</script>
 
 @auth
 <script src="{{ asset('js/invenscan.js') }}?v={{ $scanVersion }}"></script>

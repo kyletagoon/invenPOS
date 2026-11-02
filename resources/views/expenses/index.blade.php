@@ -103,7 +103,7 @@
                 <td class="text-end">₱{{ number_format($e->amount, 2) }}</td>
                 <td class="text-end">
                     <form method="POST" action="{{ route('expenses.destroy', $e) }}" class="d-inline"
-                          onsubmit="return confirm('Delete this expense?')">
+                          data-confirm="Delete this expense?" data-confirm-ok="Delete">
                         @csrf @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger">Delete</button>
                     </form>

@@ -8,6 +8,8 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DailySheetController;
 use App\Http\Controllers\DamagedItemController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DiscountPresetController;
+use App\Http\Controllers\EventController;
 use App\Http\Controllers\ExchangeController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LabelController;
@@ -106,6 +108,18 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
     Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+
+    // Discount shortcuts shown in the POS discount window
+    Route::get('/discounts', [DiscountPresetController::class, 'index'])->name('discounts.index');
+    Route::post('/discounts', [DiscountPresetController::class, 'store'])->name('discounts.store');
+    Route::patch('/discounts/{discount}/toggle', [DiscountPresetController::class, 'toggle'])->name('discounts.toggle');
+    Route::delete('/discounts/{discount}', [DiscountPresetController::class, 'destroy'])->name('discounts.destroy');
+
+    // Store events (price events like "all items 99")
+    Route::get('/events', [EventController::class, 'index'])->name('events.index');
+    Route::post('/events', [EventController::class, 'store'])->name('events.store');
+    Route::patch('/events/{event}/toggle', [EventController::class, 'toggle'])->name('events.toggle');
+    Route::delete('/events/{event}', [EventController::class, 'destroy'])->name('events.destroy');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');

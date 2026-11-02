@@ -2,18 +2,26 @@
 @section('title', 'Receipt ' . $sale->receipt_no)
 
 @section('content')
+@php
+    // Receipt width in mm. 48 fits a 58 mm roll. For an 80 mm roll add 'receipt_width' => 72 to config/store.php
+    $width = (int) config('store.receipt_width', 48);
+@endphp
 <style>
-    @page { size: 80mm auto; margin: 4mm; }
+    @page { margin: 0; }
     @media print {
         nav, .d-print-none { display: none !important; }
-        body { background: #fff !important; }
-        main.container { max-width: none !important; padding: 0 !important; margin: 0 !important; }
-        .receipt { width: 72mm; max-width: none !important; font-size: 12px; }
+        html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+        main.container { max-width: none !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+        .receipt { width: {{ $width }}mm !important; max-width: none !important; margin: 0 auto !important; padding: 3mm 1.5mm !important; font-size: 11px; box-shadow: none !important; }
+        .receipt .total-line { font-size: 15px !important; }
     }
-    .receipt { font-family: Arial, Helvetica, sans-serif; font-size: 13px; }
-    .receipt .line { display: flex; justify-content: space-between; gap: 8px; }
+    .receipt { font-family: Arial, Helvetica, sans-serif; font-size: 13px; padding: 16px; max-width: 380px; box-sizing: border-box; }
+    .receipt .line { display: flex; justify-content: space-between; gap: 6px; }
+    .receipt .line span:last-child { white-space: nowrap; }
     .receipt .sep { border-top: 1px dashed #555; margin: 8px 0; }
     .receipt .center { text-align: center; }
+    .receipt .name { word-break: break-word; }
+    .receipt svg { max-width: 100%; height: auto; }
 </style>
 
 @php
@@ -35,7 +43,7 @@
     $subtotalShown = $isExchange ? round((float) $sale->subtotal + $credit, 2) : (float) $sale->subtotal;
 @endphp
 
-<div class="receipt mx-auto bg-white p-3" style="max-width:380px">
+<div class="receipt mx-auto bg-white">
     @if ($isCopy)
         <div class="center">
             <strong>*** REPRINT / COPY ***</strong><br>
@@ -46,9 +54,9 @@
 
     <div class="center">
         @if ($logo && file_exists(public_path($logo)))
-            <img src="{{ asset($logo) }}" alt="" style="max-height:70px;max-width:100%"><br>
+            <img src="{{ asset($logo) }}" alt="" style="max-height:60px;max-width:100%"><br>
         @endif
-        <strong style="font-size:18px">{{ config('store.name') }}</strong><br>
+        <strong style="font-size:16px">{{ config('store.name') }}</strong><br>
         {{ config('store.address') }}<br>
         @if (config('store.tax_no'))Tax No.: {{ config('store.tax_no') }}<br>@endif
         {{ config('store.contact') }}<br>
@@ -69,13 +77,13 @@
 
     @foreach ($sale->items as $item)
         @if ($item->quantity < 0)
-            <div>Returned: {{ $item->p_name }}</div>
+            <div class="name">Returned: {{ $item->p_name }}</div>
             <div class="line">
                 <span>{{ abs($item->quantity) }} {{ abs($item->quantity) == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
                 <span>-₱{{ number_format(abs($item->line_total), 2) }}</span>
             </div>
         @else
-            <div>{{ $item->p_name }}</div>
+            <div class="name">{{ $item->p_name }}</div>
             <div class="line">
                 <span>{{ $item->quantity }} {{ $item->quantity == 1 ? 'pc' : 'pcs' }} x ₱{{ number_format($item->unit_price, 2) }}</span>
                 <span>₱{{ number_format($item->quantity * $item->unit_price, 2) }}</span>
@@ -95,7 +103,7 @@
     @if ($isExchange)
         <div class="line"><span>Exchange credit</span><span>-₱{{ number_format($credit, 2) }}</span></div>
     @endif
-    <div class="line" style="font-size:18px;font-weight:bold">
+    <div class="line total-line" style="font-size:18px;font-weight:bold">
         <span>TOTAL:</span><span>₱{{ number_format($sale->total, 2) }}</span>
     </div>
 
@@ -132,7 +140,7 @@
     </div>
 
     <div class="sep"></div>
-    <div style="font-size:11px">
+    <div style="font-size:10px">
         <strong>EXCHANGE POLICY</strong><br>
         - No refunds. Exchange only.<br>
         - Items may be exchanged within {{ config('store.exchange_hours', 24) }} hours of purchase.<br>
