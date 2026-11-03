@@ -1,0 +1,59 @@
+/* InvenPOS - dark mode fixes. Only affects dark mode. */
+[data-bs-theme="dark"] { color-scheme: dark; }
+
+/* Black / dark buttons were invisible on a dark page */
+[data-bs-theme="dark"] .btn-dark {
+  --bs-btn-color: #fff; --bs-btn-bg: #3d444b; --bs-btn-border-color: #5a626b;
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #4b535b; --bs-btn-hover-border-color: #6c757d;
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #5a626b; --bs-btn-active-border-color: #6c757d;
+  --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: #3d444b; --bs-btn-disabled-border-color: #5a626b;
+}
+[data-bs-theme="dark"] .btn-outline-dark,
+[data-bs-theme="dark"] .btn-outline-secondary {
+  --bs-btn-color: #dee2e6; --bs-btn-border-color: #6c757d;
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: #495057; --bs-btn-hover-border-color: #adb5bd;
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: #495057; --bs-btn-active-border-color: #adb5bd;
+  --bs-btn-disabled-color: #adb5bd; --bs-btn-disabled-border-color: #6c757d;
+}
+[data-bs-theme="dark"] .btn.disabled,
+[data-bs-theme="dark"] .btn:disabled,
+[data-bs-theme="dark"] fieldset:disabled .btn { opacity: .55; }
+
+/* Light-coloured boxes (white lists, checkbox boxes) */
+[data-bs-theme="dark"] .bg-white,
+[data-bs-theme="dark"] [style*="background:#fff"],
+[data-bs-theme="dark"] [style*="background: #fff"],
+[data-bs-theme="dark"] [style*="background:white"],
+[data-bs-theme="dark"] [style*="background: white"] {
+  background-color: var(--bs-body-bg) !important;
+  color: var(--bs-body-color) !important;
+}
+[data-bs-theme="dark"] .bg-light { background-color: var(--bs-tertiary-bg) !important; color: var(--bs-body-color) !important; }
+[data-bs-theme="dark"] .text-dark,
+[data-bs-theme="dark"] .link-dark { color: var(--bs-body-color) !important; }
+[data-bs-theme="dark"] .form-check-label,
+[data-bs-theme="dark"] label { color: var(--bs-body-color); }
+[data-bs-theme="dark"] .form-check-input { background-color: #2b3035; border-color: #7b838b; }
+[data-bs-theme="dark"] .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+
+/* Tabs */
+[data-bs-theme="dark"] .nav-tabs { border-bottom-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .nav-tabs .nav-link { color: #adb5bd !important; }
+[data-bs-theme="dark"] .nav-tabs .nav-link:hover { color: #fff !important; border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .nav-tabs .nav-link.active {
+  color: #fff !important; background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color) var(--bs-border-color) var(--bs-body-bg);
+}
+[data-bs-theme="dark"] .nav-pills .nav-link:not(.active) { color: #adb5bd; }
+
+/* Tables, badges, misc */
+[data-bs-theme="dark"] .table-light,
+[data-bs-theme="dark"] .table > thead.table-light > tr > * {
+  --bs-table-bg: var(--bs-tertiary-bg); --bs-table-color: var(--bs-body-color); border-color: var(--bs-border-color);
+}
+[data-bs-theme="dark"] .badge.bg-dark,
+[data-bs-theme="dark"] .badge.text-bg-dark { background-color: #495057 !important; color: #fff !important; }
+[data-bs-theme="dark"] .border-dark { border-color: var(--bs-border-color) !important; }
+[data-bs-theme="dark"] .form-control::placeholder { color: #8d959d; }
+[data-bs-theme="dark"] .form-control:disabled,
+[data-bs-theme="dark"] .form-select:disabled { background-color: #2b3035; color: #adb5bd; }
