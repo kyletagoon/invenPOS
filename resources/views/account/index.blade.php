@@ -1,151 +1,222 @@
 @extends('layouts.bootstrap')
+
 @section('title', 'Account settings')
 
 @section('content')
 @php
-    $u = auth()->user();
-    $colors = \App\Http\Controllers\AccountController::COLORS;
+    $user    = auth()->user();
+    $colors  = \App\Http\Controllers\AccountController::COLORS;
+    $style   = old('avatar_style', $user->avatar_style ?: 'initials');
+    $color   = old('avatar_color', $user->avatar_color ?: $colors[0]);
+    $photo   = $user->avatar_path ? asset('storage/' . $user->avatar_path) : null;
+    $initial = mb_strtoupper(mb_substr($user->name ?: $user->username, 0, 1));
 @endphp
 
-<div class="mb-3">
-    <div class="text-uppercase small text-muted">Account</div>
-    <h2 class="mb-0">Account settings</h2>
-</div>
-
-@if (session('account_status'))
-    <div class="alert alert-success alert-dismissible fade show">
-        {{ session('account_status') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+<div class="container py-4" style="max-width: 980px;">
+    <div class="mb-4">
+        <div class="text-uppercase small text-body-secondary">Account</div>
+        <h1 class="h3 mb-0">Account settings</h1>
     </div>
-@endif
 
-<div class="row g-3">
+    @if (session('account_status'))
+        <div class="alert alert-success">{{ session('account_status') }}</div>
+    @endif
 
-    {{-- PROFILE PICTURE --}}
-    <div class="col-lg-5">
-        <div class="card h-100"><div class="card-body">
-            <h5>Profile picture</h5>
-            <div class="d-flex align-items-center gap-3 mb-3">
-                @include('partials.avatar', ['user' => $u, 'size' => 72])
-                <div>
-                    <div class="fw-semibold">{{ $u->name }}</div>
-                    <div class="small text-muted">{{ '@' . $u->username }}</div>
-                </div>
-            </div>
+    <div class="row g-4">
+        {{-- PROFILE PICTURE --}}
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-4">Profile picture</h2>
 
-            <form method="POST" action="{{ route('account.avatar') }}" enctype="multipart/form-data">
-                @csrf
-                <div class="mb-3">
-                    <div class="form-check">
-                        <input class="form-check-input" type="radio" name="avatar_style" id="stI" value="initials"
-                               {{ old('avatar_style', $u->avatar_style ?: 'initials') === 'initials' ? 'checked' : '' }}>
-                        <label class="form-check-label" for="stI">Use my initials</label>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="radio" name="avatar_style" id="stP" value="photo"
-                               {{ old('avatar_style', $u->avatar_style) === 'photo' ? 'checked' : '' }}>
-                        <label class="form-check-label" for="stP">Use a photo</label>
-                    </div>
-                </div>
+                    <form method="POST" action="{{ route('account.avatar') }}" enctype="multipart/form-data" id="avatarForm">
+                        @csrf
 
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Colour for initials</label>
-                    <div class="d-flex flex-wrap gap-2">
-                        @foreach ($colors as $c)
-                            <label class="m-0" style="cursor:pointer">
-                                <input type="radio" name="avatar_color" value="{{ $c }}" class="visually-hidden"
-                                       {{ old('avatar_color', $u->avatar_color ?: '#212529') === $c ? 'checked' : '' }}>
-                                <span class="swatch d-inline-block rounded-circle" style="width:30px;height:30px;background:{{ $c }}"></span>
-                            </label>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Photo (JPG, PNG or WEBP, up to 2 MB)</label>
-                    <input type="file" name="photo" accept="image/*" class="form-control">
-                    @if ($u->avatar_path)
-                        <div class="form-check mt-2">
-                            <input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="rmP">
-                            <label class="form-check-label small" for="rmP">Remove my current photo</label>
+                        {{-- Live preview --}}
+                        <div class="text-center mb-4">
+                            <div id="avPreview"
+                                 class="rounded-circle d-inline-flex align-items-center justify-content-center overflow-hidden text-white fw-semibold shadow-sm"
+                                 style="width:110px;height:110px;font-size:46px;background:{{ $color }};">
+                                <span id="avInitial">{{ $initial }}</span>
+                                <img id="avImg" alt="" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                            </div>
+                            <div class="mt-2 fw-semibold">{{ $user->name }}</div>
+                            <div class="small text-body-secondary">&#64;{{ $user->username }}</div>
                         </div>
-                    @endif
-                </div>
 
-                @if ($errors->avatar->any())
-                    <div class="alert alert-danger py-2 small">{{ $errors->avatar->first() }}</div>
-                @endif
-                <button class="btn btn-dark">Save picture</button>
-            </form>
-        </div></div>
-    </div>
+                        {{-- Style switch --}}
+                        <div class="btn-group w-100 mb-4" role="group" aria-label="Picture style">
+                            <input type="radio" class="btn-check" name="avatar_style" id="styleInitials" value="initials" @checked($style === 'initials')>
+                            <label class="btn btn-outline-secondary" for="styleInitials">Initials</label>
+                            <input type="radio" class="btn-check" name="avatar_style" id="stylePhoto" value="photo" @checked($style === 'photo')>
+                            <label class="btn btn-outline-secondary" for="stylePhoto">Photo</label>
+                        </div>
 
-    <div class="col-lg-7 d-flex flex-column gap-3">
+                        {{-- Colours (initials only) --}}
+                        <div id="colorBox" class="mb-4">
+                            <div class="form-label mb-2">Colour</div>
+                            <div class="d-flex flex-wrap gap-3">
+                                @foreach ($colors as $c)
+                                    <label class="m-0" title="{{ $c }}">
+                                        <input type="radio" class="btn-check av-color" name="avatar_color" value="{{ $c }}" @checked($color === $c)>
+                                        <span class="av-swatch d-block rounded-circle" style="background:{{ $c }};"></span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
 
-        {{-- DETAILS --}}
-        <div class="card"><div class="card-body">
-            <h5>Login details</h5>
-            <form method="POST" action="{{ route('account.details') }}">
-                @csrf
-                @method('PATCH')
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Username</label>
-                    <input name="username" class="form-control" value="{{ old('username', $u->username) }}" required>
-                    @if ($errors->details->has('username'))<div class="text-danger small mt-1">{{ $errors->details->first('username') }}</div>@endif
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Email</label>
-                    <input type="email" name="email" class="form-control" value="{{ old('email', $u->email) }}" placeholder="name@example.com">
-                    @if ($errors->details->has('email'))<div class="text-danger small mt-1">{{ $errors->details->first('email') }}</div>@endif
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Current password <span class="text-muted fw-normal">(only needed when you change your email)</span></label>
-                    <input type="password" name="current_password" class="form-control" autocomplete="current-password">
-                    @if ($errors->details->has('current_password'))<div class="text-danger small mt-1">{{ $errors->details->first('current_password') }}</div>@endif
-                </div>
-                <button class="btn btn-dark">Save details</button>
-            </form>
-        </div></div>
+                        {{-- Photo (photo only) --}}
+                        <div id="photoBox" class="mb-4">
+                            <label for="photoInput" class="form-label">Choose a photo</label>
+                            <input type="file" name="photo" id="photoInput" class="form-control" accept=".jpg,.jpeg,.png,.webp">
+                            <div class="form-text">JPG, PNG or WEBP, up to 2 MB.</div>
+                            @if ($photo)
+                                <div class="form-check mt-3">
+                                    <input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="removePhoto">
+                                    <label class="form-check-label" for="removePhoto">Remove my current photo</label>
+                                </div>
+                            @endif
+                        </div>
 
-        {{-- PASSWORD --}}
-        <div class="card"><div class="card-body">
-            <h5>Change password</h5>
-            <form method="POST" action="{{ route('account.change-password') }}">
-                @csrf
-                @method('PUT')
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Current password</label>
-                    <input type="password" name="current_password" class="form-control" autocomplete="current-password" required>
-                    @if ($errors->password->has('current_password'))<div class="text-danger small mt-1">{{ $errors->password->first('current_password') }}</div>@endif
-                </div>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">New password</label>
-                        <input type="password" name="password" class="form-control" autocomplete="new-password" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Repeat new password</label>
-                        <input type="password" name="password_confirmation" class="form-control" autocomplete="new-password" required>
-                    </div>
-                    @if ($errors->password->has('password'))<div class="col-12 text-danger small">{{ $errors->password->first('password') }}</div>@endif
-                </div>
-                <button class="btn btn-dark">Change password</button>
-            </form>
-        </div></div>
+                        @if ($errors->avatar->any())
+                            <div class="alert alert-danger py-2 small">{{ $errors->avatar->first() }}</div>
+                        @endif
 
-        {{-- APPEARANCE --}}
-        <div class="card"><div class="card-body d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-0">Appearance</h5>
-                <div class="small text-muted">Dark or light. This is saved on your account.</div>
+                        <button class="btn btn-dark w-100">Save picture</button>
+                    </form>
+                </div>
             </div>
-            <button type="button" class="btn btn-outline-secondary" data-theme-toggle>Switch mode</button>
-        </div></div>
+        </div>
+
+        <div class="col-lg-7">
+            {{-- LOGIN DETAILS --}}
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-3">Login details</h2>
+                    <form method="POST" action="{{ route('account.details') }}">
+                        @csrf
+                        @method('PATCH')
+                        <div class="mb-3">
+                            <label for="username" class="form-label">Username</label>
+                            <input id="username" name="username" class="form-control @error('username', 'details') is-invalid @enderror"
+                                   value="{{ old('username', $user->username) }}" required>
+                            @error('username', 'details')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input id="email" type="email" name="email" class="form-control @error('email', 'details') is-invalid @enderror"
+                                   value="{{ old('email', $user->email) }}" placeholder="name@example.com">
+                            @error('email', 'details')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="mb-3">
+                            <label for="detailsPass" class="form-label">Current password <span class="text-body-secondary">(only needed when you change your email)</span></label>
+                            <input id="detailsPass" type="password" name="current_password" autocomplete="current-password"
+                                   class="form-control @error('current_password', 'details') is-invalid @enderror">
+                            @error('current_password', 'details')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <button class="btn btn-dark">Save details</button>
+                    </form>
+                </div>
+            </div>
+
+            {{-- CHANGE PASSWORD --}}
+            <div class="card shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <h2 class="h5 mb-3">Change password</h2>
+                    <form method="POST" action="{{ route('account.change-password') }}">
+                        @csrf
+                        @method('PUT')
+                        <div class="mb-3">
+                            <label for="curPass" class="form-label">Current password</label>
+                            <input id="curPass" type="password" name="current_password" autocomplete="current-password"
+                                   class="form-control @error('current_password', 'password') is-invalid @enderror" required>
+                            @error('current_password', 'password')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="newPass" class="form-label">New password</label>
+                                <input id="newPass" type="password" name="password" autocomplete="new-password"
+                                       class="form-control @error('password', 'password') is-invalid @enderror" required>
+                                @error('password', 'password')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label for="newPass2" class="form-label">Repeat new password</label>
+                                <input id="newPass2" type="password" name="password_confirmation" autocomplete="new-password" class="form-control" required>
+                            </div>
+                        </div>
+                        <button class="btn btn-dark">Change password</button>
+                    </form>
+                </div>
+            </div>
+
+            {{-- APPEARANCE --}}
+            <div class="card shadow-sm">
+                <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div>
+                        <h2 class="h5 mb-1">Appearance</h2>
+                        <div class="small text-body-secondary">Dark or light. This is saved on your account.</div>
+                    </div>
+                    <button type="button" class="btn btn-outline-secondary" data-theme-toggle>Switch to dark mode</button>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 <style>
-    .swatch { border: 3px solid transparent; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-    input:checked + .swatch { border-color: var(--bs-body-bg); box-shadow: 0 0 0 3px var(--bs-primary); }
+    .av-swatch { width: 34px; height: 34px; cursor: pointer; border: 3px solid transparent;
+                 box-shadow: 0 0 0 1px rgba(128,128,128,.45); transition: transform .12s; }
+    .av-swatch:hover { transform: scale(1.08); }
+    .av-color:checked + .av-swatch { border-color: var(--bs-body-bg); box-shadow: 0 0 0 3px var(--bs-primary); }
+    .av-color:focus-visible + .av-swatch { box-shadow: 0 0 0 3px var(--bs-primary); }
 </style>
+
+<script>
+(function () {
+    var preview = document.getElementById('avPreview');
+    var initial = document.getElementById('avInitial');
+    var img     = document.getElementById('avImg');
+    var colorBox = document.getElementById('colorBox');
+    var photoBox = document.getElementById('photoBox');
+    var photoInput = document.getElementById('photoInput');
+    var remove = document.getElementById('removePhoto');
+    var currentPhoto = @json($photo);
+    var chosenPhoto = null; // a photo picked but not saved yet
+
+    function style() { return document.querySelector('input[name="avatar_style"]:checked').value; }
+    function color() { return document.querySelector('input[name="avatar_color"]:checked').value; }
+
+    function render() {
+        var s = style();
+        colorBox.classList.toggle('d-none', s !== 'initials');
+        photoBox.classList.toggle('d-none', s !== 'photo');
+
+        var src = chosenPhoto || ((remove && remove.checked) ? null : currentPhoto);
+        if (s === 'photo' && src) {
+            img.src = src;
+            img.classList.remove('d-none');
+            initial.classList.add('d-none');
+        } else {
+            img.classList.add('d-none');
+            initial.classList.remove('d-none');
+        }
+        preview.style.background = color();
+    }
+
+    document.querySelectorAll('input[name="avatar_style"], .av-color').forEach(function (el) {
+        el.addEventListener('change', render);
+    });
+    if (remove) remove.addEventListener('change', render);
+
+    photoInput.addEventListener('change', function () {
+        var f = photoInput.files && photoInput.files[0];
+        if (!f) { chosenPhoto = null; render(); return; }
+        var reader = new FileReader();
+        reader.onload = function (e) { chosenPhoto = e.target.result; render(); };
+        reader.readAsDataURL(f);
+    });
+
+    render();
+})();
+</script>
 @endsection
