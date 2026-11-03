@@ -1,12 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="{{ auth()->check() ? (auth()->user()->theme ?: 'light') : 'light' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'InvenPOS') - InvenPOS</title>
+    @auth
+    <script>
+        // Apply this account's saved mode before the page draws (no white flash)
+        try {
+            var t = localStorage.getItem('invenpos_theme_{{ auth()->id() }}');
+            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
+        } catch (e) {}
+    </script>
+    @endauth
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body class="bg-light">
+<body class="bg-body-tertiary">
 @php
     $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
     $pendingRequests = $isAdminUser ? \App\Models\StockRequest::where('status', 'pending')->count() : 0;
@@ -18,7 +27,7 @@
     $navOn = fn (...$names) => request()->routeIs(...$names) ? 'active' : '';
     $invAlerts = ($lowStockCount ?? 0) + $pendingRequests;
 @endphp
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4" data-bs-theme="dark">
     <div class="container">
         <a class="navbar-brand" href="{{ route('dashboard') }}">InvenPOS</a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
@@ -79,7 +88,7 @@
                     </svg>
                     <span id="bellBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
                 </button>
-                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:370px;max-width:92vw">
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:370px;max-width:92vw" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
                     <div class="px-3 py-2 border-bottom"><strong class="fs-5">Notifications</strong></div>
                     <div id="bellList" style="max-height:420px;overflow-y:auto"></div>
                     <a class="dropdown-item text-center text-primary py-2 border-top" href="{{ route('low-stock.index') }}">See all low stock</a>
@@ -87,10 +96,32 @@
             </div>
             @endif
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
-            </form>
+            @auth
+            <div class="dropdown">
+                <button type="button" class="btn p-0 border-0 d-flex align-items-center gap-2 text-white" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
+                    @include('partials.avatar', ['user' => auth()->user(), 'size' => 36])
+                    <span class="d-none d-lg-inline small">{{ auth()->user()->name }}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:230px" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+                    <li class="px-3 py-2">
+                        <div class="fw-semibold">{{ auth()->user()->name }}</div>
+                        <div class="small text-muted">{{ '@' . auth()->user()->username }}</div>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    @if (! auth()->user()->must_change_password)
+                        <li><a class="dropdown-item" href="{{ route('account.index') }}">Account settings</a></li>
+                    @endif
+                    <li><button type="button" class="dropdown-item" data-theme-toggle>Switch mode</button></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-item text-danger">Log out</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+            @endauth
         </div>
     </div>
 </nav>
@@ -201,6 +232,65 @@
 </script>
 
 @auth
+{{-- Dark / light switch. Saved in this browser at once and on the account. --}}
+<script>
+(function () {
+    const root = document.documentElement;
+    const buttons = document.querySelectorAll('[data-theme-toggle]');
+    const KEY = 'invenpos_theme_{{ auth()->id() }}';   // one key per account (shared tablet)
+
+    function current() { return root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light'; }
+
+    function label() {
+        const dark = current() === 'dark';
+        buttons.forEach(b => { b.textContent = dark ? 'Switch to light mode' : 'Switch to dark mode'; });
+        document.querySelectorAll('.dropdown-menu[data-bs-theme]').forEach(m => m.setAttribute('data-bs-theme', current()));
+    }
+
+    function apply(t) {
+        root.setAttribute('data-bs-theme', t);
+        label();
+    }
+
+    function remember(t) {
+        try { localStorage.setItem(KEY, t); } catch (e) { /* ignore */ }
+    }
+
+    buttons.forEach(b => b.addEventListener('click', function () {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        apply(next);
+        remember(next);   // every page and every open tab follows this
+        fetch('{{ route('account.theme') }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+            body: JSON.stringify({ theme: next }),
+        }).catch(function () { /* the switch still works in this browser */ });
+    }));
+
+    // Another tab changed the mode: follow it right away
+    window.addEventListener('storage', function (e) {
+        if (e.key === KEY && (e.newValue === 'dark' || e.newValue === 'light')) apply(e.newValue);
+    });
+
+    // A tab that was asleep catches up when you come back to it
+    function check() {
+        try {
+            const t = localStorage.getItem(KEY);
+            if ((t === 'dark' || t === 'light') && t !== current()) apply(t);
+        } catch (e) { /* ignore */ }
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+
+    // First visit in this browser: start from the mode saved on the account
+    try { if (!localStorage.getItem(KEY)) remember(current()); } catch (e) { /* ignore */ }
+    label();
+})();
+</script>
+@endauth
+
+@auth
 <script src="{{ asset('js/invenscan.js') }}?v={{ $scanVersion }}"></script>
 @endauth
 
@@ -278,6 +368,7 @@
 })();
 </script>
 @endif
+
 @auth
     @include('partials.idle-logout')
 @endauth

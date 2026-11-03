@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\ForcePasswordController;
@@ -42,6 +43,13 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+    // Account settings: username, email, password, profile picture, dark / light mode
+    Route::get('/account', [AccountController::class, 'index'])->name('account.index');
+    Route::patch('/account/details', [AccountController::class, 'details'])->name('account.details');
+    Route::put('/account/change-password', [AccountController::class, 'password'])->name('account.change-password');
+    Route::post('/account/avatar', [AccountController::class, 'avatar'])->name('account.avatar');
+    Route::post('/account/theme', [AccountController::class, 'theme'])->name('account.theme');
 });
 
 Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])
