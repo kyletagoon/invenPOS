@@ -57,7 +57,7 @@ class CashDrawerController extends Controller
 
         if ($amount > $onHand + 0.009) {
             return back()->withInput()->withErrors(
-                ['amount' => 'You cannot remit more than the cash on hand (₱' . number_format(max($onHand, 0), 2) . ').'],
+                ['amount' => 'You cannot remit more than the cash left in the drawer (₱' . number_format(max($onHand, 0), 2) . ').'],
                 'remit'
             );
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\DailySheetExport;
+use App\Support\ReportFileName;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -38,7 +39,7 @@ class DailySheetController extends Controller
         $counted = $request->filled('counted') ? (float) $request->query('counted') : null;
 
         $spreadsheet = $this->exporter->build($from, $to, $counted);
-        $filename = 'daily-sheet_' . $from->toDateString() . '_to_' . $to->toDateString() . '.xlsx';
+        $filename = ReportFileName::make('Daily Sales Report', $from, $to, 'xlsx');
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new Xlsx($spreadsheet))->save('php://output');

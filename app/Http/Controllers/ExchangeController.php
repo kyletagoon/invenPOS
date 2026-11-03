@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\ExchangeService;
+use App\Services\PricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class ExchangeController extends Controller
 {
-    public function index(Request $request, ExchangeService $exchanges): View
+    public function index(Request $request, ExchangeService $exchanges, PricingService $pricing): View
     {
         /** @var User $user */
         $user = Auth::user();
@@ -47,6 +48,9 @@ class ExchangeController extends Controller
             }
         }
 
+        // Prices include store events running today, the same as the POS
+        $events = $sale ? $pricing->running() : [];
+
         $products = $sale
             ? Product::where('is_active', true)->where('p_quantity', '>', 0)->orderBy('p_name')->get()
                 ->map(fn ($p) => [
@@ -56,7 +60,7 @@ class ExchangeController extends Controller
                     'barcode'  => $p->barcode,
                     'category' => $p->category_id,
                     'image'    => $p->image_url,
-                    'price'    => (float) $p->selling_price,
+                    'price'    => (float) $pricing->effective($p, $events)['price'],
                     'stock'    => (int) $p->p_quantity,
                 ])->values()
             : collect();

@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class ExchangeService
 {
+    public function __construct(private PricingService $pricing) {}
+
     /** Why this sale cannot be exchanged, or null when it can. */
     public function blockReason(Sale $sale, User $user): ?string
     {
@@ -114,7 +116,9 @@ class ExchangeService
                 $this->fail('Choose at least one item to return.');
             }
 
-            // 2. Replacement items
+            // 2. Replacement items (store events that are running today apply here too)
+            $events = $this->pricing->running();
+
             $newLines = [];
             $taken = 0.0;
             foreach ($items as $row) {
@@ -131,9 +135,10 @@ class ExchangeService
                     $this->fail("Not enough stock for {$product->p_name} (only {$product->p_quantity} left).");
                 }
 
-                $lineTotal = round((float) $product->selling_price * $qty, 2);
+                $price     = (float) $this->pricing->effective($product, $events)['price'];
+                $lineTotal = round($price * $qty, 2);
                 $taken += $lineTotal;
-                $newLines[] = ['product' => $product, 'quantity' => $qty, 'line_total' => $lineTotal];
+                $newLines[] = ['product' => $product, 'quantity' => $qty, 'price' => $price, 'line_total' => $lineTotal];
             }
             $taken = round($taken, 2);
 
@@ -254,7 +259,7 @@ class ExchangeService
                     'product_id' => $product->id,
                     'p_name'     => $product->p_name,
                     'quantity'   => $n['quantity'],
-                    'unit_price' => $product->selling_price,
+                    'unit_price' => $n['price'],
                     'unit_cost'  => $product->cost_price,
                     'discount'   => 0,
                     'line_total' => $n['line_total'],
