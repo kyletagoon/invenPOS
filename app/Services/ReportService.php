@@ -27,27 +27,35 @@ class ReportService
 
     public function summary(Carbon $from, Carbon $to): array
     {
-        $sales = $this->completed($from, $to);
+        // One query for the sales totals
+        $s = $this->completed($from, $to)->toBase()
+            ->selectRaw('COALESCE(SUM(sales.total), 0) as total,
+                         COALESCE(SUM(sales.vat_amount), 0) as vat,
+                         COALESCE(SUM(sales.discount), 0) as discount,
+                         COUNT(*) as n')
+            ->first();
 
-        $total = (float) (clone $sales)->sum('sales.total');
-        $vat   = (float) (clone $sales)->sum('sales.vat_amount');
-
-        // What the items cost the store (cost price saved at the time of sale)
-        $cost = (float) $this->items($from, $to)
-            ->selectRaw('COALESCE(SUM(sale_items.unit_cost * sale_items.quantity), 0) as c')
-            ->value('c');
+        // One query for the item totals (cost price saved at the time of sale)
+        $i = $this->items($from, $to)->toBase()
+            ->selectRaw('COALESCE(SUM(sale_items.unit_cost * sale_items.quantity), 0) as cost,
+                         COALESCE(SUM(sale_items.discount), 0) as disc,
+                         COALESCE(SUM(sale_items.quantity), 0) as units')
+            ->first();
 
         $expenses = (float) Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
             ->sum('amount');
+
+        $total = (float) $s->total;
+        $vat   = (float) $s->vat;
+        $cost  = (float) $i->cost;
 
         $grossProfit = round(($total - $vat) - $cost, 2);
 
         return [
             'total'        => $total,
-            'transactions' => (clone $sales)->count(),
-            'discounts'    => (float) (clone $sales)->sum('sales.discount')
-                              + (float) $this->items($from, $to)->sum('sale_items.discount'),
-            'units'        => (int) $this->items($from, $to)->sum('sale_items.quantity'),
+            'transactions' => (int) $s->n,
+            'discounts'    => (float) $s->discount + (float) $i->disc,
+            'units'        => (int) $i->units,
             'vat'          => $vat,
             'cost'         => $cost,
             'gross_profit' => $grossProfit,

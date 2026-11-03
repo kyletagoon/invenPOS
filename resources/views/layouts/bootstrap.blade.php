@@ -133,6 +133,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
+    @includeWhen(auth()->check() && request()->routeIs('dashboard', 'pos.index', 'exchange.*'), 'partials.event-banner')
     @yield('content')
 </main>
 
@@ -313,6 +314,7 @@
         pending:  { bg: '#f0ad00', glyph: '…' },
         approved: { bg: '#198754', glyph: '✓' },
         rejected: { bg: '#6c757d', glyph: '✕' },
+        event:    { bg: '#6f42c1', glyph: '★' },
     };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -364,7 +366,7 @@
     wrap.addEventListener('hidden.bs.dropdown', load);
 
     load();
-    setInterval(() => { if (!document.hidden) load(); }, 5000);
+    setInterval(() => { if (!document.hidden) load(); }, 15000);
 })();
 </script>
 @endif

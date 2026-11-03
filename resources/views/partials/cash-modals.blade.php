@@ -1,6 +1,14 @@
 @php
-    $cashSvc      = app(\App\Services\CashService::class);
-    $needsOpening = ! $cashSvc->opening(today());
+    $cashSvc  = app(\App\Services\CashService::class);
+
+    // Once today's opening balance exists it cannot change, so remember that for the rest of the day.
+    $openKey      = 'cash_opened_' . today()->toDateString();
+    $needsOpening = ! \Illuminate\Support\Facades\Cache::get($openKey);
+    if ($needsOpening && $cashSvc->opening(today())) {
+        \Illuminate\Support\Facades\Cache::put($openKey, true, now()->endOfDay());
+        $needsOpening = false;
+    }
+
     $expectedOpen = $needsOpening ? $cashSvc->expectedOpening(today()) : null;
     $openErr      = $errors->getBag('opening');
     $remitErr     = $errors->getBag('remit');

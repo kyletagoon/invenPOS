@@ -2,22 +2,48 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Event;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
 use App\Models\User;
+use App\Services\PricingService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 class NotificationController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(PricingService $pricing): JsonResponse
     {
         /** @var User $user */
         $user = Auth::user();
         $seen = $user->notifications_seen_at ? Carbon::parse($user->notifications_seen_at) : null;
         $items = collect();
+
+        // 0. Store events that are running today (everyone). Remembered for 30 seconds.
+        $events = Cache::remember('bell.running_events', 30, function () use ($pricing) {
+            $list = [];
+
+            /** @var Event $e */
+            foreach ($pricing->running() as $e) {
+                $list[] = [
+                    'type'  => 'event',
+                    'title' => 'Event running: ' . $e->name,
+                    'body'  => $this->describe($e),
+                    'time'  => $e->starts_on
+                        ? Carbon::parse($e->starts_on)->startOfDay()
+                        : ($e->created_at ?? now()->subDay()),
+                    'url'   => route('pos.index'),
+                ];
+            }
+
+            return $list;
+        });
+        foreach ($events as $event) {
+            $items->push($event);
+        }
 
         // 1. Low stock (everyone)
         $low = Product::lowStock()->orderBy('p_quantity')->limit(10)->get();
@@ -99,5 +125,23 @@ class NotificationController extends Controller
         User::whereKey(Auth::id())->update(['notifications_seen_at' => now()]);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** "Price ₱99.00 on all items · until Nov 10" */
+    private function describe(Event $e): string
+    {
+        $what = $e->price_type === 'fixed_price'
+            ? 'Price ₱' . number_format((float) $e->value, 2)
+            : rtrim(rtrim(number_format((float) $e->value, 2), '0'), '.') . '% off';
+
+        $where = match ($e->scope) {
+            'categories' => 'on selected categories',
+            'selected'   => 'on selected items',
+            default      => 'on all items',
+        };
+
+        $until = $e->ends_on ? ' · until ' . Carbon::parse($e->ends_on)->format('M j') : '';
+
+        return $what . ' ' . $where . $until;
     }
 }

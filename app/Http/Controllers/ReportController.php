@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\VoidLog;
 use App\Services\CashService;
 use App\Services\ReportService;
+use App\Support\ReportFileName;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -46,7 +47,7 @@ class ReportController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        $filename = 'sales_' . $from->format('Ymd') . '-' . $to->format('Ymd') . '.csv';
+        $filename = ReportFileName::make('Sales Export', $from, $to, 'csv');
 
         return response()->streamDownload(function () use ($sales) {
             $out = fopen('php://output', 'w');
