@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\ExportRegistry;
 use App\Models\Remittance;
-use App\Models\Sale;
 use App\Models\VoidLog;
 use App\Services\CashService;
 use App\Services\ReportService;
-use App\Support\ReportFileName;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -37,35 +36,12 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request)
+    public function export(Request $request, ExportRegistry $exports)
     {
         [$from, $to] = $this->range($request);
 
-        $sales = Sale::with(['cashier', 'payments'])
-            ->where('status', Sale::STATUS_COMPLETED)
-            ->whereBetween('created_at', [$from, $to])
-            ->orderBy('created_at')
-            ->get();
-
-        $filename = ReportFileName::make('Sales Export', $from, $to, 'csv');
-
-        return response()->streamDownload(function () use ($sales) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments']);
-            foreach ($sales as $s) {
-                fputcsv($out, [
-                    $s->receipt_no,
-                    $s->created_at->format('Y-m-d H:i'),
-                    $s->cashier->name ?? '',
-                    $s->subtotal,
-                    $s->discount,
-                    $s->vat_amount,
-                    $s->total,
-                    $s->payments->map(fn ($p) => $p->m_payment . ': ' . $p->amount . ($p->reference_no ? ' (' . $p->reference_no . ')' : ''))->implode('; '),
-                ]);
-            }
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv']);
+        // ?format=csv (default). New formats are added as new exporter classes.
+        return $exports->for((string) $request->query('format', 'csv'))->export($from, $to);
     }
 
     private function range(Request $request): array

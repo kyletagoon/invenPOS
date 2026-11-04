@@ -7,7 +7,8 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\User;
-use App\Services\StockApprovalService;
+use App\Contracts\StockAdjuster;
+use App\Contracts\StockRequestSubmitter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,10 @@ use RuntimeException;
 
 class ProductController extends Controller implements HasMiddleware
 {
-    public function __construct(private StockApprovalService $stock) {}
+    public function __construct(
+        private StockAdjuster $adjuster,
+        private StockRequestSubmitter $submitter,
+    ) {}
 
     public static function middleware(): array
     {
@@ -173,11 +177,11 @@ class ProductController extends Controller implements HasMiddleware
         $user = Auth::user();
 
         if ($user->hasRole('admin')) {
-            $this->stock->applyDirect($product, $user, $delta, $reason);
+            $this->adjuster->applyDirect($product, $user, $delta, $reason);
             return '';
         }
 
-        $this->stock->submit($product, $user, $delta, $reason);
+        $this->submitter->submit($product, $user, $delta, $reason);
 
         return ' The stock change of ' . sprintf('%+d', $delta) . ' was sent to an admin for approval.';
     }

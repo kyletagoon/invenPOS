@@ -17,7 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 class ExchangeService
 {
-    public function __construct(private PricingService $pricing) {}
+    public function __construct(
+        private PricingService $pricing,
+        private VatCalculator $vat,
+        private PaymentRules $paymentRules,
+    ) {}
 
     /** Why this sale cannot be exchanged, or null when it can. */
     public function blockReason(Sale $sale, User $user): ?string
@@ -153,15 +157,9 @@ class ExchangeService
                     . ' less than the returned items. No refunds: add more items worth at least that amount.');
             }
 
-            // VAT, same rule as checkout
-            $vatRate = (float) config('vat.rate', 12);
-            if (config('vat.inclusive', true)) {
-                $vatAmount = round($diff - ($diff / (1 + $vatRate / 100)), 2);
-                $total     = $diff;
-            } else {
-                $vatAmount = round($diff * $vatRate / 100, 2);
-                $total     = round($diff + $vatAmount, 2);
-            }
+            // VAT, same rule as checkout (one shared class)
+            $vatRate = $this->vat->rate();
+            ['vat' => $vatAmount, 'total' => $total] = $this->vat->split($diff);
 
             // 4. Payment of the difference
             if ($total > 0) {
@@ -177,9 +175,15 @@ class ExchangeService
                 if ($method !== 'cash' && $amount - $total > 0.009) {
                     $this->fail('Only cash can have change. Enter the exact amount for this payment type.');
                 }
-                if ($method === 'other' && empty($payment['reference_no'])) {
-                    $this->fail('Please specify the payment type for "Other".');
-                }
+
+                // Same reference rules as the POS (6 digits, no reuse, "Other" needs its type name)
+                $checked = $this->paymentRules->checkReferences([[
+                    'method'       => $method,
+                    'amount'       => $amount,
+                    'reference_no' => $payment['reference_no'] ?? null,
+                    'other_type'   => $payment['other_type'] ?? null,
+                ]]);
+                $payment['reference_no'] = $checked[0]['reference_no'] ?? null;
             }
 
             // 5. Save the new sale

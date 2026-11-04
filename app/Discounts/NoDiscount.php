@@ -2,9 +2,9 @@
 
 namespace App\Discounts;
 
-class NoDiscount implements DiscountRule
+class NoDiscount extends BoundedDiscount
 {
-    public function calculate(float $amount): float
+    protected function rawAmount(float $amount): float
     {
         return 0.0;
     }

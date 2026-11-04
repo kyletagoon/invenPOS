@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StockRequest;
 use App\Models\User;
-use App\Services\StockApprovalService;
+use App\Contracts\StockReviewer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,7 +13,7 @@ use RuntimeException;
 
 class StockRequestController extends Controller
 {
-    public function __construct(private StockApprovalService $stock) {}
+    public function __construct(private StockReviewer $stock) {}
 
     public function index(): View
     {

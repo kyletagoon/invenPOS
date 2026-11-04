@@ -39,7 +39,7 @@ class DailySheetController extends Controller
         $counted = $request->filled('counted') ? (float) $request->query('counted') : null;
 
         $spreadsheet = $this->exporter->build($from, $to, $counted);
-        $filename = ReportFileName::make('Daily Sales Report', $from, $to, 'xlsx');
+        $filename = ReportFileName::make('Daily Sheet', $from, $to, 'xlsx');
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new Xlsx($spreadsheet))->save('php://output');

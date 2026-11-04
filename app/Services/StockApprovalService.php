@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Contracts\StockAdjuster;
+use App\Contracts\StockRequestSubmitter;
+use App\Contracts\StockReviewer;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
@@ -9,7 +12,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
-class StockApprovalService
+class StockApprovalService implements StockRequestSubmitter, StockAdjuster, StockReviewer
 {
     /** An employee asks for a stock change. Nothing changes until an admin approves it. */
     public function submit(Product $product, User $by, int $delta, ?string $reason = null): StockRequest
