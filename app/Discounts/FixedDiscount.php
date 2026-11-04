@@ -2,13 +2,12 @@
 
 namespace App\Discounts;
 
-class FixedDiscount implements DiscountRule
+class FixedDiscount extends BoundedDiscount
 {
     public function __construct(private float $value) {}
 
-    public function calculate(float $amount): float
+    protected function rawAmount(float $amount): float
     {
-        // Never discount more than the amount itself.
-        return round(min(max($this->value, 0), $amount), 2);
+        return $this->value;
     }
 }

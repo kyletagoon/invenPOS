@@ -2,14 +2,14 @@
 
 namespace App\Discounts;
 
-class PercentDiscount implements DiscountRule
+class PercentDiscount extends BoundedDiscount
 {
     public function __construct(private float $percent) {}
 
-    public function calculate(float $amount): float
+    protected function rawAmount(float $amount): float
     {
         $percent = min(max($this->percent, 0), 100);
 
-        return round($amount * $percent / 100, 2);
+        return $amount * $percent / 100;
     }
 }
