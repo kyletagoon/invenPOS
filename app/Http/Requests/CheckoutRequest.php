@@ -44,6 +44,7 @@ class CheckoutRequest extends FormRequest
             'payments.*.method'       => ['required', 'in:cash,gcash,maya,card,bank_transfer,other'],
             'payments.*.amount'       => ['required', 'numeric', 'min:0.01'],
             'payments.*.reference_no' => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:100'],
+            'payments.*.other_type'   => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:40'],
         ];
     }
 
@@ -73,7 +74,8 @@ class CheckoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'payments.*.reference_no.required_if' => 'Please specify the payment type for "Other".',
+            'payments.*.reference_no.required_if' => 'Enter the last 6 digits of the reference number for "Other".',
+            'payments.*.other_type.required_if'   => 'Please specify the payment type for "Other".',
         ];
     }
 }

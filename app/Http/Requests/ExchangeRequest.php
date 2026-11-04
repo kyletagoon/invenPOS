@@ -25,6 +25,7 @@ class ExchangeRequest extends FormRequest
             'payment.method'         => ['nullable', 'in:cash,gcash,maya,card,bank_transfer,other'],
             'payment.amount'         => ['nullable', 'numeric', 'min:0'],
             'payment.reference_no'   => ['nullable', 'string', 'max:100'],
+            'payment.other_type'     => ['nullable', 'string', 'max:40'],
         ];
     }
 
