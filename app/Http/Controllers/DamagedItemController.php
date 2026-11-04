@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\DamagedItem;
 use App\Models\Product;
 use App\Models\User;
-use App\Services\StockApprovalService;
+use App\Contracts\StockAdjuster;
+use App\Contracts\StockRequestSubmitter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,10 @@ use RuntimeException;
 
 class DamagedItemController extends Controller
 {
-    public function __construct(private StockApprovalService $stock) {}
+    public function __construct(
+        private StockAdjuster $adjuster,
+        private StockRequestSubmitter $submitter,
+    ) {}
 
     public function index(): View
     {
@@ -67,10 +71,10 @@ class DamagedItemController extends Controller
                 $note = 'Damaged item' . ($reason !== '' ? ': ' . $reason : '');
 
                 if ($isAdmin) {
-                    $this->stock->applyDirect($product, $user, -(int) $data['quantity'], $note);
+                    $this->adjuster->applyDirect($product, $user, -(int) $data['quantity'], $note);
                     $message = 'Damaged item recorded and removed from stock.';
                 } else {
-                    $this->stock->submit($product, $user, -(int) $data['quantity'], $note);
+                    $this->submitter->submit($product, $user, -(int) $data['quantity'], $note);
                     $message = 'Damaged item recorded. The stock removal was sent to an admin for approval.';
                 }
             });
