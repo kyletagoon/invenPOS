@@ -200,6 +200,11 @@
                     <img id="qrImg" alt="Shop QR code" class="border rounded" style="max-width:220px;width:100%">
                     <div class="small text-muted mt-1">The customer scans this to pay the shop</div>
                 </div>
+                <div id="otherBox" class="mb-3 d-none">
+                    <label class="small fw-bold">Payment type</label>
+                    <input id="payOther" type="text" maxlength="40" autocomplete="off"
+                           class="form-control form-control-lg text-center" placeholder="Example: PayPal, Coins.ph">
+                </div>
                 <label class="small fw-bold" id="refLabel">Reference number</label>
                 <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
                 <div class="small text-muted mt-1" id="refHelp"></div>
@@ -258,8 +263,8 @@ const MAX_PERCENT = 100; // keep the same as MAX_PERCENT in CheckoutRequest.php
 const METHODS = { cash: 'Cash', gcash: 'G-Cash', maya: 'Maya', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const BILLS = [10, 20, 50, 100, 200, 300, 400, 500, 1000];
 
-// These methods need the last 6 digits of the reference number (same rule as CheckoutService.php)
-const REF_METHODS = ['gcash', 'maya', 'bank_transfer'];
+// These methods need the last 6 digits of the reference number (same rule as PaymentRules.php)
+const REF_METHODS = ['gcash', 'maya', 'bank_transfer', 'other'];
 const PAY_QR = @json($payQr);
 
 const el = id => document.getElementById(id);
@@ -270,7 +275,7 @@ let cart = [];
 let activeCat = null;
 let voidIndex = null;
 let uuid = makeUuid();
-let pay = { lines: [], method: 'cash', amount: '', ref: '' };
+let pay = { lines: [], method: 'cash', amount: '', ref: '', other: '' };
 let disc = { mode: 'item', index: null, type: 'fixed' };
 
 function makeUuid() {
@@ -407,14 +412,14 @@ function renderCart() {
         <div class="text-end">
           ${d > 0 ? `<div class="small text-muted"><s>₱${gross.toFixed(2)}</s></div>` : ''}
           <div class="fw-semibold" id="lt${i}">₱${lineTotal(l).toFixed(2)}</div>
-          <a href="#" class="text-danger small" onclick="openVoid(${i});return false">Void</a>
         </div>
       </div>
       <div class="d-flex align-items-center gap-2 mt-2">
         <button class="btn btn-sm btn-outline-secondary" onclick="changeQty(${i},-1)">−</button>
         <span>${l.qty}</span>
         <button class="btn btn-sm btn-outline-secondary" onclick="changeQty(${i},1)">+</button>
-        <button type="button" class="btn btn-sm ${d > 0 ? 'btn-success' : 'btn-outline-success'} ms-auto" onclick="openDisc('item',${i})">${d > 0 ? 'Edit discount' : '% Discount'}</button>
+        <button type="button" class="btn btn-sm btn-outline-danger ms-auto" onclick="openVoid(${i})">Void</button>
+        <button type="button" class="btn btn-sm ${d > 0 ? 'btn-success' : 'btn-outline-success'}" onclick="openDisc('item',${i})">${d > 0 ? 'Edit discount' : '% Discount'}</button>
       </div>
       ${d > 0 ? `
       <div class="disc-bar rounded px-2 py-1 mt-2 small d-flex justify-content-between align-items-center">
@@ -643,7 +648,7 @@ function renderPay() {
 
   el('payLines').innerHTML = pay.lines.map((l, i) => `
     <div class="d-flex justify-content-between small border-bottom py-1">
-      <span>${METHODS[l.method]}${l.ref ? ' (' + esc(l.ref) + ')' : ''}</span>
+      <span>${METHODS[l.method]}${l.method === 'other' && l.other ? ': ' + esc(l.other) : ''}${l.ref ? ' (' + esc(l.ref) + ')' : ''}</span>
       <span>₱${l.amount.toFixed(2)} <a href="#" class="text-danger ms-2" onclick="removeLine(${i});return false">x</a></span>
     </div>`).join('');
 
@@ -659,14 +664,14 @@ function renderPay() {
   el('qrBox').classList.toggle('d-none', !qr);
   if (qr) el('qrImg').src = qr;
 
-  // Reference field: 6 digits for e-payments, free text for the rest
+  // Reference field: 6 digits for e-payments (including Other), free text for the rest
   const isRef = REF_METHODS.includes(pay.method);
+  el('otherBox').classList.toggle('d-none', pay.method !== 'other');
   const pr = el('payRef');
   pr.inputMode = isRef ? 'numeric' : 'text';
   pr.maxLength = isRef ? 6 : 60;
-  pr.placeholder = isRef ? '000000' : (pay.method === 'other' ? 'Specify payment type (required)' : 'Approval code (optional)');
-  el('refLabel').textContent = isRef ? 'Last 6 digits of the reference number'
-    : (pay.method === 'other' ? 'Payment type' : 'Approval code');
+  pr.placeholder = isRef ? '000000' : 'Approval code (optional)';
+  el('refLabel').textContent = isRef ? 'Last 6 digits of the reference number' : 'Approval code';
   el('refHelp').textContent = isRef
     ? "Open the payment receipt on the customer's phone and type the last 6 digits of the reference number."
     : '';
@@ -681,13 +686,15 @@ function renderDiff() {
 function setPayMethod(m) {
   pay.method = m;
   pay.ref = '';
+  pay.other = '';
   el('payRef').value = '';
+  el('payOther').value = '';
   pay.amount = m === 'cash' ? '' : (dueNow() > 0 ? dueNow().toFixed(2) : '');
   el('payAmount').value = pay.amount;
   payFail('');
   renderPay();
   renderDiff();
-  if (m !== 'cash') setTimeout(() => el('payRef').focus(), 60);
+  if (m !== 'cash') setTimeout(() => el(m === 'other' ? 'payOther' : 'payRef').focus(), 60);
 }
 
 // A bill shortcut REPLACES the amount (it no longer adds to it)
@@ -709,6 +716,7 @@ el('payRef').addEventListener('input', e => {
   pay.ref = e.target.value;
   payFail('');
 });
+el('payOther').addEventListener('input', e => { pay.other = e.target.value; payFail(''); });
 el('payClear').addEventListener('click', e => {
   e.preventDefault();
   pay.amount = '';
@@ -725,9 +733,10 @@ el('payExact').addEventListener('click', () => {
 function openPay() {
   el('error').classList.add('d-none');
   if (!cart.length) return;
-  pay = { lines: [], method: 'cash', amount: '', ref: '' };
+  pay = { lines: [], method: 'cash', amount: '', ref: '', other: '' };
   el('payAmount').value = '';
   el('payRef').value = '';
+  el('payOther').value = '';
   payFail('');
   renderPay();
   renderDiff();
@@ -744,11 +753,14 @@ el('charge').addEventListener('click', startCharge);
 function validateEntry() {
   const amt = parseFloat(pay.amount) || 0;
   if (amt <= 0) return 'Enter the amount received.';
-  if (pay.method === 'other' && !pay.ref.trim()) return 'Please specify the payment type for "Other".';
+  if (pay.method === 'other' && !pay.other.trim()) return 'Please specify the payment type for "Other".';
   if (REF_METHODS.includes(pay.method)) {
     const ref = pay.ref.trim();
     if (!/^\d{6}$/.test(ref)) return 'Enter the last 6 digits of the reference number.';
-    if (pay.lines.some(l => l.method === pay.method && l.ref === ref)) return 'That reference number is already added to this sale.';
+    const type = pay.other.trim().toLowerCase();
+    if (pay.lines.some(l => l.method === pay.method && l.ref === ref && (l.other || '').toLowerCase() === type)) {
+      return 'That reference number is already added to this sale.';
+    }
   }
   if (pay.method !== 'cash' && amt > dueNow() + 0.009) return 'Only cash can have change. Enter the exact amount.';
   return null;
@@ -759,11 +771,13 @@ el('splitBtn').addEventListener('click', () => {
   if (err) return payFail(err);
   const amt = r2(parseFloat(pay.amount));
   if (amt >= dueNow() - 0.009) return payFail('This amount covers the total. Press PROCEED.');
-  pay.lines.push({ method: pay.method, amount: amt, ref: pay.ref.trim() });
+  pay.lines.push({ method: pay.method, amount: amt, ref: pay.ref.trim(), other: pay.other.trim() });
   pay.amount = '';
   pay.ref = '';
+  pay.other = '';
   el('payAmount').value = '';
   el('payRef').value = '';
+  el('payOther').value = '';
   payFail('');
   renderPay();
   renderDiff();
@@ -778,7 +792,7 @@ el('proceed').addEventListener('click', async () => {
   if (amt > 0 || lines.length === 0) {
     const err = validateEntry();
     if (err) return payFail(err);
-    lines.push({ method: pay.method, amount: r2(amt), ref: pay.ref.trim() });
+    lines.push({ method: pay.method, amount: r2(amt), ref: pay.ref.trim(), other: pay.other.trim() });
   }
 
   const paid = r2(lines.reduce((s, l) => s + l.amount, 0));
@@ -794,7 +808,7 @@ el('proceed').addEventListener('click', async () => {
     }),
     order_discount_type: odValue > 0 ? el('odType').value : null,
     order_discount_value: odValue,
-    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null })),
+    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null })),
   };
 
   try {
