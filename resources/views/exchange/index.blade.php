@@ -59,15 +59,22 @@
 
     <h5>1. Items being returned</h5>
     <table class="table align-middle">
-        <thead><tr><th>Item</th><th>Paid each</th><th>Can return</th><th style="width:110px">Return qty</th><th style="width:150px">Condition</th></tr></thead>
+        <thead><tr><th>Item</th><th>Paid each</th><th>Can return</th><th style="width:150px">Return qty</th><th style="width:210px">Condition</th></tr></thead>
         <tbody>
         @foreach ($lines as $l)
             <tr>
                 <td>{{ $l['item']->p_name }}</td>
                 <td>₱{{ number_format($l['unit_credit'], 2) }}</td>
                 <td>{{ $l['left'] }}</td>
-                <td><input type="number" min="0" max="{{ $l['left'] }}" value="0" class="form-control ret-qty"
-                           name="returns[{{ $l['item']->id }}][quantity]" data-credit="{{ $l['unit_credit'] }}" data-max="{{ $l['left'] }}"></td>
+                <td>
+                    <div class="input-group">
+                        <div class="input-group-text" title="Tick to return all that can be returned">
+                            <input type="checkbox" class="form-check-input mt-0 ret-chk" aria-label="Return {{ $l['item']->p_name }}">
+                        </div>
+                        <input type="number" min="0" max="{{ $l['left'] }}" value="0" class="form-control text-center fw-semibold ret-qty"
+                               name="returns[{{ $l['item']->id }}][quantity]" data-credit="{{ $l['unit_credit'] }}" data-max="{{ $l['left'] }}">
+                    </div>
+                </td>
                 <td>
                     <select name="returns[{{ $l['item']->id }}][condition]" class="form-select">
                         <option value="good">Good (back to stock)</option>
@@ -132,7 +139,12 @@
                 </select>
             </div>
             <div class="col-md-4"><input type="number" step="0.01" min="0" name="payment[amount]" id="payAmount" class="form-control" placeholder="Amount received"></div>
-            <div class="col-md-4"><input type="text" name="payment[reference_no]" class="form-control" maxlength="100" placeholder="Reference no. / type if Other"></div>
+            <div class="col-md-4">
+                <input type="text" id="payOther" name="payment[other_type]" class="form-control mb-2 d-none"
+                       maxlength="40" autocomplete="off" placeholder="Payment type (example: PayPal)">
+                <input type="text" id="payRef" name="payment[reference_no]" class="form-control d-none"
+                       maxlength="100" autocomplete="off">
+            </div>
         </div>
     </div></div>
 
@@ -300,6 +312,15 @@
         if (v > max) v = max;
         if (v < 0) v = 0;
         if (String(v) !== i.value && i.value !== '') i.value = v;
+        const chk = i.closest('td').querySelector('.ret-chk');
+        if (chk) chk.checked = v > 0;
+        recalc();
+    }));
+
+    // Tick = fill in the most that can be returned. Untick = back to 0.
+    document.querySelectorAll('.ret-chk').forEach(c => c.addEventListener('change', () => {
+        const i = c.closest('td').querySelector('.ret-qty');
+        i.value = c.checked ? i.dataset.max : 0;
         recalc();
     }));
 
@@ -320,10 +341,28 @@
     });
 
     $('payAmount').addEventListener('input', () => { amountTouched = true; });
-    $('payMethod').addEventListener('change', () => { amountTouched = false; recalc(); });
+    // Reference box: 6 digits for GCash, Maya, Bank transfer and Other (Other also asks its type). Same rule as the POS.
+    function syncRef() {
+        const m = $('payMethod').value;
+        const needs = ['gcash', 'maya', 'bank_transfer', 'other'].includes(m);
+        $('payRef').classList.toggle('d-none', m === 'cash');
+        $('payOther').classList.toggle('d-none', m !== 'other');
+        $('payRef').inputMode = needs ? 'numeric' : 'text';
+        $('payRef').maxLength = needs ? 6 : 100;
+        $('payRef').placeholder = needs ? 'Last 6 digits of the reference no.' : 'Approval code (optional)';
+        $('payRef').value = '';
+        $('payOther').value = '';
+    }
+    $('payRef').addEventListener('input', () => {
+        if (['gcash', 'maya', 'bank_transfer', 'other'].includes($('payMethod').value)) {
+            $('payRef').value = $('payRef').value.replace(/\D/g, '').slice(0, 6);
+        }
+    });
+    $('payMethod').addEventListener('change', () => { amountTouched = false; syncRef(); recalc(); });
 
     $('exchangeForm').addEventListener('submit', () => { $('submitBtn').disabled = true; });
 
+    syncRef();
     renderGrid();
     renderCart();
 })();

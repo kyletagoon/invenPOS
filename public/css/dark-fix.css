@@ -57,3 +57,17 @@
 [data-bs-theme="dark"] .form-control::placeholder { color: #8d959d; }
 [data-bs-theme="dark"] .form-control:disabled,
 [data-bs-theme="dark"] .form-select:disabled { background-color: #2b3035; color: #adb5bd; }
+
+/* Light beige / grey boxes written inline (for example "Expected cash" in the opening balance window) */
+[data-bs-theme="dark"] [style*="background:#f4f1ea"],
+[data-bs-theme="dark"] [style*="background: #f4f1ea"],
+[data-bs-theme="dark"] [style*="background:#F4F1EA"],
+[data-bs-theme="dark"] [style*="background:#f8f9fa"],
+[data-bs-theme="dark"] [style*="background:#fafafa"],
+[data-bs-theme="dark"] [style*="background:#f5f5f5"],
+[data-bs-theme="dark"] [style*="background:#ffffff"] {
+  background-color: var(--bs-tertiary-bg) !important;
+  color: var(--bs-body-color) !important;
+}
+[data-bs-theme="dark"] .modal-content { border: 1px solid var(--bs-border-color); }
+[data-bs-theme="dark"] .modal-content .text-muted { color: var(--bs-secondary-color) !important; }
