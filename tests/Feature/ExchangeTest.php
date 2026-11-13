@@ -43,6 +43,26 @@ class ExchangeTest extends TestCase
         return $sale;
     }
 
+    public function test_receipt_lookup_renders_product_grid_with_current_pricing_and_stock(): void
+    {
+        $user = $this->cashier();
+        $original = $this->product(100);
+        $sale = $this->sale($user, $original, 2);
+        $original->update(['selling_price' => 150]);
+        $replacement = $this->product(100, 3);
+        $unavailable = $this->product(100, 0);
+        $this->actingAs($user)->get(route('exchange.index', ['receipt' => $sale->receipt_no]))
+            ->assertOk()->assertSee('replacementGrid')->assertSee('Items being returned')
+            ->assertDontSee('Choose an eligible replacement')
+            ->assertViewHas('products', function ($products) use ($original, $replacement, $unavailable) {
+                $byId = $products->keyBy('id');
+
+                return (float) $byId[$original->id]['price'] === 150.0
+                    && $byId[$replacement->id]['stock'] === 3 && ! $byId->has($unavailable->id);
+            });
+        $this->actingAs($user)->get(route('exchange.index'))->assertOk()->assertDontSee('id="replacementGrid"', false);
+    }
+
     public function test_idle_logout_redirects_to_login(): void
     {
         $this->actingAs($this->cashier())->post(route('logout'), ['session_expired' => true])

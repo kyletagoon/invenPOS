@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ExchangeRequest;
+use App\Models\Category;
 use App\Models\Exchange;
 use App\Models\ExchangeItem;
 use App\Models\Product;
@@ -64,13 +65,15 @@ class ExchangeController extends Controller
                 ])->values()
             : collect();
 
+        $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name', 'parent_id']) : collect();
+
         $recent = Exchange::with('sale', 'user')
             ->when(! $user->hasRole('admin'), fn ($q) => $q->where('user_id', $user->id))
             ->latest('created_at')
             ->limit(15)
             ->get();
 
-        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'recent'));
+        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'categories', 'recent'));
     }
 
     public function store(ExchangeRequest $request, ExchangeService $exchanges): RedirectResponse
