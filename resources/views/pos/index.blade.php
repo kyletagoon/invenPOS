@@ -38,9 +38,6 @@
 <div class="mb-3">
     <div class="text-uppercase small text-muted fw-bold">Checkout</div>
     <h2 class="mb-0 fw-bold">Point of sale</h2>
-    @if(config('payment-demo.enabled') && auth()->user()->hasRole('admin'))
-    <a href="{{ route('payment-demo.index') }}" class="btn btn-outline-warning mt-2" target="_blank" rel="noopener">Payment simulation — no real sale</a>
-    @endif
 </div>
 
 <div class="row g-3">
@@ -201,6 +198,7 @@
             </div>
 
             <div id="refBox" class="mt-3 d-none">
+                <div class="alert alert-warning small py-2" role="note"><strong>Manual verification required.</strong> Confirm the received funds in the store’s own wallet or bank account before proceeding. A typed reference number does not verify payment.</div>
                 <div id="qrBox" class="text-center mb-3 d-none">
                     <img id="qrImg" alt="Shop QR code" class="border rounded" style="max-width:220px;width:100%">
                     <div class="small text-muted mt-1">The customer scans this to pay the shop</div>
@@ -600,7 +598,7 @@ function renderPay() {
   pr.maxLength = isRef ? 6 : 60;
   pr.placeholder = isRef ? '000000' : 'Approval code (optional)';
   el('refLabel').textContent = isRef ? 'Last 6 digits of the reference number' : 'Approval code';
-  el('refHelp').textContent = isRef ? "Open the payment receipt on the customer's phone and type the last 6 digits of the reference number." : '';
+  el('refHelp').textContent = isRef ? "Verify the incoming payment in the store’s account, then enter its last 6 reference digits for recordkeeping." : '';
 }
 
 function renderDiff() {
