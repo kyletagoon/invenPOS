@@ -10,62 +10,62 @@
         --brand-red-focus: rgba(181, 72, 63, 0.25);
     }
 
-    .exchange-card { 
-        border: 1px solid rgba(0,0,0,.05); 
-        transition: transform .15s, box-shadow .15s; 
-        cursor: pointer; 
+    .exchange-card {
+        border: 1px solid rgba(0,0,0,.05);
+        transition: transform .15s, box-shadow .15s;
+        cursor: pointer;
     }
-    .exchange-card:hover { 
-        transform: translateY(-2px); 
-        box-shadow: 0 4px 12px rgba(0,0,0,.1); 
+    .exchange-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,.1);
     }
-    .exchange-card .img-wrap { 
-        height: 100px; 
-        overflow: hidden; 
-        border-top-left-radius: .375rem; 
-        border-top-right-radius: .375rem; 
-        background: var(--bs-secondary-bg); 
-        display: flex; 
-        align-items: center; 
-        justify-content: center; 
-        position: relative; 
+    .exchange-card .img-wrap {
+        height: 100px;
+        overflow: hidden;
+        border-top-left-radius: .375rem;
+        border-top-right-radius: .375rem;
+        background: var(--bs-secondary-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
     }
     .exchange-card .img-wrap img { width: 100%; height: 100%; object-fit: cover; }
     .exchange-card .img-wrap .initial { font-size: 2rem; font-weight: bold; color: var(--bs-secondary-color); }
-    
-    .btn-brand { 
-        background-color: var(--brand-red); 
-        color: white; 
+
+    .btn-brand {
+        background-color: var(--brand-red);
+        color: white;
         border: none;
         font-weight: 600;
     }
-    .btn-brand:hover, .btn-brand:focus { 
-        background-color: var(--brand-red-hover); 
-        color: white; 
+    .btn-brand:hover, .btn-brand:focus {
+        background-color: var(--brand-red-hover);
+        color: white;
     }
-    
+
     .form-control:focus, .form-select:focus {
         border-color: var(--brand-red);
         box-shadow: 0 0 0 0.25rem var(--brand-red-focus);
     }
 
     .chip-btn { border-radius: 50rem !important; padding: 0.4rem 1rem; font-size: 0.85rem; font-weight: 600; }
-    
+
     .table-return th { font-size: 0.8rem; text-transform: uppercase; color: var(--bs-secondary-color); font-weight: 600; border-bottom-width: 1px; }
     .table-return td { vertical-align: middle; }
-    
+
     .sticky-summary { position: sticky; top: 20px; z-index: 10; }
-    
+
     .cart-list { max-height: 200px; overflow-y: auto; }
     .cart-list li { padding: 8px 12px; }
-    
+
     .table-actions { white-space: nowrap; }
 </style>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="mb-1 fw-bold">Exchange</h2>
-        <p class="text-muted mb-0">No refunds. Exchanges are only allowed for items matching the exact price.</p>
+        <p class="text-muted mb-0">Exchange several items from one receipt at once. The replacement total must equal the returned items total. No refunds.</p>
     </div>
 </div>
 
@@ -118,7 +118,7 @@
     <div class="row g-4">
         <!-- LEFT COLUMN: Items to Return & Summary -->
         <div class="col-lg-5">
-            
+
             <div class="card shadow-sm border-0 mb-3">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0 fw-bold">1. Items being returned</h5>
@@ -149,16 +149,16 @@
                                     <div class="d-flex align-items-center gap-2">
                                         <input type="checkbox" class="form-check-input mt-0 ret-chk" style="width: 20px; height: 20px; cursor: pointer;">
                                         <input type="number" class="form-control form-control-sm text-center fw-bold ret-qty"
-                                               min="1" max="{{ $l['left'] }}" value="" 
-                                               name="returns[{{ $l['item']->id }}][quantity]" 
-                                               data-credit="{{ $l['unit_credit'] }}" data-max="{{ $l['left'] }}" 
+                                               min="1" max="{{ $l['left'] }}" value="{{ old('returns.'.$l['item']->id.'.quantity', '') }}"
+                                               name="returns[{{ $l['item']->id }}][quantity]"
+                                               data-credit="{{ $l['unit_credit'] }}" data-total="{{ $l['credit_total'] }}" data-sold="{{ $l['item']->quantity }}" data-max="{{ $l['left'] }}"
                                                data-product-id="{{ $l['item']->product_id }}" placeholder="0">
                                     </div>
                                 </td>
                                 <td class="pe-3">
                                     <select name="returns[{{ $l['item']->id }}][condition]" class="form-select form-select-sm">
-                                        <option value="good">Good</option>
-                                        <option value="damaged">Damaged</option>
+                                        <option value="good" @selected(old('returns.'.$l['item']->id.'.condition', 'good') === 'good')>Good</option>
+                                        <option value="damaged" @selected(old('returns.'.$l['item']->id.'.condition') === 'damaged')>Damaged</option>
                                     </select>
                                 </td>
                             </tr>
@@ -177,7 +177,7 @@
                     <!-- Cart items injected via JS -->
                 </ul>
             </div>
-            
+
             <!-- SUMMARY BOX -->
             <div class="card shadow-sm border-0 sticky-summary">
                 <div class="card-body bg-light rounded">
@@ -195,7 +195,9 @@
                         <span class="fs-5 fw-bold text-danger" id="sumMatch">Select items...</span>
                     </div>
                     <div id="warn" class="alert alert-danger py-2 small mt-2 d-none"></div>
-                    
+
+                    <label for="exchangeReason" class="form-label">Reason (optional)</label>
+                    <input id="exchangeReason" type="text" name="reason" class="form-control mb-3" maxlength="255" value="{{ old('reason') }}" placeholder="Wrong size, changed mind...">
                     <button type="submit" id="submitBtn" class="btn btn-danger btn-lg w-100 fw-bold" disabled>Complete exchange</button>
                     <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary w-100 mt-2" id="cancelExchangeBtn">Cancel</a>
                 </div>
@@ -207,10 +209,10 @@
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
                     <h5 class="mb-0 fw-bold">2. Replacement items</h5>
-                    <p class="text-muted small mb-3" id="gridHint">Select an item to return first. Only items matching the exact price will be shown.</p>
+                    <p class="text-muted small mb-3" id="gridHint">Select returned items, then combine any replacement items to match their total.</p>
                 </div>
                 <div class="card-body">
-                    
+
                     <div class="input-group mb-3 shadow-sm">
                         <input type="text" id="pSearch" class="form-control" placeholder="Search by name or SKU" autocomplete="off">
                         <button type="button" class="btn btn-dark px-3" id="scanItem" aria-label="Scan the item QR code">
@@ -238,7 +240,7 @@
         <table>
             <tbody id="newRows"></tbody>
         </table>
-        <input type="text" name="reason" class="form-control" maxlength="255" placeholder="Wrong size, changed mind...">
+
     </div>
 </form>
 
@@ -271,10 +273,14 @@ document.addEventListener('DOMContentLoaded', function() {
     try {
         const products = @json($products);
         const byId = Object.fromEntries(products.map(p => [p.id, p]));
-        const cart = {}; 
+        const cart = {};
+        const previousItems = @json(old('items', []));
+        Object.values(previousItems).forEach(item => {
+            if (byId[item.product_id]) cart[item.product_id] = Math.min(byId[item.product_id].stock, Math.max(1, parseInt(item.quantity, 10) || 1));
+        });
         let activeCat = '';
-        let isSubmitting = false; 
-        let targetUrl = null; 
+        let isSubmitting = false;
+        let targetUrl = null;
 
         const $ = id => document.getElementById(id);
         const money = n => '₱' + Number(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -293,10 +299,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // 1. Native browser warning (unavoidable for tab close / refresh)
         window.addEventListener('beforeunload', function (e) {
-            if (!isSubmitting && hasChanges()) {
+            if (!window.invenSessionExpired && !isSubmitting && hasChanges()) {
                 e.preventDefault();
-                e.returnValue = ''; 
-                return ''; 
+                e.returnValue = '';
+                return '';
             }
         });
 
@@ -327,7 +333,7 @@ document.addEventListener('DOMContentLoaded', function() {
         // 4. Handle the "Leave & Lose Changes" button in the modal
         if ($('confirmLeaveBtn')) {
             $('confirmLeaveBtn').addEventListener('click', function() {
-                isSubmitting = true; 
+                isSubmitting = true;
                 if (leaveModal) leaveModal.hide();
                 setTimeout(() => {
                     window.location.href = targetUrl;
@@ -338,14 +344,10 @@ document.addEventListener('DOMContentLoaded', function() {
         // --- CALCULATION ENGINE ---
         function recalc() {
             let credit = 0;
-            let qty = 0;
             document.querySelectorAll('.ret-qty').forEach(input => {
                 let val = parseFloat(input.value);
                 if (!isNaN(val) && val > 0) {
-                    let c = parseFloat(input.dataset.credit);
-                    if (isNaN(c)) c = 0;
-                    credit += val * c;
-                    qty += val;
+                    credit += Math.round(Number(input.dataset.total) * val / Number(input.dataset.sold) * 100) / 100;
                 }
             });
 
@@ -371,7 +373,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if ($('submitBtn')) $('submitBtn').disabled = false;
                 } else {
                     if (diff > 0) {
-                        diffEl.textContent = `Customer pays ₱${diff.toFixed(2)}`;
+                        diffEl.textContent = `Remove ₱${diff.toFixed(2)} from replacements`;
                     } else if (diff < 0) {
                         diffEl.textContent = `Select ₱${Math.abs(diff).toFixed(2)} more`;
                     } else {
@@ -393,41 +395,38 @@ document.addEventListener('DOMContentLoaded', function() {
 
         function renderGrid(credit) {
             let search = $('pSearch').value.trim().toLowerCase();
-            
+
             if (credit === 0) {
                 if ($('grid')) $('grid').innerHTML = `<div class="col-12 text-muted p-4 text-center border rounded bg-light">Please select an item to return on the left.</div>`;
                 if ($('gridHint')) {
-                    $('gridHint').textContent = 'Select an item to return first. Only items matching the exact price will be shown.';
+                    $('gridHint').textContent = 'Select returned items, then combine any replacement items to match their total.';
                     $('gridHint').className = 'text-muted small mb-3';
                 }
                 return;
             }
 
             let list = products.filter(p => {
-                const priceMatches = Math.abs(p.price - credit) < 0.01;
-                if (!priceMatches) return false;
-                
                 if (activeCat !== '' && String(p.category) !== String(activeCat)) return false;
                 if (search && !p.name.toLowerCase().includes(search) && !(p.sku || '').toLowerCase().includes(search)) return false;
                 return true;
             });
 
             if ($('gridHint')) {
-                $('gridHint').textContent = `Showing items worth exactly ₱${credit.toFixed(2)}.`;
+                $('gridHint').textContent = `Combine replacement items to match ₱${credit.toFixed(2)}.`;
                 $('gridHint').className = 'text-success small mb-3 fw-bold';
             }
 
-            if (!list.length) { 
-                if ($('grid')) $('grid').innerHTML = `<div class="col-12 text-muted p-4 text-center border rounded bg-light">No items found matching this exact price.</div>`; 
-                return; 
+            if (!list.length) {
+                if ($('grid')) $('grid').innerHTML = `<div class="col-12 text-muted p-4 text-center border rounded bg-light">No replacement items found.</div>`;
+                return;
             }
-            
+
             if ($('grid')) {
                 $('grid').innerHTML = list.map(p => {
-                    const pic = p.image 
-                        ? `<img src="${esc(p.image)}" alt="">` 
+                    const pic = p.image
+                        ? `<img loading="lazy" decoding="async" src="${esc(p.image)}" alt="">`
                         : `<div class="initial">${esc(p.name.charAt(0).toUpperCase())}</div>`;
-                        
+
                     const inCartQty = cart[p.id] || 0;
                     const cartBadge = inCartQty > 0 ? `<span class="position-absolute top-0 end-0 badge bg-danger m-2 rounded-pill shadow-sm">${inCartQty}</span>` : '';
                     const addIcon = `<span class="position-absolute bottom-0 end-0 m-2 bg-danger text-white rounded-circle shadow d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; font-weight: bold;">+</span>`;
@@ -456,17 +455,17 @@ document.addEventListener('DOMContentLoaded', function() {
             const ids = Object.keys(cart);
             const container = $('replacementCartContainer');
             const list = $('replacementCartList');
-            
-            if ($('newRows')) $('newRows').innerHTML = ''; 
 
-            if (!ids.length) { 
+            if ($('newRows')) $('newRows').innerHTML = '';
+
+            if (!ids.length) {
                 if (container) container.classList.add('d-none');
-                recalc(); 
+                recalc();
                 return;
             }
 
             if (container) container.classList.remove('d-none');
-            
+
             let html = '';
             ids.forEach((id, i) => {
                 const p = byId[id];
@@ -477,7 +476,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="changeCartQty(${p.id}, -1)">-</button>
-                        <span class="fw-bold px-1">${cart[id]}</span>
+                        <input type="number" class="form-control form-control-sm text-center" style="width:70px" aria-label="Replacement quantity" min="1" max="${p.stock}" value="${cart[id]}" onfocus="this.select()" onchange="setCartQty(${p.id}, this.value)">
                         <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="changeCartQty(${p.id}, 1)">+</button>
                         <button type="button" class="btn btn-sm btn-outline-danger px-2 ms-2" onclick="removeCartItem(${p.id})">X</button>
                     </div>
@@ -490,26 +489,31 @@ document.addEventListener('DOMContentLoaded', function() {
                     </tr>`;
                 }
             });
-            
+
             if (list) list.innerHTML = html;
             recalc();
         }
 
         window.changeCartQty = function(id, change) {
-            cart[id] = (cart[id] || 0) + change;
+            cart[id] = Math.min(byId[id].stock, (cart[id] || 0) + change);
             if (cart[id] <= 0) delete cart[id];
             renderCart();
         };
-        
+
+        window.setCartQty = function(id, value) {
+            cart[id] = Math.min(byId[id].stock, Math.max(1, parseInt(value, 10) || 1));
+            renderCart();
+        };
+
         window.removeCartItem = function(id) {
             delete cart[id];
             renderCart();
         };
 
-        function addProduct(id) { 
-            if (cart[id] >= byId[id].stock) return; 
-            cart[id] = (cart[id] || 0) + 1; 
-            renderCart(); 
+        function addProduct(id) {
+            if (cart[id] >= byId[id].stock) return;
+            cart[id] = (cart[id] || 0) + 1;
+            renderCart();
         }
 
         if ($('grid')) {
@@ -540,15 +544,15 @@ document.addEventListener('DOMContentLoaded', function() {
             $('catChips').addEventListener('click', e => {
                 const b = e.target.closest('.chip'); if (!b) return;
                 activeCat = b.dataset.cat;
-                document.querySelectorAll('.chip').forEach(c => { 
-                    const on = c === b; 
-                    c.classList.toggle('btn-danger', on); 
-                    c.classList.toggle('btn-outline-secondary', !on); 
+                document.querySelectorAll('.chip').forEach(c => {
+                    const on = c === b;
+                    c.classList.toggle('btn-danger', on);
+                    c.classList.toggle('btn-outline-secondary', !on);
                 });
                 recalc();
             });
         }
-        
+
         if ($('pSearch')) {
             $('pSearch').addEventListener('input', recalc);
             $('pSearch').addEventListener('keydown', e => {
@@ -556,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (addByCode($('pSearch').value, true)) { $('pSearch').value = ''; recalc(); }
             });
         }
-        
+
         if ($('scanItem')) {
             $('scanItem').addEventListener('click', () => {
                 InvenScan.open('Scan the item QR code', code => {
@@ -586,7 +590,7 @@ document.addEventListener('DOMContentLoaded', function() {
             i.addEventListener('input', () => {
                 const max = parseInt(i.dataset.max);
                 let v = parseInt(i.value);
-                
+
                 if (isNaN(v)) {
                     i.value = '';
                     v = 0;
@@ -597,6 +601,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     i.value = '';
                     v = 0;
                 }
+                i.closest('tr').querySelector('.ret-chk').checked = v > 0;
                 recalc();
             });
         });
@@ -611,13 +616,16 @@ document.addEventListener('DOMContentLoaded', function() {
         }));
 
         if ($('exchangeForm')) {
-            $('exchangeForm').addEventListener('submit', () => { 
-                isSubmitting = true; 
-                if ($('submitBtn')) $('submitBtn').disabled = true; 
+            $('exchangeForm').addEventListener('submit', () => {
+                isSubmitting = true;
+                if ($('submitBtn')) $('submitBtn').disabled = true;
             });
         }
 
         // Initial render
+        document.querySelectorAll('.ret-qty').forEach(input => {
+            input.closest('tr').querySelector('.ret-chk').checked = Number(input.value) > 0;
+        });
         recalc();
         renderCart();
 
@@ -676,7 +684,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 iframe.contentWindow.focus();
                 iframe.contentWindow.print();
                 setTimeout(() => document.body.removeChild(iframe), 2000);
-            }, 500); 
+            }, 500);
         };
     }
 
