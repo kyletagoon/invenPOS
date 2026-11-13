@@ -58,9 +58,6 @@ class CheckoutRequest extends FormRequest
             function (Validator $validator) {
                 foreach ((array) $this->input('payments', []) as $index => $payment) {
                     if (($payment['method'] ?? 'cash') !== 'cash') {
-                        if (empty($payment['receipt_evidence_id'])) {
-                            $validator->errors()->add("payments.$index.receipt_evidence_id", 'Attach a receipt image for each electronic payment.');
-                        }
                         if (! in_array($payment['manually_verified'] ?? false, [true, 1, '1'], true)) {
                             $validator->errors()->add("payments.$index.manually_verified", 'Confirm received funds in the store account after reviewing the amount and full reference.');
                         }

@@ -207,20 +207,6 @@
                     <label class="small fw-bold text-uppercase">Payment type</label>
                     <input id="payOther" type="text" maxlength="40" autocomplete="off" class="form-control form-control-lg text-center" placeholder="Example: PayPal, Coins.ph">
                 </div>
-                <div id="receiptCapture" class="border rounded p-3 my-3" data-upload-url="{{ route('payment-evidence.store') }}" data-ocr-root="{{ asset('ocr') }}">
-                    <label class="form-label fw-bold">Electronic payment receipt image <span class="text-danger">*</span></label>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button id="uploadReceipt" type="button" class="btn btn-outline-dark">Upload receipt</button>
-                        <button id="captureReceipt" type="button" class="btn btn-outline-dark">Take photo</button>
-                    </div>
-                    <input id="receiptImageUpload" class="d-none" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload payment receipt image">
-                    <input id="receiptImageCamera" class="d-none" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" aria-label="Capture payment receipt photo">
-                    <div class="small text-muted mt-2">JPG, PNG or WebP, up to 5 MB. Take photo uses a supported phone/tablet camera. OCR reads locally and does not authenticate payment.</div>
-                    <a id="receiptPreviewLink" class="d-none d-block mt-2" target="_blank" rel="noopener"><img id="receiptPreview" alt="Attached payment receipt" style="max-width:100%;max-height:160px;object-fit:contain"></a>
-                    <div id="receiptUploadStatus" class="small mt-2" role="status" aria-live="polite"></div>
-                    <div id="receiptOcrStatus" class="small text-muted" role="status" aria-live="polite"></div>
-                    <button id="skipReceiptOcr" type="button" class="btn btn-link btn-sm px-0 d-none">Skip OCR and enter reference manually</button>
-                </div>
                 <label class="small fw-bold text-uppercase" id="refLabel">Reference number</label>
                 <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
                 <div class="small text-muted mt-1" id="refHelp"></div>
@@ -617,7 +603,7 @@ function renderPay() {
   pr.maxLength = 40;
   pr.placeholder = 'Full reference from the payment receipt';
   el('refLabel').textContent = 'Full payment reference number';
-  el('refHelp').textContent = isRef ? "Verify the incoming payment in the store’s account, then review the full reference extracted from the image. Correct any OCR errors." : '';
+  el('refHelp').textContent = isRef ? "Verify the incoming payment in the store’s account, then enter the full reference number. Send payment screenshots to the store’s Messenger; no upload is needed here." : '';
   window.PaymentReceipt?.render();
 }
 
@@ -678,7 +664,7 @@ function validateEntry() {
     const type = pay.other.trim().toLowerCase();
     if (pay.lines.some(l => l.method === pay.method && l.ref.replace(/[^a-z0-9]/gi,'').toUpperCase() === ref.replace(/[^a-z0-9]/gi,'').toUpperCase() && (l.other || '').toLowerCase() === type)) return 'That reference number is already added to this sale.';
   }
-  if (pay.method !== 'cash') { const error = window.PaymentReceipt ? window.PaymentReceipt.validate() : 'Receipt capture is loading. Please wait.'; if (error) return error; }
+  if (pay.method !== 'cash') { const error = window.PaymentReceipt ? window.PaymentReceipt.validate() : 'Payment verification is loading. Please wait.'; if (error) return error; }
   if (pay.method !== 'cash' && amt > dueNow() + 0.009) return 'Only cash can have change. Enter the exact amount.';
   return null;
 }
@@ -726,7 +712,7 @@ el('proceed').addEventListener('click', async () => {
     }),
     order_discount_type: odValue > 0 ? el('odType').value : null,
     order_discount_value: odValue,
-    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null, receipt_evidence_id:l.proofId || null, manually_verified:!!l.verified })),
+    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null, manually_verified:!!l.verified })),
   };
 
 
@@ -838,5 +824,5 @@ window.POSReceiptBridge = {
 };
 renderChips(); renderGrid(); renderCart();
 </script>
-@vite('resources/js/payment-receipt.js')
+@vite('resources/js/payment-verification.js')
 @endsection

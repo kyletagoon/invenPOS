@@ -75,19 +75,42 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->assertSame(0, PaymentEvidence::count());
     }
 
-    public function test_electronic_checkout_requires_receipt_and_explicit_cashier_confirmation(): void
+    public function test_electronic_checkout_requires_explicit_cashier_confirmation(): void
     {
         $u = $this->user();
         $p = $this->product();
         $this->actingAs($u);
         $this->postJson('/pos/checkout', ['items' => [['product_id' => $p->id, 'quantity' => 1]], 'payments' => [['method' => 'gcash', 'amount' => 100, 'reference_no' => '1234567890123']]])
-            ->assertStatus(422)->assertJsonValidationErrors(['payments.0.receipt_evidence_id', 'payments.0.manually_verified']);
+            ->assertStatus(422)->assertJsonValidationErrors(['payments.0.manually_verified']);
         $proof = $this->proof($u);
         $payload = $this->payload($p, $proof);
         $payload['payments'][0]['manually_verified'] = false;
         $this->postJson('/pos/checkout', $payload)->assertStatus(422);
         $this->assertSame(0, Sale::count());
         $this->assertSame(20, $p->fresh()->p_quantity);
+    }
+
+    public function test_all_electronic_methods_work_without_an_image(): void
+    {
+        $u = $this->user();
+        $p = $this->product();
+        $this->actingAs($u);
+        foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
+            $payment = ['method' => $method, 'amount' => 100,
+                'reference_no' => 'FULL-1234567890'.$index, 'manually_verified' => true];
+            if ($method === 'other') {
+                $payment['other_type'] = 'PayPal';
+            }
+            $this->postJson('/pos/checkout', ['items' => [['product_id' => $p->id, 'quantity' => 1]],
+                'payments' => [$payment]])->assertOk();
+        }
+        $this->assertSame(5, Payment::whereNull('receipt_evidence_id')->where('manually_verified_by', $u->id)->count());
+        $this->assertSame(15, $p->fresh()->p_quantity);
+        $this->postJson('/pos/checkout', ['items' => [['product_id' => $p->id, 'quantity' => 1]],
+            'payments' => [['method' => 'gcash', 'amount' => 100, 'manually_verified' => true]]])->assertStatus(422);
+        $this->postJson('/pos/checkout', ['items' => [['product_id' => $p->id, 'quantity' => 1]],
+            'payments' => [['method' => 'gcash', 'amount' => 100, 'reference_no' => 'FULL-12345678900', 'manually_verified' => true]]])->assertStatus(422);
+        $this->get('/pos')->assertOk()->assertDontSee('id="receiptCapture"', false)->assertDontSee('Upload receipt');
     }
 
     public function test_all_electronic_methods_store_full_reference_proof_and_manual_audit(): void

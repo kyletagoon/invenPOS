@@ -19,6 +19,12 @@ class PaymentEvidenceVerifier
         if (! in_array($payment['manually_verified'] ?? false, [true, 1, '1'], true)) {
             $this->fail('Confirm the received payment in the store’s own account before proceeding.');
         }
+        // New payments need only a reference and cashier confirmation. Keep
+        // validating legacy attachments if an older client submits one.
+        if (empty($payment['receipt_evidence_id'])) {
+            return ['reference_key' => PaymentReference::key($payment['method'], $payment['reference_no']),
+                'manually_verified_by' => $cashier->id, 'manually_verified_at' => now()];
+        }
         $proof = PaymentEvidence::lockForUpdate()->find($payment['receipt_evidence_id'] ?? '');
         if (! $proof || $proof->user_id !== $cashier->id) {
             $this->fail('Upload a receipt image using your own session.');
