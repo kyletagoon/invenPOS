@@ -13,25 +13,36 @@ class ActivityController extends Controller
     public function index(Request $request, ActivityService $activity): View
     {
         $request->validate([
-            'period'  => ['nullable', 'in:today,week,month'],
-            'user_id' => ['nullable', 'exists:users,id'],
+            'period'  => ['nullable', 'in:today,week,month,3_months,6_months,this_year,all_time'],
+            'user_id' => ['nullable', 'string'],
         ]);
 
         /** @var User $me */
         $me = Auth::user();
         $isAdmin = $me->hasRole('admin');
 
-        // Employees only see themselves. Admins can pick anyone.
-        $person = ($isAdmin && $request->filled('user_id'))
-            ? User::findOrFail($request->input('user_id'))
-            : $me;
+        // Determine which person to show
+        $person = $me; 
+        if ($isAdmin) {
+            $selected = $request->input('user_id', 'all');
+            if ($selected !== 'all') {
+                $person = User::findOrFail($selected);
+            } else {
+                $person = null; // Null means ALL employees
+            }
+        }
 
         $period = $request->input('period', 'today');
         $to = now()->endOfDay();
+        
         $from = match ($period) {
-            'week'  => now()->subDays(6)->startOfDay(),
-            'month' => now()->startOfMonth(),
-            default => now()->startOfDay(),
+            'week'       => now()->subDays(6)->startOfDay(),
+            'month'      => now()->startOfMonth(),
+            '3_months'   => now()->subMonths(3)->startOfMonth(),
+            '6_months'   => now()->subMonths(6)->startOfMonth(),
+            'this_year'  => now()->startOfYear(),
+            'all_time'   => now()->subYears(10)->startOfDay(),
+            default      => now()->startOfDay(),
         };
 
         return view('activity.index', [

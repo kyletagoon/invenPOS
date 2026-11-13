@@ -14,13 +14,27 @@ class ReportController extends Controller
 {
     public function index(Request $request, ReportService $reports, CashService $cash)
     {
-        [$from, $to] = $this->range($request);
+        $request->validate([
+            'period' => ['nullable', 'string'],
+            'from'   => ['nullable', 'date'],
+            'to'     => ['nullable', 'date']
+        ]);
+        
+        $period = $request->input('period', 'today');
+        if ($request->filled('from') || $request->filled('to')) {
+            $period = 'custom';
+        }
+
+        [$from, $to] = $this->range($period, $request);
+
+        $daily = $reports->dailySales($from, $to);
 
         return view('reports.index', [
+            'period'        => $period,
             'from'          => $from,
             'to'            => $to,
             'summary'       => $reports->summary($from, $to),
-            'daily'         => $reports->dailySales($from, $to),
+            'daily'         => $daily,
             'staff'         => $reports->byStaff($from, $to),
             'payments'      => $reports->paymentTotals($from, $to),
             'top'           => $reports->topProducts($from, $to),
@@ -29,7 +43,6 @@ class ReportController extends Controller
             'week'          => $reports->lastDays(7),
             'voids'         => VoidLog::with('user')->whereBetween('created_at', [$from, $to])->latest('created_at')->limit(50)->get(),
 
-            // Cash drawer: cash on hand as of the last day in the range
             'cash'          => $cash->figures($to),
             'cashDays'      => $cash->daysBetween($from, $to),
             'remittances'   => Remittance::with('user')->whereBetween('remitted_at', [$from, $to])->latest('remitted_at')->limit(50)->get(),
@@ -38,22 +51,41 @@ class ReportController extends Controller
 
     public function export(Request $request, ExportRegistry $exports)
     {
-        [$from, $to] = $this->range($request);
+        $request->validate([
+            'period' => ['nullable', 'string'],
+            'from'   => ['nullable', 'date'],
+            'to'     => ['nullable', 'date']
+        ]);
+        
+        $period = $request->input('period', 'today');
+        if ($request->filled('from') || $request->filled('to')) {
+            $period = 'custom';
+        }
 
-        // ?format=csv (default). New formats are added as new exporter classes.
-        return $exports->for((string) $request->query('format', 'csv'))->export($from, $to);
+        [$from, $to] = $this->range($period, $request);
+
+        // PASSES $period TO THE EXPORTER
+        return $exports->for((string) $request->query('format', 'csv'))->export($from, $to, $period);
     }
 
-    private function range(Request $request): array
+    private function range(string $period, Request $request): array
     {
-        $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
-
-        $from = $request->filled('from') ? Carbon::parse($request->input('from'))->startOfDay() : now()->startOfDay();
-        $to   = $request->filled('to') ? Carbon::parse($request->input('to'))->endOfDay() : now()->endOfDay();
-
-        if ($to->lt($from)) {
-            [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
+        if ($period === 'custom') {
+            $from = $request->filled('from') ? Carbon::parse($request->input('from'))->startOfDay() : now()->startOfDay();
+            $to = $request->filled('to') ? Carbon::parse($request->input('to'))->endOfDay() : now()->endOfDay();
+            return [$from, $to];
         }
+
+        $to = now()->endOfDay();
+        $from = match ($period) {
+            '7_days'     => now()->subDays(6)->startOfDay(),
+            'this_month' => now()->startOfMonth(),
+            '3_months'   => now()->subMonths(3)->startOfMonth(),
+            '6_months'   => now()->subMonths(6)->startOfMonth(),
+            'this_year'  => now()->startOfYear(),
+            'all_time'   => now()->subYears(10)->startOfDay(),
+            default      => now()->startOfDay(), // today
+        };
 
         return [$from, $to];
     }

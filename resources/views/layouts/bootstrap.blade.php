@@ -6,28 +6,29 @@
     <title>@yield('title', 'InvenPOS') - InvenPOS</title>
     @auth
     <script>
-        // Apply this account's saved mode before the page draws (no white flash)
         try {
             var t = localStorage.getItem('invenpos_theme_{{ auth()->id() }}');
             if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
         } catch (e) {}
     </script>
     @endauth
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
      @auth @include('partials.back-guard') @endauth
     <link rel="stylesheet" href="{{ asset('css/dark-fix.css') }}">
 </head>
 <body class="bg-body-tertiary">
 @php
+    // FIXED: Define the variable if it wasn't passed by the controller
+    $lowStockCount = $lowStockCount ?? 0;
+
     $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
     $pendingRequests = $isAdminUser ? \App\Models\StockRequest::where('status', 'pending')->count() : 0;
     $showBell = auth()->check() && ! auth()->user()->must_change_password;
     $scanJs = public_path('js/invenscan.js');
     $scanVersion = file_exists($scanJs) ? filemtime($scanJs) : 1;
 
-    // Highlights the current page in the menu
     $navOn = fn (...$names) => request()->routeIs(...$names) ? 'active' : '';
-    $invAlerts = ($lowStockCount ?? 0) + $pendingRequests;
+    $invAlerts = $lowStockCount + $pendingRequests;
 @endphp
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4" data-bs-theme="dark">
     <div class="container">
@@ -90,10 +91,12 @@
                     </svg>
                     <span id="bellBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
                 </button>
-                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:370px;max-width:92vw" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
-                    <div class="px-3 py-2 border-bottom"><strong class="fs-5">Notifications</strong></div>
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:380px;max-width:92vw" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+                    <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                        <strong class="fs-6">Notifications</strong>
+                    </div>
                     <div id="bellList" style="max-height:420px;overflow-y:auto"></div>
-                    <a class="dropdown-item text-center text-primary py-2 border-top" href="{{ route('low-stock.index') }}">See all low stock</a>
+                    <a class="dropdown-item text-center text-primary py-2 border-top fw-semibold" href="{{ route('low-stock.index') }}">See all low stock</a>
                 </div>
             </div>
             @endif
@@ -140,7 +143,6 @@
 </main>
 
 @auth
-{{-- QR scanner window, used by POS, Products and Exchange --}}
 <div class="modal fade" id="scanModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -151,12 +153,6 @@
             <div class="modal-body">
                 <div id="scanLive" style="width:100%"></div>
                 <div id="scanTmp" class="d-none"></div>
-                <div id="scanMsg" class="text-muted small mt-2"></div>
-                <hr>
-                <label class="btn btn-outline-dark w-100 mb-0">
-                    Take a photo of the QR code
-                    <input type="file" accept="image/*" capture="environment" id="scanFile" hidden>
-                </label>
                 <div id="scanErr" class="text-danger small mt-2"></div>
             </div>
         </div>
@@ -164,7 +160,6 @@
 </div>
 @endauth
 
-{{-- Confirm / notice window. Replaces the browser pop-ups. --}}
 <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content border-0 shadow">
@@ -201,13 +196,11 @@
         modal.show();
     }
 
-    // appConfirm('Delete this?', () => doIt(), { title: 'Delete', ok: 'Delete' })
     window.appConfirm = function (message, onOk, o) {
         action = onOk || null;
         open(message, o || {});
     };
 
-    // appAlert('Something happened')
     window.appAlert = function (message, heading) {
         action = null;
         open(message, { title: heading || 'Notice', ok: 'OK', btnClass: 'btn-dark', noCancel: true });
@@ -220,7 +213,6 @@
         if (run) run();
     });
 
-    // Forms with data-confirm="..." ask here before they submit
     document.addEventListener('submit', function (e) {
         const f = e.target;
         const msg = f.dataset ? f.dataset.confirm : null;
@@ -235,59 +227,45 @@
 </script>
 
 @auth
-{{-- Dark / light switch. Saved in this browser at once and on the account. --}}
 <script>
 (function () {
     const root = document.documentElement;
     const buttons = document.querySelectorAll('[data-theme-toggle]');
-    const KEY = 'invenpos_theme_{{ auth()->id() }}';   // one key per account (shared tablet)
+    const KEY = 'invenpos_theme_{{ auth()->id() }}';
 
     function current() { return root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light'; }
-
     function label() {
         const dark = current() === 'dark';
         buttons.forEach(b => { b.textContent = dark ? 'Switch to light mode' : 'Switch to dark mode'; });
         document.querySelectorAll('.dropdown-menu[data-bs-theme]').forEach(m => m.setAttribute('data-bs-theme', current()));
     }
-
-    function apply(t) {
-        root.setAttribute('data-bs-theme', t);
-        label();
-    }
-
-    function remember(t) {
-        try { localStorage.setItem(KEY, t); } catch (e) { /* ignore */ }
-    }
+    function apply(t) { root.setAttribute('data-bs-theme', t); label(); }
+    function remember(t) { try { localStorage.setItem(KEY, t); } catch (e) {} }
 
     buttons.forEach(b => b.addEventListener('click', function () {
         const next = current() === 'dark' ? 'light' : 'dark';
         apply(next);
-        remember(next);   // every page and every open tab follows this
+        remember(next);
         fetch('{{ route('account.theme') }}', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
             body: JSON.stringify({ theme: next }),
-        }).catch(function () { /* the switch still works in this browser */ });
+        }).catch(function () {});
     }));
 
-    // Another tab changed the mode: follow it right away
     window.addEventListener('storage', function (e) {
         if (e.key === KEY && (e.newValue === 'dark' || e.newValue === 'light')) apply(e.newValue);
     });
-
-    // A tab that was asleep catches up when you come back to it
     function check() {
         try {
             const t = localStorage.getItem(KEY);
             if ((t === 'dark' || t === 'light') && t !== current()) apply(t);
-        } catch (e) { /* ignore */ }
+        } catch (e) {}
     }
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
     window.addEventListener('focus', check);
     window.addEventListener('pageshow', check);
-
-    // First visit in this browser: start from the mode saved on the account
-    try { if (!localStorage.getItem(KEY)) remember(current()); } catch (e) { /* ignore */ }
+    try { if (!localStorage.getItem(KEY)) remember(current()); } catch (e) {}
     label();
 })();
 </script>
@@ -312,11 +290,12 @@
     const list = document.getElementById('bellList');
 
     const ICONS = {
-        low:      { bg: '#dc3545', glyph: '!' },
-        pending:  { bg: '#f0ad00', glyph: '…' },
-        approved: { bg: '#198754', glyph: '✓' },
-        rejected: { bg: '#6c757d', glyph: '✕' },
-        event:    { bg: '#6f42c1', glyph: '★' },
+        low:      { color: '#dc3545', glyph: '!' },
+        pending:  { color: '#f0ad00', glyph: '…' },
+        approved: { color: '#198754', glyph: '✓' },
+        rejected: { color: '#6c757d', glyph: '✕' },
+        event:    { color: '#6f42c1', glyph: '★' },
+        damaged:  { color: '#fd7e14', glyph: '⚠' },
     };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -334,16 +313,19 @@
         }
         list.innerHTML = data.items.map(i => {
             const ic = ICONS[i.type] || ICONS.low;
+            
             return `
-            <a href="${esc(i.url)}" class="dropdown-item d-flex gap-2 align-items-start py-2 text-wrap">
-                <span class="rounded-circle text-white d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold"
-                      style="width:44px;height:44px;background:${ic.bg}">${ic.glyph}</span>
-                <span class="flex-grow-1">
-                    <span class="d-block ${i.unread ? 'fw-bold' : ''}">${esc(i.title)}</span>
-                    <span class="d-block small text-muted">${esc(i.body)}</span>
-                    <span class="d-block small ${i.unread ? 'text-primary fw-semibold' : 'text-muted'}">${esc(i.ago)}</span>
-                </span>
-                ${i.unread ? '<span class="rounded-circle bg-primary flex-shrink-0 mt-2" style="width:10px;height:10px"></span>' : ''}
+            <a href="${esc(i.url)}" class="dropdown-item py-3 border-bottom" style="display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; white-space: normal;">
+                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                      style="width: 38px; height: 38px; border: 2px solid ${ic.color}; color: ${ic.color}; font-size: 1.2rem; line-height: 1;">
+                    ${ic.glyph}
+                </div>
+                <div>
+                    <div class="fw-semibold ${i.unread ? 'text-dark' : 'text-secondary'}">${esc(i.title)}</div>
+                    <div class="text-muted mt-1" style="font-size: 0.8rem; line-height: 1.3;">${esc(i.body)}</div>
+                    <div class="text-muted mt-1" style="font-size: 0.7rem;">${esc(i.ago)}</div>
+                </div>
+                ${i.unread ? '<span class="rounded-circle bg-primary flex-shrink-0" style="width: 8px; height: 8px;"></span>' : '<span></span>'}
             </a>`;
         }).join('');
     }
@@ -355,15 +337,15 @@
             data = await res.json();
             setBadge(data.unread);
             render();
-        } catch (e) { /* ignore network hiccups */ }
+        } catch (e) {}
     }
 
     wrap.addEventListener('show.bs.dropdown', async () => {
-        render(); // shows what is new, then clears the badge like Facebook
+        render(); 
         try {
             await fetch(URL_SEEN, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
             setBadge(0);
-        } catch (e) { /* ignore */ }
+        } catch (e) {}
     });
     wrap.addEventListener('hidden.bs.dropdown', load);
 
@@ -376,5 +358,58 @@
 @auth
     @include('partials.idle-logout')
 @endauth
+
+{{-- SESSION TIMEOUT & FETCH INTERCEPTOR --}}
+<script>
+    // --- 1. FETCH INTERCEPTOR (For AJAX / POS requests) ---
+    const originalFetch = window.fetch;
+    window.fetch = async function(...args) {
+        const response = await originalFetch.apply(this, args);
+        if (response.status === 419 || response.status === 401) {
+            window.location.href = "{{ route('login') }}";
+            return new Promise(() => {}); 
+        }
+        return response;
+    };
+
+    // --- 2. IDLE TIMER (For inactivity) ---
+    @auth
+        // Get Laravel's session lifetime (in minutes) and convert to milliseconds
+        const sessionLifetime = {{ config('session.lifetime', 120) }} * 60 * 1000;
+        let idleTimer;
+
+        function resetIdleTimer() {
+            clearTimeout(idleTimer);
+            
+            // When the timer runs out, send a POST request to logout
+            // This guarantees the server destroys the session, even if the bell is pinging.
+            idleTimer = setTimeout(() => {
+                // Create a hidden form to submit a POST request to the logout route
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = "{{ route('logout') }}";
+                
+                const csrfToken = document.createElement('input');
+                csrfToken.type = 'hidden';
+                csrfToken.name = '_token';
+                csrfToken.value = "{{ csrf_token() }}";
+                
+                form.appendChild(csrfToken);
+                document.body.appendChild(form);
+                form.submit();
+            }, sessionLifetime);
+        }
+
+        // Reset the timer every time the user moves the mouse, types, or taps the screen
+        window.addEventListener('mousemove', resetIdleTimer);
+        window.addEventListener('keydown', resetIdleTimer);
+        window.addEventListener('click', resetIdleTimer);
+        window.addEventListener('scroll', resetIdleTimer);
+        window.addEventListener('touchstart', resetIdleTimer);
+
+        // Start the timer as soon as the page loads
+        resetIdleTimer();
+    @endauth
+</script>
 </body>
 </html>

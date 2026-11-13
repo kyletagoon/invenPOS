@@ -3,38 +3,60 @@
 
 @section('content')
 @php
-    $periods = ['today' => 'Today', 'week' => 'Last 7 days', 'month' => 'This month'];
+    $periods = [
+        'today' => 'Today', 
+        'week' => 'Last 7 days', 
+        'month' => 'This month',
+        '3_months' => 'Last 3 Months',
+        '6_months' => 'Last 6 Months',
+        'this_year' => 'This Year',
+        'all_time' => 'All Time'
+    ];
     $badge = [
-        'sale' => ['Sale', 'success'], 'void' => ['Void', 'danger'], 'stock' => ['Stock', 'primary'],
-        'damaged' => ['Damaged', 'warning'], 'expense' => ['Expense', 'secondary'],
+        'sale' => ['Sale', 'success'], 
+        'void' => ['Void', 'danger'], 
+        'stock' => ['Stock', 'primary'],
+        'damaged' => ['Damaged', 'warning'], 
+        'expense' => ['Expense', 'secondary'],
+        'exchange' => ['Exchange', 'info'], // ADDED
     ];
 @endphp
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
     <div>
         <h2 class="mb-0">{{ $isAdmin ? 'Activity' : 'My activity' }}</h2>
         <p class="text-muted mb-0">
-            {{ $person->name }} &middot; {{ $from->format('M d') }}@if (! $from->isSameDay($to)) to {{ $to->format('M d, Y') }}@else, {{ $to->format('Y') }}@endif
+            {{ $person ? $person->name : 'All Employees' }} &middot; 
+            @if($period === 'all_time')
+                All Time
+            @else
+                {{ $from->format('M d') }}@if (! $from->isSameDay($to)) to {{ $to->format('M d, Y') }}@else, {{ $to->format('Y') }}@endif
+            @endif
         </p>
     </div>
 
-    <form method="GET" class="d-flex gap-2 flex-wrap">
-        <input type="hidden" name="period" value="{{ $period }}">
+    <form method="GET" class="d-flex gap-2 flex-wrap align-items-end">
         @if ($isAdmin)
-            <select name="user_id" class="form-select" onchange="this.form.submit()">
-                @foreach ($people as $p)
-                    <option value="{{ $p->id }}" @selected($person->id === $p->id)>{{ $p->name }}</option>
+            <div>
+                <label class="form-label small mb-1 text-muted">Employee</label>
+                <select name="user_id" class="form-select" onchange="this.form.submit()">
+                    <option value="all" @selected(!$person)>All Employees</option>
+                    @foreach ($people as $p)
+                        <option value="{{ $p->id }}" @selected($person && $person->id === $p->id)>{{ $p->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+        
+        <div>
+            <label class="form-label small mb-1 text-muted">Time Period</label>
+            <select name="period" class="form-select" onchange="this.form.submit()">
+                @foreach ($periods as $key => $label)
+                    <option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>
                 @endforeach
             </select>
-        @endif
+        </div>
     </form>
-</div>
-
-<div class="mb-3 d-flex gap-2 flex-wrap">
-    @foreach ($periods as $key => $label)
-        <a class="btn btn-sm {{ $period === $key ? 'btn-dark' : 'btn-outline-secondary' }}"
-           href="{{ route('activity.index', array_filter(['period' => $key, 'user_id' => $isAdmin ? $person->id : null])) }}">{{ $label }}</a>
-    @endforeach
 </div>
 
 <div class="row g-3 mb-4">
@@ -68,16 +90,42 @@
     <h6 class="text-uppercase text-muted mt-4 mb-2">{{ \Carbon\Carbon::parse($day)->format('l, M d, Y') }}</h6>
     <div class="card mb-2"><ul class="list-group list-group-flush">
         @foreach ($events as $e)
-            <li class="list-group-item d-flex align-items-start gap-3">
+            <li class="list-group-item d-flex align-items-center gap-3 py-2">
                 <span class="text-muted small flex-shrink-0" style="width:70px">{{ $e['time']->format('h:i A') }}</span>
                 <span class="badge bg-{{ $badge[$e['type']][1] }} flex-shrink-0" style="width:70px">{{ $badge[$e['type']][0] }}</span>
-                <span class="flex-grow-1">
-                    <span class="d-block">{{ $e['title'] }}</span>
-                    @if ($e['detail'])<span class="d-block small text-muted">{{ $e['detail'] }}</span>@endif
-                </span>
-                @if ($e['amount'] !== null)
-                    <span class="fw-semibold">₱{{ number_format($e['amount'], 2) }}</span>
-                @endif
+                
+                <div class="d-flex align-items-center gap-2 flex-shrink-0" style="width: 200px;">
+                    @if(!empty($e['user_model']))
+                        @include('partials.avatar', ['user' => $e['user_model'], 'size' => 26])
+                        <span class="fw-semibold text-truncate" title="{{ $e['user_model']->name }}">
+                            {{ $e['user_model']->name }}
+                        </span>
+                    @endif
+                </div>
+
+                <div class="flex-grow-1">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span>{{ $e['title'] }}</span>
+                        
+                        @if(!empty($e['url']) && $e['type'] === 'sale')
+                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                                 View Receipt
+                            </a>
+                        @elseif(!empty($e['url']) && $e['type'] === 'exchange')
+                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 0.75rem;">
+                                 View Exchange
+                            </a>
+                        @endif
+                    </div>
+                    
+                    @if ($e['detail'])<div class="small text-muted mt-1">{{ $e['detail'] }}</div>@endif
+                </div>
+                
+                <div class="fw-semibold text-end flex-shrink-0" style="min-width: 80px;">
+                    @if ($e['amount'] !== null)
+                        ₱{{ number_format($e['amount'], 2) }}
+                    @endif
+                </div>
             </li>
         @endforeach
     </ul></div>

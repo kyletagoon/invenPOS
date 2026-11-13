@@ -18,11 +18,13 @@ class DailySheetController extends Controller
     public function download(Request $request): StreamedResponse
     {
         $request->validate([
+            'period' => ['nullable', 'string'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'counted' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
+        $period = $request->query('period', 'custom');
         $from = Carbon::parse($request->query('from', now()->subDays(6)->toDateString()))->startOfDay();
         $to = Carbon::parse($request->query('to', now()->toDateString()))->startOfDay();
 
@@ -30,16 +32,11 @@ class DailySheetController extends Controller
             [$from, $to] = [$to, $from];
         }
 
-        // Safety limit: at most 31 tabs per file
-        if ($from->diffInDays($to) > 30) {
-            $from = $to->copy()->subDays(30);
-        }
-
-        // Cash counted in the export window (applies to the last day of the range)
         $counted = $request->filled('counted') ? (float) $request->query('counted') : null;
 
-        $spreadsheet = $this->exporter->build($from, $to, $counted);
-        $filename = ReportFileName::make('Daily Sheet', $from, $to, 'xlsx');
+        // THIS PASSES THE PERIOD
+        $spreadsheet = $this->exporter->build($from, $to, $counted, $period);
+        $filename = ReportFileName::make('Report', $from, $to, 'xlsx');
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new Xlsx($spreadsheet))->save('php://output');

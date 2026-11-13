@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CheckoutRequest;
-use App\Http\Requests\VoidItemRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
-use App\Models\VoidLog;
 use App\Services\CheckoutService;
 use Illuminate\Http\Request;
 
@@ -16,25 +14,41 @@ class PosController extends Controller
     public function index()
     {
         $products = Product::where('is_active', true)
+            ->with('category.parent') 
             ->orderBy('p_name')
             ->get()
-            ->map(fn ($p) => [
-                'id'            => $p->id,
-                'p_name'        => $p->p_name,
-                'sku'           => $p->sku,
-                'barcode'       => $p->barcode,
-                'category_id'   => $p->category_id,
-                'selling_price' => (float) $p->selling_price,
-                'p_quantity'    => (int) $p->p_quantity,
-                'image_url'     => $p->image_url,
-            ])->values();
+            ->map(function ($p) {
+                $mainCategoryId = null;
+                $subCategoryName = 'Uncategorized';
 
-        $categories = Category::orderBy('category_name')->get(['id', 'category_name']);
+                if ($p->category) {
+                    if ($p->category->parent) {
+                        $mainCategoryId = $p->category->parent_id;
+                        $subCategoryName = $p->category->category_name;
+                    } else {
+                        $mainCategoryId = $p->category->id;
+                        $subCategoryName = $p->category->category_name;
+                    }
+                }
+
+                return [
+                    'id'                => $p->id,
+                    'p_name'            => $p->p_name,
+                    'sku'               => $p->sku,
+                    'barcode'           => $p->barcode,
+                    'category_id'       => $mainCategoryId, 
+                    'sub_category_name' => $subCategoryName, 
+                    'selling_price'     => (float) $p->selling_price,
+                    'p_quantity'        => (int) $p->p_quantity,
+                    'image_url'         => $p->image_url,
+                ];
+            })->values();
+
+        $categories = Category::whereNull('parent_id')->orderBy('category_name')->get(['id', 'category_name']);
 
         return view('pos.index', compact('products', 'categories'));
     }
 
-    // Kept for quick lookups by name, SKU or barcode.
     public function search(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
@@ -77,22 +91,34 @@ class PosController extends Controller
         ]);
     }
 
-    // Records an item the cashier removed from the cart, for the admin to review.
-    public function void(VoidItemRequest $request)
+    public function void(Request $request, Sale $sale)
     {
-        $data    = $request->validated();
-        $product = Product::findOrFail($data['product_id']);
+        if (!$request->user() || !$request->user()->hasRole('admin')) {
+            return back()->with('error', 'Only admins can void a sale.');
+        }
+        
+        if ($sale->status === 'voided') {
+            return back()->with('error', 'This sale is already voided.');
+        }
 
-        VoidLog::create([
-            'product_id' => $product->id,
-            'user_id'    => $request->user()->id,
-            'p_name'     => $product->p_name,
-            'quantity'   => $data['quantity'],
-            'amount'     => $data['amount'],
-            'reason'     => $data['reason'] ?? null,
+        $request->validate([
+            'void_reason' => ['required', 'string', 'max:255']
         ]);
 
-        return response()->json(['ok' => true]);
+        $sale->update([
+            'status' => 'voided',
+            'void_reason' => $request->input('void_reason')
+        ]);
+        
+        // Return items to stock so they can be sold again
+        foreach($sale->items as $item) {
+            if($item->product) {
+                $newQty = $item->product->p_quantity + $item->quantity;
+                $item->product->update(['p_quantity' => $newQty]);
+            }
+        }
+
+        return back()->with('success', 'Mistake voided. Items have been returned to inventory.');
     }
 
     public function receipt(Request $request, Sale $sale)

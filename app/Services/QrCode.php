@@ -10,7 +10,7 @@ use BaconQrCode\Writer;
 class QrCode
 {
     /** A QR code as inline SVG, made on the server (works offline, prints sharp). */
-    public static function svg(string $text, int $size = 120): string
+    public static function svg(string $text, int $size = 200): string
     {
         $renderer = new ImageRenderer(new RendererStyle($size, 0), new SvgImageBackEnd());
         $svg = (new Writer($renderer))->writeString($text);

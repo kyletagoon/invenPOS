@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Exchange;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\ExchangeService;
 use App\Services\PricingService;
@@ -28,7 +29,7 @@ class ExchangeController extends Controller
 
         $receipt = strtoupper(trim((string) $request->query('receipt', '')));
         if ($receipt !== '' && ctype_digit($receipt)) {
-            $receipt = 'R-' . str_pad($receipt, 6, '0', STR_PAD_LEFT); // "12" becomes R-000012
+            $receipt = 'R-' . str_pad($receipt, 6, '0', STR_PAD_LEFT);
         }
 
         if ($receipt !== '') {
@@ -48,7 +49,6 @@ class ExchangeController extends Controller
             }
         }
 
-        // Prices include store events running today, the same as the POS
         $events = $sale ? $pricing->running() : [];
 
         $products = $sale
@@ -67,7 +67,7 @@ class ExchangeController extends Controller
 
         $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name']) : collect();
 
-        $recent = Exchange::with('sale', 'exchangeSale', 'user')
+        $recent = Exchange::with('sale', 'user')
             ->when(! $user->hasRole('admin'), fn ($q) => $q->where('user_id', $user->id))
             ->latest('created_at')
             ->limit(15)
@@ -80,18 +80,39 @@ class ExchangeController extends Controller
     {
         $original = Sale::findOrFail($request->input('original_sale_id'));
 
-        $sale = $exchanges->process(
+        $exchanges->process(
             $request->user(),
             $original,
             $request->input('returns', []),
             $request->input('items', []),
-            $request->input('payment'),
             $request->input('reason'),
         );
 
-        $paid   = (float) data_get($request->input('payment'), 'amount', 0);
-        $change = (float) $sale->total > 0 ? max(0, round($paid - (float) $sale->total, 2)) : 0;
+        $exchange = Exchange::where('sale_id', $original->id)->latest()->first();
+        $memo_url = route('exchange.memo', $exchange->id);
 
-        return redirect()->route('pos.receipt', ['sale' => $sale, 'change' => $change]);
+        // REDIRECT BACK TO EXCHANGE INDEX AND FLASH THE MEMO URL FOR SILENT PRINTING
+        return redirect()->route('exchange.index')->with([
+            'success' => 'Exchange completed. No new receipt was generated.',
+            'print_memo_url' => $memo_url
+        ]);
+    }
+
+    public function memo(Exchange $exchange): View
+    {
+        $exchange->load('sale.items', 'user');
+        
+        $givenItems = StockMovement::with('product')
+            ->where('reference', $exchange->sale->receipt_no)
+            ->where('movement_type', 'adjustment')
+            ->where('notes', 'Exchange New Item Given')
+            ->where('created_at', '>=', $exchange->created_at->subSeconds(5))
+            ->get();
+
+        $returnedItems = \App\Models\ExchangeItem::with('saleItem')
+            ->where('exchange_id', $exchange->id)
+            ->get();
+
+        return view('exchange.memo', compact('exchange', 'givenItems', 'returnedItems'));
     }
 }
