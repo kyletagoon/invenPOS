@@ -44,7 +44,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    // Account settings: username, email, password, profile picture, dark / light mode
+    // Account settings
     Route::get('/account', [AccountController::class, 'index'])->name('account.index');
     Route::patch('/account/details', [AccountController::class, 'details'])->name('account.details');
     Route::put('/account/change-password', [AccountController::class, 'password'])->name('account.change-password');
@@ -78,15 +78,16 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::get('/pos/products', [PosController::class, 'search'])->name('pos.search');
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
-    Route::post('/pos/void', [PosController::class, 'void'])->name('pos.void');
+    Route::post('/pos/void/{sale}', [PosController::class, 'void'])->name('pos.void');
     Route::get('/pos/receipts/{sale}', [PosController::class, 'receipt'])->name('pos.receipt');
 
     // Receipts list and reprints
     Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
 
-    // Exchange (no refunds)
+    // Exchange (no refunds, exact price match only)
     Route::get('/exchange', [ExchangeController::class, 'index'])->name('exchange.index');
     Route::post('/exchange', [ExchangeController::class, 'store'])->name('exchange.store');
+    Route::get('/exchange/{exchange}/memo', [ExchangeController::class, 'memo'])->name('exchange.memo'); // ADDED MEMO ROUTE
 
     // Cash drawer: opening balance window and remittance
     Route::post('/cash/open', [CashDrawerController::class, 'open'])->name('cash.open');
@@ -100,6 +101,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // Damaged products
     Route::get('/damaged', [DamagedItemController::class, 'index'])->name('damaged.index');
     Route::post('/damaged', [DamagedItemController::class, 'store'])->name('damaged.store');
+    Route::delete('/damaged/{damagedItem}', [DamagedItemController::class, 'destroy'])->name('damaged.destroy');
 
     // Activity (employees see their own, admins can pick anyone)
     Route::get('/activity', [ActivityController::class, 'index'])->name('activity.index');

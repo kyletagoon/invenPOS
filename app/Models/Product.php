@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Product extends Model
 {
     protected $fillable = [
-        'sku', 'barcode', 'p_name', 'category_id', 'supplier_id', 'unit',
+        'sku', 'barcode', 'p_name', 'category_id', 'unit',
         'cost_price', 'selling_price', 'p_quantity', 'reorder_level', 'is_active',
         'description', 'image_path',
     ];
@@ -26,14 +26,45 @@ class Product extends Model
 
     protected static function booted(): void
     {
-        // A blank SKU becomes SC-0001, SC-0002... and the barcode defaults to the SKU.
         static::created(function (Product $product) {
             if (blank($product->sku)) {
-                $product->sku = 'SC-' . str_pad($product->id, 4, '0', STR_PAD_LEFT);
+                $prefix = 'THR-'; 
+                if ($product->category_id && $product->category) {
+                    $cleanCatName = preg_replace('/[^A-Za-z]/', '', $product->category->category_name);
+                    if (strlen($cleanCatName) >= 3) {
+                        $prefix = strtoupper(substr($cleanCatName, 0, 3)) . '-';
+                    }
+                }
+                $product->sku = $prefix . str_pad($product->id, 4, '0', STR_PAD_LEFT);
                 if (blank($product->barcode)) {
                     $product->barcode = $product->sku;
                 }
                 $product->saveQuietly();
+            }
+        });
+
+        static::updating(function (Product $product) {
+            if ($product->isDirty('category_id')) {
+                $prefix = 'THR-';
+                if ($product->category_id && $product->category) {
+                    $cleanCatName = preg_replace('/[^A-Za-z]/', '', $product->category->category_name);
+                    if (strlen($cleanCatName) >= 3) {
+                        $prefix = strtoupper(substr($cleanCatName, 0, 3)) . '-';
+                    }
+                }
+
+                $oldSku = $product->getOriginal('sku');
+                if (preg_match('/-(\d+)$/', $oldSku, $matches)) {
+                    $numbers = $matches[1];
+                } else {
+                    $numbers = str_pad($product->id, 4, '0', STR_PAD_LEFT);
+                }
+
+                $product->sku = $prefix . $numbers;
+
+                if ($product->getOriginal('barcode') === $oldSku) {
+                    $product->barcode = $product->sku;
+                }
             }
         });
     }
@@ -48,11 +79,6 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
-    }
-
-    public function supplier(): BelongsTo
-    {
-        return $this->belongsTo(Supplier::class);
     }
 
     public function scopeSearch(Builder $query, ?string $term): Builder

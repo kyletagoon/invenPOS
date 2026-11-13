@@ -1,23 +1,34 @@
 @php
-    $badge = [
-        'sale' => ['Sale', 'success'], 'void' => ['Void', 'danger'], 'stock' => ['Stock', 'primary'],
-        'damaged' => ['Damaged', 'warning'], 'expense' => ['Expense', 'secondary'],
+    $badgeColors = [
+        'sale'    => ['Sale', 'success'],
+        'void'    => ['Void', 'danger'],
+        'stock'   => ['Stock', 'primary'],
+        'damaged' => ['Damaged', 'warning'],
+        'expense' => ['Expense', 'secondary'],
     ];
 @endphp
-<ul class="list-group list-group-flush">
-    @forelse ($events as $e)
-        <li class="list-group-item d-flex gap-2 align-items-start px-0">
-            <span class="text-muted small flex-shrink-0" style="width:62px">{{ $e['time']->format('h:i A') }}</span>
-            <span class="badge bg-{{ $badge[$e['type']][1] }} flex-shrink-0" style="width:64px">{{ $badge[$e['type']][0] }}</span>
-            <span class="flex-grow-1 small">
-                @if (! empty($e['who']))<strong>{{ $e['who'] }}</strong> &middot; @endif{{ $e['title'] }}
-                @if ($e['detail'])<span class="d-block text-muted">{{ $e['detail'] }}</span>@endif
+
+@forelse ($events as $e)
+    <div class="d-flex align-items-start gap-3 border-top py-2">
+        <span class="text-muted small flex-shrink-0 mt-1" style="width:60px">{{ $e['time']->format('h:i A') }}</span>
+        
+        <!-- FIXED BADGE -->
+        <span class="badge bg-{{ $badgeColors[$e['type']][1] ?? 'secondary' }} flex-shrink-0 mt-1 text-center" style="min-width: 85px;">
+            {{ $badgeColors[$e['type']][0] ?? 'Update' }}
+        </span>
+        
+        <span class="flex-grow-1 mt-1">
+            <span class="d-block small">
+                @if(!empty($e['who']))
+                    <strong>{{ $e['who'] }}</strong> &middot; 
+                @endif
+                {{ $e['title'] }}
             </span>
-            @if ($e['amount'] !== null)
-                <span class="small fw-semibold">₱{{ number_format($e['amount'], 2) }}</span>
+            @if ($e['detail'])
+                <span class="d-block text-muted" style="font-size: 0.75rem;">{{ $e['detail'] }}</span>
             @endif
-        </li>
-    @empty
-        <li class="list-group-item text-muted px-0">Nothing yet today.</li>
-    @endforelse
-</ul>
+        </span>
+    </div>
+@empty
+    <div class="text-center text-muted py-4">No recent activity.</div>
+@endforelse

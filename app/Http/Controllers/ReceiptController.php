@@ -16,19 +16,35 @@ class ReceiptController extends Controller
     {
         $request->validate([
             'q'       => ['nullable', 'string', 'max:50'],
+            'period'  => ['nullable', 'string'],
             'from'    => ['nullable', 'date'],
             'to'      => ['nullable', 'date'],
             'user_id' => ['nullable', 'exists:users,id'],
-            'status'  => ['nullable', 'in:completed,voided,on_credit'],
+            'status'  => ['nullable', 'in:completed,voided'], // ONLY these two
         ]);
 
         /** @var User $me */
         $me = Auth::user();
         $isAdmin = $me->hasRole('admin');
 
-        // Default is today
-        $from = $request->filled('from') ? Carbon::parse($request->input('from'))->startOfDay() : now()->startOfDay();
-        $to   = $request->filled('to')   ? Carbon::parse($request->input('to'))->endOfDay()     : now()->endOfDay();
+        // If dates are present, use them. Otherwise, use the period dropdown.
+        if ($request->filled('from') && $request->filled('to')) {
+            $from = Carbon::parse($request->input('from'))->startOfDay();
+            $to = Carbon::parse($request->input('to'))->endOfDay();
+            $period = 'custom';
+        } else {
+            $period = $request->input('period', 'today');
+            $to = now()->endOfDay();
+            $from = match ($period) {
+                '7_days'     => now()->subDays(6)->startOfDay(),
+                'this_month' => now()->startOfMonth(),
+                '3_months'   => now()->subMonths(3)->startOfMonth(),
+                '6_months'   => now()->subMonths(6)->startOfMonth(),
+                'this_year'  => now()->startOfYear(),
+                'all_time'   => now()->subYears(10)->startOfDay(),
+                default      => now()->startOfDay(), // today
+            };
+        }
 
         $query = Sale::with('cashier')->withSum('items', 'quantity');
 
@@ -37,7 +53,6 @@ class ReceiptController extends Controller
                 $query->where('user_id', $request->input('user_id'));
             }
         } else {
-            // Employees: only their own, and only the last 7 days
             $earliest = now()->subDays(6)->startOfDay();
             if ($from->lt($earliest)) {
                 $from = $earliest;
@@ -66,10 +81,10 @@ class ReceiptController extends Controller
 
         $sales = $query->orderByDesc('created_at')->paginate(25)->withQueryString();
 
-        // Which of these receipts are exchanges
         $exchangeIds = Exchange::whereIn('exchange_sale_id', $sales->pluck('id'))->pluck('exchange_sale_id')->all();
 
         return view('receipts.index', [
+            'period'      => $period,
             'sales'       => $sales,
             'totals'      => $totals,
             'exchangeIds' => $exchangeIds,

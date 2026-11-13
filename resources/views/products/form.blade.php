@@ -23,37 +23,39 @@
         @endif
 
         <div class="mb-3">
-            <label class="form-label">Name</label>
+            <label class="form-label">Name of Product</label>
             <input type="text" name="p_name" class="form-control" value="{{ old('p_name', $product->p_name) }}" required>
         </div>
 
-        <div class="mb-3">
-            <label class="form-label">SKU</label>
-            <input type="text" name="sku" class="form-control" value="{{ old('sku', $product->sku) }}"
-                   placeholder="Leave blank to generate one automatically">
-            <div class="form-text">This is the code inside the QR label.</div>
-        </div>
+        @if ($product->exists)
+            <div class="mb-3">
+                <label class="form-label">SKU</label>
+                <input type="text" class="form-control bg-light" value="{{ $product->sku }}" readonly disabled>
+                <div class="form-text">This is generated automatically and cannot be changed.</div>
+            </div>
+        @endif
 
         <div class="row">
             <div class="col-md-6 mb-3">
-                <label class="form-label">Category</label>
-                <select name="category_id" class="form-select">
+                <label class="form-label">Main Category</label>
+                <select id="mainCategory" class="form-select">
                     <option value="">None</option>
                     @foreach ($categories as $category)
-                        <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->category_name }}</option>
+                        <option value="{{ $category->id }}">{{ $category->category_name }}</option>
                     @endforeach
                 </select>
             </div>
+
             <div class="col-md-6 mb-3">
-                <label class="form-label">Supplier</label>
-                <select name="supplier_id" class="form-select">
-                    <option value="">None</option>
-                    @foreach ($suppliers as $supplier)
-                        <option value="{{ $supplier->id }}" @selected(old('supplier_id', $product->supplier_id) == $supplier->id)>{{ $supplier->supplier_name }}</option>
-                    @endforeach
+                <label class="form-label">Subcategory</label>
+                <select id="subCategory" class="form-select" disabled>
+                    <option value="">Select main category first</option>
                 </select>
             </div>
         </div>
+        
+        <input type="hidden" name="category_id" id="finalCategoryId" value="{{ old('category_id', $product->category_id) }}">
+        <div class="form-text mt-0 mb-4" style="margin-top: -10px !important;">Select a main category, then pick a subcategory if applicable.</div>
 
         <div class="row">
             @role('admin')
@@ -84,28 +86,26 @@
             @endrole
         </div>
 
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Quantity (pieces)</label>
-                <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many pieces in stock"
-                       value="{{ old('p_quantity', $product->exists ? $product->p_quantity : '') }}" required>
-                @role('admin')
-                @else
-                    <div class="form-text text-warning-emphasis">Quantity changes need an admin's approval.</div>
-                @endrole
-            </div>
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Reorder level</label>
-                @role('admin')
+        <!-- HIDE QUANTITY & REORDER IF EDITING -->
+        @if (!$product->exists)
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Starting Quantity (pieces)</label>
+                    <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many pieces in stock"
+                           value="{{ old('p_quantity') }}" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Reorder level</label>
                     <input type="number" min="0" name="reorder_level" class="form-control" placeholder="5"
-                           value="{{ old('reorder_level', $product->reorder_level) }}" required>
+                           value="{{ old('reorder_level', 5) }}" required>
                     <div class="form-text">Low-stock alert starts at this many pieces.</div>
-                @else
-                    <input type="number" class="form-control" value="{{ $product->reorder_level ?? 5 }}" readonly disabled>
-                    <div class="form-text">Only an admin can change this.</div>
-                @endrole
+                </div>
             </div>
-        </div>
+        @else
+            <div class="alert alert-warning py-2 mb-3">
+                <i class="bi bi-info-circle"></i> To add stock, use the <strong>Scan to Restock</strong> button on the main Products page. To remove stock, use the <strong>Damaged Items</strong> page.
+            </div>
+        @endif
 
         <div class="mb-3">
             <label class="form-label">Description</label>
@@ -127,7 +127,90 @@
         </div>
 
         <button type="submit" class="btn btn-success">Save</button>
-        <a href="{{ route('products.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        <a href="{{ route('products.index') }}" class="btn btn-secondary">Cancel</a>
     </form>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const categoriesData = @json($categories);
+        const currentCategoryId = document.getElementById('finalCategoryId').value;
+
+        const mainSelect = document.getElementById('mainCategory');
+        const subSelect = document.getElementById('subCategory');
+        const finalInput = document.getElementById('finalCategoryId');
+
+        function populateSubcategories(mainId, selectedSubId = null) {
+            subSelect.innerHTML = '';
+            
+            if (!mainId) {
+                subSelect.disabled = true;
+                subSelect.innerHTML = '<option value="">Select main category first</option>';
+                finalInput.value = '';
+                return;
+            }
+
+            const mainCategory = categoriesData.find(c => c.id == mainId);
+            
+            if (mainCategory && mainCategory.children && mainCategory.children.length > 0) {
+                subSelect.disabled = false;
+                
+                const defaultOpt = document.createElement('option');
+                defaultOpt.value = mainId;
+                defaultOpt.textContent = `General ${mainCategory.category_name}`;
+                subSelect.appendChild(defaultOpt);
+
+                mainCategory.children.forEach(child => {
+                    const opt = document.createElement('option');
+                    opt.value = child.id;
+                    opt.textContent = child.category_name;
+                    if (selectedSubId && selectedSubId == child.id) {
+                        opt.selected = true;
+                    }
+                    subSelect.appendChild(opt);
+                });
+
+                finalInput.value = subSelect.value;
+            } else {
+                subSelect.disabled = true;
+                subSelect.innerHTML = '<option value="">No subcategories</option>';
+                finalInput.value = mainId;
+            }
+        }
+
+        mainSelect.addEventListener('change', function() {
+            populateSubcategories(this.value);
+        });
+
+        subSelect.addEventListener('change', function() {
+            finalInput.value = this.value;
+        });
+
+        if (currentCategoryId) {
+            let isSub = false;
+            let parentId = null;
+
+            for (const cat of categoriesData) {
+                if (cat.children && cat.children.length > 0) {
+                    const match = cat.children.find(child => child.id == currentCategoryId);
+                    if (match) {
+                        isSub = true;
+                        parentId = cat.id;
+                        break;
+                    }
+                }
+            }
+
+            if (isSub) {
+                mainSelect.value = parentId;
+                populateSubcategories(parentId, currentCategoryId);
+            } else {
+                mainSelect.value = currentCategoryId;
+                populateSubcategories(currentCategoryId);
+            }
+        } else {
+            populateSubcategories('');
+        }
+    });
+</script>
 @endsection

@@ -2,203 +2,143 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
-use App\Models\Supplier;
-use App\Models\User;
-use App\Contracts\StockAdjuster;
-use App\Contracts\StockRequestSubmitter;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
+use App\Models\StockMovement;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Controllers\HasMiddleware;
-use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
-use RuntimeException;
+use Illuminate\Validation\Rule;
 
-class ProductController extends Controller implements HasMiddleware
+class ProductController extends Controller
 {
-    public function __construct(
-        private StockAdjuster $adjuster,
-        private StockRequestSubmitter $submitter,
-    ) {}
-
-    public static function middleware(): array
+    public function index(Request $request)
     {
-        return [new Middleware('role:admin', only: ['destroy'])];
+        $q = $request->query('q');
+        $mainCatId = $request->query('main_cat');
+        $subCatId = $request->query('sub_cat');
+
+        $query = Product::query()->with(['category.parent'])->search($q);
+
+        if ($subCatId) {
+            $query->where('category_id', $subCatId);
+        } elseif ($mainCatId) {
+            $subIds = Category::where('parent_id', $mainCatId)->pluck('id')->toArray();
+            $query->where(function($q) use ($mainCatId, $subIds) {
+                $q->where('category_id', $mainCatId)->orWhereIn('category_id', $subIds);
+            });
+        }
+
+        $products = $query->orderBy('p_name')->paginate(20)->withQueryString();
+        $mainCategories = Category::whereNull('parent_id')->orderBy('category_name')->get();
+        $subCategories = $mainCatId ? Category::where('parent_id', $mainCatId)->orderBy('category_name')->get() : collect();
+
+        return view('products.index', compact('products', 'mainCategories', 'subCategories', 'q', 'mainCatId', 'subCatId'));
     }
 
-    public function index(Request $request): View
+    public function create()
     {
-        $products = Product::with('category')
-            ->search($request->query('q'))
-            ->inCategory($request->integer('category') ?: null)
-            ->orderBy('p_name')
-            ->paginate(15)
-            ->withQueryString();
+        $product = new Product();
+        $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+        return view('products.form', compact('product', 'categories'));
+    }
 
-        return view('products.index', [
-            'products' => $products,
-            'categories' => Category::orderBy('category_name')->get(),
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'p_name'        => ['required', 'string', 'max:100'],
+            'sku'           => ['nullable', 'string', 'max:50', 'unique:products,sku'],
+            'barcode'       => ['nullable', 'string', 'max:50', 'unique:products,barcode'],
+            'category_id'   => ['nullable', 'exists:categories,id'],
+            'cost_price'    => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'p_quantity'    => ['required', 'integer', 'min:0'],
+            'reorder_level' => ['required', 'integer', 'min:0'],
+            'description'   => ['nullable', 'string'],
+            'image'         => ['nullable', 'image', 'max:2048'],
+            'is_active'     => ['boolean'],
         ]);
+
+        $validated['unit'] = 'pc';
+
+        if ($request->hasFile('image')) {
+            $validated['image_path'] = $request->file('image')->store('products', 'public');
+        }
+
+        Product::create($validated);
+        return redirect()->route('products.index')->with('success', 'Product created successfully.');
     }
 
-    public function create(Request $request): View
+    public function edit(Product $product)
     {
-        return view('products.form', [
-            'product' => new Product([
-                'unit' => 'pc',
-                'reorder_level' => 5,
-                'is_active' => true,
-                'sku' => $request->query('sku'), // filled in when coming from a scan
-            ]),
-            'categories' => Category::orderBy('category_name')->get(),
-            'suppliers' => Supplier::orderBy('supplier_name')->get(),
+        $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+        return view('products.form', compact('product', 'categories'));
+    }
+
+    public function update(Request $request, Product $product)
+    {
+        $validated = $request->validate([
+            'p_name'        => ['required', 'string', 'max:100'],
+            'sku'           => ['nullable', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
+            'barcode'       => ['nullable', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
+            'category_id'   => ['nullable', 'exists:categories,id'],
+            'cost_price'    => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0'],
+            'reorder_level' => ['required', 'integer', 'min:0'],
+            'description'   => ['nullable', 'string'],
+            'image'         => ['nullable', 'image', 'max:2048'],
+            'is_active'     => ['boolean'],
         ]);
-    }
 
-    public function store(ProductRequest $request): RedirectResponse
-    {
-        $data = $this->dataWithImage($request);
-
-        // The starting quantity goes through the stock rules (approval for employees).
-        $qty = (int) ($data['p_quantity'] ?? 0);
-        $data['p_quantity'] = 0;
-
-        $product = Product::create($data);
-
-        $message = 'Product added.';
-        if ($qty > 0) {
-            try {
-                $message .= $this->changeStock($product, $qty, 'Initial stock');
-            } catch (RuntimeException $e) {
-                return redirect()->route('products.index')->with('error', $e->getMessage());
+        if ($request->hasFile('image')) {
+            if ($product->image_path) {
+                Storage::disk('public')->delete($product->image_path);
             }
+            $validated['image_path'] = $request->file('image')->store('products', 'public');
         }
 
-        return redirect()->route('products.index')->with('status', $message);
+        $product->update($validated);
+        return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }
 
-    public function edit(Product $product): View
-    {
-        return view('products.form', [
-            'product' => $product,
-            'categories' => Category::orderBy('category_name')->get(),
-            'suppliers' => Supplier::orderBy('supplier_name')->get(),
-        ]);
-    }
-
-    public function update(ProductRequest $request, Product $product): RedirectResponse
-    {
-        $data = $this->dataWithImage($request, $product);
-
-        // A changed quantity goes through the stock rules, not straight into the product.
-        $delta = 0;
-        if (array_key_exists('p_quantity', $data)) {
-            $delta = (int) $data['p_quantity'] - (int) $product->p_quantity;
-            unset($data['p_quantity']);
-        }
-
-        $product->update($data);
-
-        $message = 'Product updated.';
-        if ($delta !== 0) {
-            try {
-                $message .= $this->changeStock($product, $delta, 'Quantity edited on the product page');
-            } catch (RuntimeException $e) {
-                return redirect()->route('products.index')->with('error', $e->getMessage());
-            }
-        }
-
-        return redirect()->route('products.index')->with('status', $message);
-    }
-
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Product $product)
     {
         if ($product->image_path) {
             Storage::disk('public')->delete($product->image_path);
         }
         $product->delete();
-
-        return redirect()->route('products.index')->with('status', 'Product deleted.');
+        return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
     }
 
-    /** Used by the scanner: find a product by the scanned code (SKU or barcode). */
-    public function lookup(Request $request): JsonResponse
+    public function lookup(Request $request)
     {
-        $code = trim((string) $request->query('code', ''));
-
-        $product = $code === ''
-            ? null
-            : Product::where('sku', $code)->orWhere('barcode', $code)->first();
-
-        if (! $product) {
-            return response()->json(['found' => false, 'code' => $code]);
+        $q = $request->query('q');
+        $product = Product::where('sku', $q)->orWhere('barcode', $q)->first();
+        if (!$product) {
+            return response()->json(['error' => 'Product not found'], 404);
         }
-
-        return response()->json([
-            'found' => true,
-            'product' => [
-                'id'       => $product->id,
-                'name'     => $product->p_name,
-                'sku'      => $product->sku,
-                'quantity' => (int) $product->p_quantity,
-                'image'    => $product->image_url,
-                'add_url'  => route('products.add-stock', $product),
-                'edit_url' => route('products.edit', $product),
-            ],
-        ]);
+        return response()->json($product);
     }
 
-    /** Quick "add N pieces" after a scan. Admins add at once, employees send a request. */
-    public function addStock(Request $request, Product $product): RedirectResponse
+    public function addStock(Request $request, Product $product)
     {
-        $data = $request->validate([
-            'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:1'],
+            'notes'    => ['nullable', 'string', 'max:255'],
         ]);
 
-        try {
-            $message = 'Stock for ' . $product->p_name . ' updated.'
-                . $this->changeStock($product, (int) $data['quantity'], 'Added by QR scan');
-        } catch (RuntimeException $e) {
-            return redirect()->route('products.index')->with('error', $e->getMessage());
-        }
+        // FIXED: Replaced increment() with update() so the Observer fires!
+        $newQty = $product->p_quantity + $validated['quantity'];
+        $product->update(['p_quantity' => $newQty]);
 
-        return redirect()->route('products.index')->with('status', $message);
-    }
+        StockMovement::create([
+            'product_id'      => $product->id,
+            'user_id'         => $request->user()->id, 
+            'movement_type'   => 'purchase',
+            'quantity_change' => $validated['quantity'],
+            'reference'       => 'Quick Restock',
+            'notes'           => $validated['notes'],
+        ]);
 
-    /** Admins change stock at once. Employees send a request for an admin to approve. */
-    private function changeStock(Product $product, int $delta, string $reason): string
-    {
-        /** @var User $user */
-        $user = Auth::user();
-
-        if ($user->hasRole('admin')) {
-            $this->adjuster->applyDirect($product, $user, $delta, $reason);
-            return '';
-        }
-
-        $this->submitter->submit($product, $user, $delta, $reason);
-
-        return ' The stock change of ' . sprintf('%+d', $delta) . ' was sent to an admin for approval.';
-    }
-
-    /** Validated data, with an uploaded photo saved to storage and the old photo removed. */
-    private function dataWithImage(ProductRequest $request, ?Product $product = null): array
-    {
-        $data = $request->validated();
-        unset($data['image']);
-
-        if ($request->hasFile('image')) {
-            if ($product?->image_path) {
-                Storage::disk('public')->delete($product->image_path);
-            }
-            $data['image_path'] = $request->file('image')->store('products', 'public');
-        }
-
-        return $data;
+        return redirect()->back()->with('success', 'Stock added successfully.');
     }
 }

@@ -24,7 +24,6 @@ class CheckoutService
 
     public function checkout(User $cashier, array $data): Sale
     {
-        // Same cart submitted twice (double tap) returns the same sale.
         if (!empty($data['client_uuid'])) {
             $existing = Sale::where('client_uuid', $data['client_uuid'])->first();
             if ($existing) {
@@ -42,7 +41,6 @@ class CheckoutService
 
             $base = round($subtotal - $orderDiscount, 2);
 
-            // VAT rule lives in VatCalculator (config/vat.php)
             $vatRate   = $this->vat->rate();
             ['vat' => $vatAmount, 'total' => $total] = $this->vat->split($base);
 
@@ -63,7 +61,6 @@ class CheckoutService
 
             $sale->update(['receipt_no' => 'R-' . str_pad($sale->id, 6, '0', STR_PAD_LEFT)]);
 
-            // Saved with a direct query so no model changes are needed.
             DB::table('sales')->where('id', $sale->id)->update([
                 'vat_rate'   => $vatRate,
                 'vat_amount' => $vatAmount,
@@ -76,22 +73,19 @@ class CheckoutService
         });
     }
 
-    /** Locks each product, checks stock, computes each line. Nothing is saved yet. */
     private function buildLines(array $items): array
     {
         if (count($items) === 0) {
             throw ValidationException::withMessages(['items' => 'The cart is empty.']);
         }
 
-        // Store events that are running today (for example "all items 99")
         $events = $this->pricing->running();
-
         $lines = [];
+
         foreach ($items as $item) {
             $product = Product::lockForUpdate()->findOrFail($item['product_id']);
             $qty     = (int) $item['quantity'];
 
-            // COLUMN NAMES (change here only if your products table differs)
             $name  = $product->p_name;
             $price = $this->pricing->effective($product, $events)['price'];
             $cost  = (float) $product->cost_price;
@@ -104,7 +98,6 @@ class CheckoutService
                 throw ValidationException::withMessages(['items' => "Not enough stock for {$name} (only {$stock} left)."]);
             }
 
-            // The item discount is PER UNIT: 2 jeans with PHP 50 off = PHP 100 off.
             $gross        = round($price * $qty, 2);
             $unitDiscount = $this->discounts
                 ->make($item['discount_type'] ?? null, (float) ($item['discount_value'] ?? 0))
@@ -139,7 +132,9 @@ class CheckoutService
                 'line_total' => $line['line_total'],
             ]);
 
-            $line['product']->decrement('p_quantity', $line['quantity']);
+            // FIXED: Replaced decrement() with update() so the Observer fires!
+            $newQty = $line['product']->p_quantity - $line['quantity'];
+            $line['product']->update(['p_quantity' => $newQty]);
 
             StockMovement::create([
                 'product_id'      => $line['product']->id,

@@ -14,11 +14,18 @@ class CategoryRequest extends FormRequest
 
     public function rules(): array
     {
+        $categoryId = $this->route('category') ? $this->route('category')->id : null;
+
         return [
             'category_name' => [
-                'required', 'string', 'max:100',
-                Rule::unique('categories', 'category_name')->ignore($this->route('category')),
+                'required',
+                'string',
+                'max:100',
+                // Ensure the name is unique across categories
+                Rule::unique('categories', 'category_name')->ignore($categoryId),
             ],
+            // ADD THIS LINE:
+            'parent_id' => ['nullable', 'exists:categories,id'],
         ];
     }
 }

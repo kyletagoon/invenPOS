@@ -14,11 +14,6 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-/**
- * Builds an Excel workbook shaped like the client's daily sheet:
- * one tab per day (10.18.26), product table on top, cash block below,
- * plus one last tab "Sales list" with every receipt in the range.
- */
 class DailySheetExport
 {
     private const MONEY = '#,##0.00';
@@ -30,30 +25,136 @@ class DailySheetExport
     {
     }
 
-    /** $counted = cash counted in the export window. It goes on the last day of the range. */
-    public function build(Carbon $from, Carbon $to, ?float $counted = null): Spreadsheet
+    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom'): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
         $products = Product::orderBy('p_name')->get();
-        $previousTitle = null;
 
-        foreach (CarbonPeriod::create($from->copy()->startOfDay(), $to->copy()->startOfDay()) as $day) {
-            $day = Carbon::instance($day);
+        // 1. LONG PERIODS -> Monthly Tabs
+        if (in_array($period, ['this_month', '3_months', '6_months', 'this_year', 'all_time'])) {
+            $current = $from->copy()->startOfMonth();
+            $last = $to->copy()->startOfMonth();
 
-            $sheet = $spreadsheet->createSheet();
-            $sheet->setTitle($day->format('m.d.y'));
+            while ($current <= $last) {
+                $sheet = $spreadsheet->createSheet();
+                $sheet->setTitle($current->format('M Y')); 
+                
+                $this->fillMonth($sheet, $current->copy(), $products);
+                
+                $current->addMonth();
+            }
+        } 
+        // 2. SHORT PERIODS -> Daily Tabs
+        else {
+            $previousTitle = null;
 
-            $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null);
-            $previousTitle = $sheet->getTitle();
+            foreach (CarbonPeriod::create($from->copy()->startOfDay(), $to->copy()->startOfDay()) as $day) {
+                $day = Carbon::instance($day);
+
+                $sheet = $spreadsheet->createSheet();
+                $sheet->setTitle($day->format('m.d.y'));
+
+                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null);
+                $previousTitle = $sheet->getTitle();
+            }
         }
 
+        // 3. Add the Detailed Sales List Tab
         $this->addSalesList($spreadsheet->createSheet(), $from, $to);
-
+        
         $spreadsheet->setActiveSheetIndex(0);
 
         return $spreadsheet;
+    }
+
+    /** Builds a Monthly Summary Tab */
+    private function fillMonth(Worksheet $sheet, Carbon $monthStart, iterable $products): void
+    {
+        $start = $monthStart->copy()->startOfMonth();
+        $end = $monthStart->copy()->endOfMonth();
+
+        $sold = DB::table('sale_items')
+            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
+            ->where('sales.status', 'completed')
+            ->whereBetween('sales.created_at', [$start, $end])
+            ->groupBy('sale_items.product_id')
+            ->selectRaw('sale_items.product_id as product_id, SUM(sale_items.quantity) as qty, SUM(sale_items.line_total) as total')
+            ->get()
+            ->keyBy('product_id');
+
+        $headers = [
+            'A' => 'ITEM DESCRIPTION', 
+            'B' => 'UNIT PRICE', 
+            'C' => 'QTY SOLD',
+            'D' => 'AMOUNT SOLD', 
+            'E' => 'LESS DISCOUNT', 
+            'F' => 'TOTAL SALES',
+        ];
+
+        foreach ($headers as $col => $text) {
+            $sheet->setCellValue($col . '1', $text);
+        }
+
+        $sheet->getStyle('A1:F1')->applyFromArray([
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(30);
+        $sheet->getStyle('F1')->getFont()->getColor()->setRGB(self::RED);
+
+        $row = 2;
+        foreach ($products as $product) {
+            $qtySold = (int) ($sold[$product->id]->qty ?? 0);
+            $totalSold = (float) ($sold[$product->id]->total ?? 0);
+            
+            if ($qtySold == 0 && $totalSold == 0) {
+                continue; 
+            }
+
+            $price = (float) $product->selling_price;
+            $gross = $qtySold * $price;
+            $discount = max(0, round($gross - $totalSold, 2));
+
+            $sheet->setCellValue("A$row", $product->p_name);
+            $sheet->setCellValue("B$row", $price);
+            $sheet->setCellValue("C$row", $qtySold);
+            $sheet->setCellValue("D$row", $gross);
+            $sheet->setCellValue("E$row", $discount);
+            $sheet->setCellValue("F$row", $totalSold);
+
+            $row++;
+        }
+
+        $lastProductRow = max(2, $row - 1);
+
+        if ($lastProductRow > 1) {
+            $totalRow = $lastProductRow + 1;
+            foreach (['C', 'D', 'E', 'F'] as $col) {
+                $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastProductRow})");
+            }
+            $sheet->getStyle("A$totalRow:F$totalRow")->getFont()->setBold(true);
+            $sheet->getStyle("A1:F$totalRow")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+            $sheet->getStyle("B2:F$totalRow")->getNumberFormat()->setFormatCode(self::MONEY);
+            
+            // ADDED: Total Discount Highlight
+            $sheet->setCellValue("D" . ($totalRow + 2), "TOTAL DISCOUNT GIVEN:");
+            $sheet->setCellValue("E" . ($totalRow + 2), "=E$totalRow");
+            $sheet->getStyle("D" . ($totalRow + 2) . ":E" . ($totalRow + 2))->getFont()->setBold(true)->getColor()->setRGB(self::RED);
+            $sheet->getStyle("E" . ($totalRow + 2))->getNumberFormat()->setFormatCode(self::MONEY);
+
+            $sheet->getStyle("F$totalRow")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::PINK);
+            $sheet->getStyle("F2:F$totalRow")->getFont()->getColor()->setRGB(self::RED);
+        } else {
+            $sheet->setCellValue("A2", "No sales for this month.");
+            $sheet->getStyle("A2")->getFont()->setItalic(true);
+        }
+
+        $sheet->getColumnDimension('A')->setWidth(35);
+        foreach (range('B', 'F') as $col) {
+            $sheet->getColumnDimension($col)->setWidth(15);
+        }
+        $sheet->freezePane('A2');
     }
 
     /** The last tab: one row per receipt in the range. */
@@ -68,10 +169,7 @@ class DailySheetExport
 
         $sheet->getStyle('A1:I1')->applyFromArray([
             'font' => ['bold' => true],
-            'alignment' => [
-                'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
 
         $sales = Sale::with(['cashier', 'payments'])
@@ -84,7 +182,6 @@ class DailySheetExport
             $payments = $s->payments->map(function ($p) {
                 $label = ucfirst(str_replace('_', ' ', $p->m_payment));
                 $ref = $p->reference_no ? ' (' . $p->reference_no . ')' : '';
-
                 return $label . ': ' . number_format((float) $p->amount, 2) . $ref;
             })->implode('; ');
 
@@ -101,8 +198,6 @@ class DailySheetExport
         }
 
         $last = max(2, $row - 1);
-
-        // Totals only count completed sales
         $totalRow = $last + 2;
         $sheet->setCellValue("A$totalRow", 'TOTAL (completed sales only)');
         foreach (['E', 'F', 'G', 'H'] as $col) {
@@ -110,8 +205,13 @@ class DailySheetExport
         }
         $sheet->getStyle("A$totalRow:I$totalRow")->getFont()->setBold(true);
 
+        // ADDED: Total Discount Summary Row in Sales List
+        $sheet->setCellValue("A" . ($totalRow + 2), 'TOTAL DISCOUNT GIVEN:');
+        $sheet->setCellValue("F" . ($totalRow + 2), "=F$totalRow");
+        $sheet->getStyle("A" . ($totalRow + 2) . ":F" . ($totalRow + 2))->getFont()->setBold(true)->getColor()->setRGB(self::RED);
+
         $sheet->getStyle("A1:I$last")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-        $sheet->getStyle("E2:H$totalRow")->getNumberFormat()->setFormatCode(self::MONEY);
+        $sheet->getStyle("E2:H" . ($totalRow + 2))->getNumberFormat()->setFormatCode(self::MONEY);
 
         $widths = ['A' => 14, 'B' => 20, 'C' => 24, 'D' => 12, 'E' => 13, 'F' => 13, 'G' => 13, 'H' => 13, 'I' => 50];
         foreach ($widths as $col => $w) {
@@ -125,7 +225,6 @@ class DailySheetExport
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
 
-        // Sold on this day, per product
         $soldToday = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where('sales.status', 'completed')
@@ -135,7 +234,6 @@ class DailySheetExport
             ->get()
             ->keyBy('product_id');
 
-        // Sold from the start of this day until now (used to work out OLD STOCK)
         $soldSince = DB::table('sale_items')
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->where('sales.status', 'completed')
@@ -145,7 +243,6 @@ class DailySheetExport
             ->get()
             ->keyBy('product_id');
 
-        // ---- Header row ----
         $headers = [
             'A' => 'ITEM DESCRIPTION', 'B' => 'OG PRICE', 'C' => 'SALE PRICE',
             'D' => 'OLD STOCK', 'E' => 'RECEIVED STOCK', 'F' => 'REMOVED STOCK',
@@ -159,16 +256,11 @@ class DailySheetExport
         }
 
         $sheet->getStyle('A1:M1')->applyFromArray([
-            'alignment' => [
-                'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical' => Alignment::VERTICAL_CENTER,
-                'wrapText' => true,
-            ],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
         ]);
         $sheet->getRowDimension(1)->setRowHeight(46);
         $sheet->getStyle('M1')->getFont()->getColor()->setRGB(self::RED);
 
-        // ---- Product rows ----
         $row = 2;
         foreach ($products as $product) {
             $qtySold = (int) ($soldToday[$product->id]->qty ?? 0);
@@ -180,64 +272,47 @@ class DailySheetExport
 
             $sheet->setCellValue("A$row", $product->p_name);
             $sheet->setCellValue("B$row", $ogPrice);
-            if ($price > 0) {
-                $sheet->setCellValue("C$row", $price);
-            }
-            if ($oldStock !== 0) {
-                $sheet->setCellValue("D$row", $oldStock);
-            }
-            // E, F, J stay empty: the client types them
+            if ($price > 0) $sheet->setCellValue("C$row", $price);
+            if ($oldStock !== 0) $sheet->setCellValue("D$row", $oldStock);
             $sheet->setCellValue("G$row", "=D$row+E$row-F$row");
-            if ($qtySold > 0) {
-                $sheet->setCellValue("H$row", $qtySold);
-            }
+            if ($qtySold > 0) $sheet->setCellValue("H$row", $qtySold);
             $sheet->setCellValue("I$row", "=G$row-H$row");
             $sheet->setCellValue("K$row", "=H$row*C$row");
-            if ($discount > 0) {
-                $sheet->setCellValue("L$row", $discount);
-            }
+            if ($discount > 0) $sheet->setCellValue("L$row", $discount);
             $sheet->setCellValue("M$row", "=K$row-L$row");
 
             $row++;
         }
 
         $lastProductRow = max(2, $row - 1);
-
-        // One blank row, then the totals row (same as the client's sheet)
         $totalRow = $lastProductRow + 2;
+
         foreach (['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'] as $col) {
             $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastProductRow})");
         }
 
-        // ---- Table look ----
         $sheet->getStyle("A1:M$totalRow")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
-        // Pink columns: QTY SOLD (H) and TOTAL SALES (M)
         foreach (['H', 'M'] as $col) {
-            $sheet->getStyle("{$col}1:{$col}$totalRow")->getFill()
-                ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::PINK);
+            $sheet->getStyle("{$col}1:{$col}$totalRow")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::PINK);
         }
 
-        // Red numbers: TOTAL STOCKS (G) and TOTAL SALES (M)
         $sheet->getStyle("G2:G$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
         $sheet->getStyle("M2:M$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
+        
+        // Make the Total Discount row stand out in Daily Tabs too
+        $sheet->getStyle("L$totalRow")->getFont()->setBold(true)->getColor()->setRGB(self::RED);
 
-        // Number formats
         $sheet->getStyle("B2:C$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY);
         $sheet->getStyle("K2:M$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY_DASH);
 
-        // ---- Cash block (rows match the client's sheet) ----
         [$cash, $gcash, $other] = $this->paymentTotals($start, $end);
         [$expenseTotal, $expenseLines] = $this->expenses($day);
 
-        // What the system recorded for this day (opening balance window and remittances)
         $fig = $this->cash->figures($day);
-        $remits = Remittance::with('user')
-            ->whereBetween('remitted_at', [$start, $end])
-            ->orderBy('remitted_at')
-            ->get();
+        $remits = Remittance::with('user')->whereBetween('remitted_at', [$start, $end])->orderBy('remitted_at')->get();
 
-        $r = $totalRow + 2;   // Cash on hand
+        $r = $totalRow + 2;   
         $rGcash = $r + 1;
         $rExpense = $r + 2;
         $rOpening = $r + 3;
@@ -253,20 +328,16 @@ class DailySheetExport
         $sheet->setCellValue("A$rRemit", 'remittance');
         $sheet->setCellValue("A$rNext", 'opening balance');
 
-        // GCASH row also holds other e-payments (Maya, bank, card)
         $sheet->setCellValue("B$rGcash", $gcash + $other);
         $sheet->setCellValue("B$rExpense", $expenseTotal);
 
-        // Opening balance: the amount confirmed at login. Without one, carry over from the previous tab.
         if ($fig['has_row']) {
             $sheet->setCellValue("B$rOpening", $fig['opening']);
 
             if ($fig['difference'] !== null && abs($fig['difference']) > 0.009) {
                 $sign = $fig['difference'] > 0 ? '+' : '-';
                 $text = 'Differed from expected by ' . $sign . number_format(abs($fig['difference']), 2);
-                if ($fig['note']) {
-                    $text .= ' (' . $fig['note'] . ')';
-                }
+                if ($fig['note']) $text .= ' (' . $fig['note'] . ')';
                 $sheet->setCellValue("C$rOpening", $text);
                 $sheet->getStyle("C$rOpening")->getFont()->setItalic(true)->getColor()->setRGB(self::RED);
             }
@@ -279,27 +350,22 @@ class DailySheetExport
         $sheet->setCellValue("B$rTotal", "=B$r+B$rGcash+B$rExpense-B$rOpening");
         $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
 
-        // What the drawer should hold before remittance, according to the system
         $expected = round($fig['opening'] + $fig['sales'] - $fig['expenses'], 2);
 
         if ($counted !== null) {
-            // The cash counted in the export window
             $sheet->setCellValue("B$r", round($counted, 2));
         } elseif ($fig['has_row']) {
-            // Filled from the system (type over it with the real count if different)
             $sheet->setCellValue("B$r", $expected);
         }
         if ($remits->isNotEmpty()) {
             $sheet->setCellValue("B$rRemit", round((float) $remits->sum('amount'), 2));
         }
 
-        // OVER / SHORT next to Total Sales
         $sheet->setCellValue("E$rTotal", "=M$totalRow-B$rTotal");
         $sheet->setCellValue("C$rTotal", "=IF(E$rTotal<0,\"OVER\",IF(E$rTotal>0,\"SHORT\",\"\"))");
         $sheet->getStyle("E$rTotal")->getFont()->getColor()->setRGB(self::RED);
         $sheet->getStyle("E$rTotal")->getNumberFormat()->setFormatCode(self::MONEY);
 
-        // Expense list on the right (one line each)
         $sheet->setCellValue("D$r", 'Expense:');
         $line = $r;
         foreach ($expenseLines as $text) {
@@ -307,38 +373,26 @@ class DailySheetExport
             $line++;
         }
 
-        // Cash note (system figure, to help the cashier count)
         $sheet->setCellValue("H$r", 'System cash sales: ' . number_format($cash, 2));
         $sheet->getStyle("H$r")->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
 
         if ($counted !== null) {
             $diff = round($counted - $expected, 2);
-            if (abs($diff) < 0.01) {
-                $verdict = 'EQUAL';
-            } elseif ($diff < 0) {
-                $verdict = 'SHORT by ' . number_format(abs($diff), 2);
-            } else {
-                $verdict = 'OVER by ' . number_format($diff, 2);
-            }
-            $sheet->setCellValue('H' . ($r + 1), 'Counted at export: ' . number_format($counted, 2)
-                . '. System expected: ' . number_format($expected, 2) . '. ' . $verdict . '.');
-            $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()
-                ->setRGB(abs($diff) < 0.01 ? '7F7F7F' : self::RED);
+            $verdict = abs($diff) < 0.01 ? 'EQUAL' : ($diff < 0 ? 'SHORT by ' . number_format(abs($diff), 2) : 'OVER by ' . number_format($diff, 2));
+            $sheet->setCellValue('H' . ($r + 1), 'Counted at export: ' . number_format($counted, 2) . '. System expected: ' . number_format($expected, 2) . '. ' . $verdict . '.');
+            $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()->setRGB(abs($diff) < 0.01 ? '7F7F7F' : self::RED);
         } elseif ($fig['has_row']) {
             $sheet->setCellValue('H' . ($r + 1), 'Cash on hand is filled in by the system. Type the real count to check over or short.');
             $sheet->getStyle('H' . ($r + 1))->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
         }
 
-        // Styles of the block
         $sheet->getStyle("B$r:B$rNext")->getNumberFormat()->setFormatCode(self::MONEY);
-        $sheet->getStyle("B$rTotal")->getFill()
-            ->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFF00');
+        $sheet->getStyle("B$rTotal")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFF00');
         $sheet->getStyle("A$rTotal:B$rTotal")->getFont()->setBold(true);
         $sheet->getStyle("B$rTotal")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
         $sheet->getStyle("A$rNext:B$rNext")->getFont()->getColor()->setRGB(self::RED);
         $sheet->getStyle("B$rNext")->getBorders()->getBottom()->setBorderStyle(Border::BORDER_DOUBLE);
 
-        // Who remitted what (below the block)
         if ($remits->isNotEmpty()) {
             $listRow = $rNext + 2;
             $sheet->setCellValue("A$listRow", 'Remittances');
@@ -346,15 +400,11 @@ class DailySheetExport
 
             foreach ($remits as $remit) {
                 $listRow++;
-                $text = number_format((float) $remit->amount, 2)
-                    . ' - ' . $remit->remitted_at->format('h:i A')
-                    . ' - ' . ($remit->user->name ?? '-')
-                    . ($remit->note ? ' (' . $remit->note . ')' : '');
+                $text = number_format((float) $remit->amount, 2) . ' - ' . $remit->remitted_at->format('h:i A') . ' - ' . ($remit->user->name ?? '-') . ($remit->note ? ' (' . $remit->note . ')' : '');
                 $sheet->setCellValue("A$listRow", $text);
             }
         }
 
-        // Sizes
         $sheet->getColumnDimension('A')->setWidth(26);
         foreach (range('B', 'M') as $col) {
             $sheet->getColumnDimension($col)->setWidth(13);
@@ -362,7 +412,6 @@ class DailySheetExport
         $sheet->freezePane('B2');
     }
 
-    /** @return array{0: float, 1: float, 2: float} cash, gcash, other e-payments */
     private function paymentTotals(Carbon $start, Carbon $end): array
     {
         $rows = DB::table('payments')
@@ -379,29 +428,18 @@ class DailySheetExport
             $method = (string) $row->method;
             $total = (float) $row->total;
 
-            if ($method === 'cash') {
-                $cash += $total;
-            } elseif (str_contains($method, 'gcash') || str_contains($method, 'g-cash')) {
-                $gcash += $total;
-            } else {
-                $other += $total;
-            }
+            if ($method === 'cash') $cash += $total;
+            elseif (str_contains($method, 'gcash') || str_contains($method, 'g-cash')) $gcash += $total;
+            else $other += $total;
         }
 
         return [$cash, $gcash, $other];
     }
 
-    /** @return array{0: float, 1: array<int,string>} total amount, lines like "525 sahod/snack" */
     private function expenses(Carbon $day): array
     {
-        $rows = DB::table('expense')
-            ->where('expense_date', $day->toDateString())
-            ->get(['description', 'amount']);
-
-        $lines = $rows
-            ->map(fn ($e) => rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.') . ' ' . $e->description)
-            ->all();
-
+        $rows = DB::table('expense')->where('expense_date', $day->toDateString())->get(['description', 'amount']);
+        $lines = $rows->map(fn ($e) => rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.') . ' ' . $e->description)->all();
         return [(float) $rows->sum('amount'), $lines];
     }
 }

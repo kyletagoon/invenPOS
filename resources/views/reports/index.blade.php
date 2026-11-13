@@ -24,35 +24,42 @@
     </div>
 </div>
 
-@php
-    $todayS = now()->format('Y-m-d');
-    $fromS  = $from->format('Y-m-d');
-    $toS    = $to->format('Y-m-d');
-    $quick  = [
-        'Today'       => [$todayS, $todayS],
-        'Last 7 days' => [now()->subDays(6)->format('Y-m-d'), $todayS],
-        'This month'  => [now()->startOfMonth()->format('Y-m-d'), $todayS],
-    ];
-    $picked = false;
-@endphp
-<form method="GET" class="d-flex flex-wrap gap-2 align-items-end mb-3">
-    <div>
-        <label class="form-label small mb-1">From</label>
-        <input type="date" name="from" class="form-control" value="{{ $fromS }}" max="{{ $toS }}" onchange="this.form.submit()">
+<form method="GET" class="row g-2 align-items-end mb-3">
+    <!-- Quick Select -->
+    <div class="col-auto">
+        <label class="form-label small mb-1 text-muted">Quick Select</label>
+        <select name="period" class="form-select" onchange="document.getElementById('fromDate').value=''; document.getElementById('toDate').value=''; this.form.submit()">
+            
+            <!-- Dynamically show Custom Date if active -->
+            @if($period === 'custom')
+                <option value="custom" selected>Custom Date</option>
+            @endif
+            
+            <option value="today" @selected($period == 'today')>Today</option>
+            <option value="7_days" @selected($period == '7_days')>Last 7 Days</option>
+            <option value="this_month" @selected($period == 'this_month')>This Month</option>
+            <option value="3_months" @selected($period == '3_months')>Last 3 Months</option>
+            <option value="6_months" @selected($period == '6_months')>Last 6 Months</option>
+            <option value="this_year" @selected($period == 'this_year')>This Year</option>
+            <option value="all_time" @selected($period == 'all_time')>All Time</option>
+        </select>
     </div>
-    <div>
-        <label class="form-label small mb-1">To</label>
-        <input type="date" name="to" class="form-control" value="{{ $toS }}" min="{{ $fromS }}" onchange="this.form.submit()">
+    
+    <!-- From Date -->
+    <div class="col-auto">
+        <label class="form-label small mb-1 text-muted">From</label>
+        <input type="date" name="from" id="fromDate" class="form-control" value="{{ $period === 'all_time' ? '' : $from->format('Y-m-d') }}">
     </div>
-    <div class="btn-group ms-md-2" role="group">
-        @foreach ($quick as $label => [$qFrom, $qTo])
-            @php
-                $on = ! $picked && $fromS === $qFrom && $toS === $qTo;
-                $picked = $picked || $on;
-            @endphp
-            <a class="btn {{ $on ? 'btn-dark' : 'btn-outline-secondary' }}"
-               href="{{ route('reports.index', ['from' => $qFrom, 'to' => $qTo]) }}">{{ $label }}</a>
-        @endforeach
+    
+    <!-- To Date -->
+    <div class="col-auto">
+        <label class="form-label small mb-1 text-muted">To</label>
+        <input type="date" name="to" id="toDate" class="form-control" value="{{ $period === 'all_time' ? '' : $to->format('Y-m-d') }}">
+    </div>
+    
+    <!-- Apply Button -->
+    <div class="col-auto">
+        <button type="submit" class="btn btn-dark">Apply</button>
     </div>
 </form>
 
@@ -98,9 +105,9 @@
                 <div class="card h-100"><div class="card-body">
                     <div class="d-flex justify-content-between flex-wrap">
                         <h5>Sales overview</h5>
-                        <strong>₱{{ number_format($week['sum'], 2) }} <small class="text-muted">last 7 days</small></strong>
+                        <strong>₱{{ number_format($summary['total'], 2) }} <small class="text-muted">in selected range</small></strong>
                     </div>
-                    <canvas id="weekChart" height="120"></canvas>
+                    <canvas id="rangeChart" height="120"></canvas>
                 </div></div>
             </div>
             <div class="col-lg-4">
@@ -263,10 +270,6 @@
                 </tbody>
             </table>
             </div>
-            <div class="text-muted small mt-2">
-                Difference compares the counted opening balance with the expected one (the previous day's cash on hand).
-                Matched means the drawer was exactly as expected.
-            </div>
         </div></div>
     </div>
 
@@ -316,7 +319,7 @@
         <div class="card mb-3"><div class="card-body">
             <div class="d-flex justify-content-between">
                 <h5>Expenses</h5>
-                <a href="{{ route('expenses.index', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="small">View or add</a>
+                <a href="{{ route('expenses.index', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="small">View or add</a>
             </div>
             <table class="table table-sm mb-0">
                 <thead><tr><th>Date</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
@@ -345,8 +348,9 @@
 <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm">
-            <input type="hidden" name="from" value="{{ $fromS }}">
-            <input type="hidden" name="to" value="{{ $toS }}">
+            <input type="hidden" name="period" value="{{ $period }}">
+            <input type="hidden" name="from" value="{{ $from->format('Y-m-d') }}">
+            <input type="hidden" name="to" value="{{ $to->format('Y-m-d') }}">
             <div class="modal-header border-0 pb-0">
                 <div>
                     <h5 class="modal-title mb-0">Count the cash on hand</h5>
@@ -379,7 +383,7 @@
                 <div id="exResult" class="mt-3 text-center" style="min-height:3rem"></div>
             </div>
             <div class="modal-footer border-0 pt-0 d-flex">
-                <a class="small me-auto" href="{{ route('reports.daily-sheet', ['from' => $fromS, 'to' => $toS]) }}">Export without counting</a>
+                <a class="small me-auto" href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-success px-4">Export</button>
             </div>
@@ -412,12 +416,13 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
-    new Chart(document.getElementById('weekChart'), {
+    new Chart(document.getElementById('rangeChart'), {
         type: 'line',
         data: {
-            labels: @json($week['labels']),
+            // FIX APPLIED HERE: Sorting by date so it reads Left (oldest) to Right (newest)
+            labels: @json($daily->sortBy('day')->pluck('day')),
             datasets: [{
-                data: @json($week['totals']),
+                data: @json($daily->sortBy('day')->pluck('total')),
                 borderColor: '#B5483F',
                 backgroundColor: 'rgba(181,72,63,0.15)',
                 fill: true,
@@ -427,7 +432,6 @@
         options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
     });
 
-    // Remember the open tab (also lets the dashboard link straight to #cash)
     window.addEventListener('DOMContentLoaded', () => {
         const KEY = 'reportsTab';
         let want = location.hash.replace('#', '');

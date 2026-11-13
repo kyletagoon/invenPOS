@@ -2,17 +2,26 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DamagedItem extends Model
 {
-    protected $fillable = ['product_id', 'user_id', 'quantity', 'reason', 'received_date'];
+    use HasFactory;
 
-    protected function casts(): array
-    {
-        return ['received_date' => 'date'];
-    }
+    protected $fillable = [
+        'product_id',
+        'user_id',
+        'quantity',
+        'reason',
+        'status', // <--- MUST BE HERE
+        'received_date',
+    ];
+
+    protected $casts = [
+        'received_date' => 'date',
+    ];
 
     public function product(): BelongsTo
     {
