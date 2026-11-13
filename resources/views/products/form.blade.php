@@ -103,7 +103,7 @@
             </div>
         @else
             <div class="alert alert-warning py-2 mb-3">
-                <i class="bi bi-info-circle"></i> To add stock, use the <strong>Scan to Restock</strong> button on the main Products page. To remove stock, use the <strong>Damaged Items</strong> page.
+                <i class="bi bi-info-circle"></i> To add stock, use the <a href="{{ route('products.index', ['restock' => $product->id]) }}">Add stock</a> action. To remove stock, use the <strong>Damaged Items</strong> page.
             </div>
         @endif
 
@@ -121,7 +121,7 @@
         </div>
 
         <div class="form-check mb-3">
-            <input type="checkbox" name="is_active" value="1" id="is_active" class="form-check-input" @checked(old('is_active', $product->is_active))>
+            <input type="checkbox" name="is_active" value="1" id="is_active" class="form-check-input" @checked(old('is_active', $product->exists ? $product->is_active : true))>
             <label class="form-check-label" for="is_active">Active</label>
             <div class="form-text">Untick when this item is finished. Inactive products leave the POS and the low-stock alerts.</div>
         </div>

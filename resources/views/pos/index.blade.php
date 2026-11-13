@@ -397,7 +397,7 @@ function renderCart() {
         
         <div class="d-flex gap-1">
             <button type="button" class="btn btn-sm ${d > 0 ? 'btn-success' : 'btn-outline-success'} py-1 px-2" onclick="openDisc('item',${i})" title="Discount">%</button>
-            <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" onclick="removeItem(${i})">Remove</button>
+            <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" onclick="removeItem(${i})">Remove item</button>
         </div>
       </div>
       ${d > 0 ? `
@@ -491,8 +491,9 @@ function openDisc(mode, index) {
     el('discSub').textContent = 'Applies to the whole sale';
   }
 
-  el('discValue').value = value;
   setDiscType(type);
+  el('discValue').value = value;
+  onDiscInput();
   el('discRemove').classList.toggle('d-none', !(parseFloat(value) > 0));
   bootstrap.Modal.getOrCreateInstance(el('discModal')).show();
 }

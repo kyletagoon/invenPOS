@@ -3,12 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ExchangeRequest;
-use App\Models\Category;
 use App\Models\Exchange;
 use App\Models\ExchangeItem;
 use App\Models\Product;
 use App\Models\Sale;
-use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\ExchangeService;
 use App\Services\PricingService;
@@ -66,15 +64,13 @@ class ExchangeController extends Controller
                 ])->values()
             : collect();
 
-        $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name']) : collect();
-
         $recent = Exchange::with('sale', 'user')
             ->when(! $user->hasRole('admin'), fn ($q) => $q->where('user_id', $user->id))
             ->latest('created_at')
             ->limit(15)
             ->get();
 
-        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'categories', 'recent'));
+        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'recent'));
     }
 
     public function store(ExchangeRequest $request, ExchangeService $exchanges): RedirectResponse
@@ -102,24 +98,8 @@ class ExchangeController extends Controller
     {
         $exchange->load('sale.items', 'user');
 
-        $givenItems = StockMovement::with('product')
-            ->where('exchange_id', $exchange->id)
-            ->get();
-
-        // Old records have no exchange ID on their stock movements. Preserve
-        // their reprints using the historical time match, bounded by the next exchange.
-        $legacyDetails = false;
-        if ($givenItems->isEmpty()) {
-            $next = Exchange::where('sale_id', $exchange->sale_id)->where('id', '>', $exchange->id)
-                ->orderBy('id')->first();
-            $givenItems = StockMovement::with('product')->whereNull('exchange_id')
-                ->where('reference', $exchange->sale->receipt_no)
-                ->where('movement_type', 'adjustment')->where('notes', 'Exchange New Item Given')
-                ->where('created_at', '>=', $exchange->created_at->copy()->subSeconds(5))
-                ->when($next, fn ($q) => $q->where('created_at', '<', $next->created_at))
-                ->get();
-            $legacyDetails = $givenItems->isNotEmpty();
-        }
+        $givenItems = $exchange->replacementDetails();
+        $legacyDetails = $givenItems->isNotEmpty() && $givenItems->first()->exchange_id === null;
 
         $returnedItems = ExchangeItem::with('saleItem')
             ->where('exchange_id', $exchange->id)

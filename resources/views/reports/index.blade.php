@@ -38,6 +38,7 @@
             <option value="today" @selected($period == 'today')>Today</option>
             <option value="7_days" @selected($period == '7_days')>Last 7 Days</option>
             <option value="this_month" @selected($period == 'this_month')>This Month</option>
+            <option value="last_month" @selected($period == 'last_month')>Last Month</option>
             <option value="3_months" @selected($period == '3_months')>Last 3 Months</option>
             <option value="6_months" @selected($period == '6_months')>Last 6 Months</option>
             <option value="this_year" @selected($period == 'this_year')>This Year</option>
@@ -340,6 +341,8 @@
         @include('reports._voids')
     </div>
 </div>
+
+@include('reports._exchanges')
 
 {{-- Count window: asks for the counted cash before exporting --}}
 @php

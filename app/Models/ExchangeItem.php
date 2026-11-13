@@ -16,6 +16,11 @@ class ExchangeItem extends Model
         return $this->belongsTo(Exchange::class);
     }
 
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
     public function saleItem(): BelongsTo
     {
         return $this->belongsTo(SaleItem::class);

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\ActivityService;
+use App\Support\ReportPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -13,7 +15,7 @@ class ActivityController extends Controller
     public function index(Request $request, ActivityService $activity): View
     {
         $request->validate([
-            'period'  => ['nullable', 'in:today,week,month,3_months,6_months,this_year,all_time'],
+            'period' => ['nullable', 'in:today,week,month,last_month,3_months,6_months,this_year,all_time'],
             'user_id' => ['nullable', 'string'],
         ]);
 
@@ -22,7 +24,7 @@ class ActivityController extends Controller
         $isAdmin = $me->hasRole('admin');
 
         // Determine which person to show
-        $person = $me; 
+        $person = $me;
         if ($isAdmin) {
             $selected = $request->input('user_id', 'all');
             if ($selected !== 'all') {
@@ -33,27 +35,22 @@ class ActivityController extends Controller
         }
 
         $period = $request->input('period', 'today');
-        $to = now()->endOfDay();
-        
-        $from = match ($period) {
-            'week'       => now()->subDays(6)->startOfDay(),
-            'month'      => now()->startOfMonth(),
-            '3_months'   => now()->subMonths(3)->startOfMonth(),
-            '6_months'   => now()->subMonths(6)->startOfMonth(),
-            'this_year'  => now()->startOfYear(),
-            'all_time'   => now()->subYears(10)->startOfDay(),
-            default      => now()->startOfDay(),
-        };
+        [$from, $to] = ReportPeriod::range($period);
+
+        $events = $activity->feed($person, $from, $to);
+        $page = max(1, (int) $request->input('page', 1));
+        $feed = new LengthAwarePaginator($events->forPage($page, 50)->values(), $events->count(), 50, $page,
+            ['path' => $request->url(), 'query' => $request->query()]);
 
         return view('activity.index', [
-            'person'  => $person,
-            'period'  => $period,
-            'from'    => $from,
-            'to'      => $to,
+            'person' => $person,
+            'period' => $period,
+            'from' => $from,
+            'to' => $to,
             'isAdmin' => $isAdmin,
-            'people'  => $isAdmin ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            'people' => $isAdmin ? User::orderBy('name')->get(['id', 'name']) : collect(),
             'summary' => $activity->summary($person, $from, $to),
-            'feed'    => $activity->feed($person, $from, $to),
+            'feed' => $feed,
         ]);
     }
 }

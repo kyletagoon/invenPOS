@@ -7,6 +7,7 @@
         'today' => 'Today', 
         'week' => 'Last 7 days', 
         'month' => 'This month',
+        'last_month' => 'Last Month',
         '3_months' => 'Last 3 Months',
         '6_months' => 'Last 6 Months',
         'this_year' => 'This Year',
@@ -81,7 +82,7 @@
         <div class="fs-4 fw-bold">{{ $summary['damaged'] }}</div>
     </div></div></div>
     <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body">
-        <div class="text-muted small">Items removed (void)</div>
+        <div class="text-muted small">Voided sales</div>
         <div class="fs-4 fw-bold">{{ $summary['voids'] }}</div>
     </div></div></div>
 </div>
@@ -107,7 +108,7 @@
                     <div class="d-flex align-items-center flex-wrap gap-2">
                         <span>{{ $e['title'] }}</span>
                         
-                        @if(!empty($e['url']) && $e['type'] === 'sale')
+                        @if(!empty($e['url']) && in_array($e['type'], ['sale', 'void']))
                             <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
                                  View Receipt
                             </a>
@@ -132,4 +133,5 @@
 @empty
     <div class="text-center text-muted py-5">No activity in this period.</div>
 @endforelse
+{{ $feed->links() }}
 @endsection

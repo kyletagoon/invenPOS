@@ -40,7 +40,7 @@
         <a href="{{ route('pos.index') }}" class="btn btn-danger">New sale</a>
         <a href="{{ route('exchange.index') }}" class="btn btn-outline-dark">Exchange</a>
         <a href="{{ route('products.create') }}" class="btn btn-outline-dark">Add product</a>
-        <button type="button" id="dashScan" class="btn btn-dark d-inline-flex align-items-center gap-2" aria-label="Scan a product QR code" title="Scan a product QR code">
+        <button type="button" id="dashScan" class="btn btn-dark d-inline-flex align-items-center gap-2" aria-label="Scan product or receipt QR code" title="Scan product or receipt QR code">
             @include('partials.qr-icon') Scan
         </button>
     </div>
@@ -235,34 +235,21 @@
         InvenScan.open('Scan a QR code', code => {
             code = String(code || '').trim();
 
-            // 1. If it's a receipt number, ask what to do
-            if (/^R-\d{6}$/i.test(code)) {
-                window.appConfirm(
-                    'Receipt ' + code + ' detected. Do you want to view the receipt or process an exchange?', 
-                    () => {
-                        window.location = "{{ route('receipts.index') }}?q=" + encodeURIComponent(code);
-                    }, 
-                    {
-                        title: 'Receipt Scanned',
-                        ok: 'View Receipt',
-                        btnClass: 'btn-primary',
-                    }
-                );
-                
-                setTimeout(() => {
-                    const cancelBtn = document.getElementById('cfmCancel');
-                    cancelBtn.textContent = 'Process Exchange';
-                    cancelBtn.className = 'btn btn-danger px-4';
-                    cancelBtn.onclick = () => {
-                        window.location = "{{ route('exchange.index') }}?receipt=" + encodeURIComponent(code);
-                    };
-                }, 100);
-
+            if (/^R-\d{6,}$/i.test(code)) {
+                window.appConfirm('Open receipt ' + code + ' or start an exchange?', () => {
+                    window.location = @json(route('receipts.index')) + '?period=all_time&q=' + encodeURIComponent(code);
+                }, {
+                    title: 'Receipt scanned', ok: 'View Receipt', btnClass: 'btn-primary', cancel: 'Process Exchange',
+                    onCancel: () => { window.location = @json(route('exchange.index')) + '?receipt=' + encodeURIComponent(code); }
+                });
                 return;
             }
-
-            // 2. Otherwise it is a product tag: find it in Products
-            window.location = "{{ route('products.index') }}?q=" + encodeURIComponent(code);
+            fetch(@json(route('products.lookup')) + '?q=' + encodeURIComponent(code), {headers: {Accept: 'application/json'}})
+                .then(async response => {
+                    const product = await response.json();
+                    if (!response.ok || product.error) throw new Error(product.error || 'Product not found.');
+                    window.location = @json(route('products.index')) + '?restock=' + product.id + '&q=' + encodeURIComponent(product.sku);
+                }).catch(error => appAlert(error.message, 'Scan failed'));
         });
     });
 </script>
