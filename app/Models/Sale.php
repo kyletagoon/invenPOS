@@ -12,12 +12,14 @@ class Sale extends Model
     const UPDATED_AT = null;
 
     public const STATUS_COMPLETED = 'completed';
+
     public const STATUS_ON_CREDIT = 'on_credit';
+
     public const STATUS_VOIDED = 'voided';
 
     protected $fillable = [
         'receipt_no', 'client_uuid', 'user_id', 'customer_id',
-        'subtotal', 'discount', 'total', 'status',
+        'subtotal', 'discount', 'total', 'status', 'void_reason',
     ];
 
     protected function casts(): array

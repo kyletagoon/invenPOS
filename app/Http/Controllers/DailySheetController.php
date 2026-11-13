@@ -4,16 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Services\DailySheetExport;
 use App\Support\ReportFileName;
-use Carbon\Carbon;
+use App\Support\ReportPeriod;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DailySheetController extends Controller
 {
-    public function __construct(private DailySheetExport $exporter)
-    {
-    }
+    public function __construct(private DailySheetExport $exporter) {}
 
     public function download(Request $request): StreamedResponse
     {
@@ -24,13 +22,7 @@ class DailySheetController extends Controller
             'counted' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
         ]);
 
-        $period = $request->query('period', 'custom');
-        $from = Carbon::parse($request->query('from', now()->subDays(6)->toDateString()))->startOfDay();
-        $to = Carbon::parse($request->query('to', now()->toDateString()))->startOfDay();
-
-        if ($to->lt($from)) {
-            [$from, $to] = [$to, $from];
-        }
+        [$period, $from, $to] = ReportPeriod::resolve($request, '7_days');
 
         $counted = $request->filled('counted') ? (float) $request->query('counted') : null;
 

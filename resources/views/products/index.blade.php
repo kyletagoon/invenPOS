@@ -134,7 +134,7 @@
                         <td class="text-end">
                             <div class="d-flex gap-1 justify-content-end">
                                 <!-- NEW: Restock Button -->
-                                <button type="button" class="btn btn-sm btn-outline-success py-2 px-3" onclick="openRestockModal({{ $product->id }}, '{{ addslashes($product->p_name) }}', {{ $product->p_quantity }}, {{ $product->reorder_level }})">Restock</button>
+                                <button type="button" class="btn btn-sm btn-outline-success py-2 px-3" onclick="openRestockModal({{ $product->id }}, {{ \Illuminate\Support\Js::from($product->p_name) }}, {{ $product->p_quantity }}, {{ $product->reorder_level }})">Restock</button>
                                 
                                 <button type="button" class="btn btn-sm btn-outline-secondary py-2 px-3" onclick="openLabelModal({{ $product->id }})">Label</button>
                                 <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary py-2 px-3">Edit</a>
@@ -203,7 +203,7 @@
                         </div>
                         <div class="d-flex gap-1 flex-wrap">
                             <!-- NEW: Grid Restock Button -->
-                            <button type="button" class="btn btn-sm btn-outline-success w-100 mb-1" onclick="openRestockModal({{ $product->id }}, '{{ addslashes($product->p_name) }}', {{ $product->p_quantity }}, {{ $product->reorder_level }})">Restock</button>
+                            <button type="button" class="btn btn-sm btn-outline-success w-100 mb-1" onclick="openRestockModal({{ $product->id }}, {{ \Illuminate\Support\Js::from($product->p_name) }}, {{ $product->p_quantity }}, {{ $product->reorder_level }})">Restock</button>
                             
                             <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="openLabelModal({{ $product->id }})">Label</button>
                             <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary flex-grow-1">Edit</a>
@@ -248,7 +248,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Low Stock Alert Level</label>
-                        <input type="number" name="reorder_level" id="restockReorderLevel" min="0" class="form-control form-control-lg text-center" required>
+                        <input type="number" name="reorder_level" id="restockReorderLevel" @readonly(!auth()->user()->hasRole('admin')) min="0" class="form-control form-control-lg text-center" required>
                         <div class="form-text small text-center mt-1">Alert me when stock drops to this number.</div>
                     </div>
                 </div>
@@ -330,12 +330,22 @@
     document.addEventListener('DOMContentLoaded', () => {
         const savedView = localStorage.getItem('productView') || 'list';
         setView(savedView);
+        const restockId = new URLSearchParams(location.search).get('restock');
+        if (restockId) {
+            fetch('/products/lookup?id=' + encodeURIComponent(restockId), {headers: {Accept: 'application/json'}})
+                .then(async response => {
+                    const product = await response.json();
+                    if (!response.ok || product.error) throw new Error(product.error || 'Product not found.');
+                    openRestockModal(product.id, product.p_name, product.p_quantity, product.reorder_level);
+                }).catch(error => appAlert(error.message, 'Restock'));
+        }
+
     });
 
     // --- RESTOCK LOGIC ---
     function scanToRestock() {
         InvenScan.open('Scan Product to Restock', code => {
-            fetch(`/products/lookup?q=${code}`)
+            fetch(`/products/lookup?q=${encodeURIComponent(code)}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.error) { appAlert(data.error, 'Not Found'); return; }
@@ -348,7 +358,7 @@
     // NEW: Function to open modal directly without scanning
     function openRestockModal(id, name, qty, reorder) {
         document.getElementById('restockForm').action = `/products/${id}/add-stock`;
-        document.getElementById('restockProductInfo').innerHTML = `<strong>${name}</strong><br>Current Stock: ${qty} pcs`;
+        document.getElementById('restockProductInfo').textContent = `${name} — Current stock: ${qty} pcs`;
         document.getElementById('restockReorderLevel').value = reorder;
         bootstrap.Modal.getOrCreateInstance(document.getElementById('restockModal')).show();
     }

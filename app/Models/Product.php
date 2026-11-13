@@ -28,14 +28,14 @@ class Product extends Model
     {
         static::created(function (Product $product) {
             if (blank($product->sku)) {
-                $prefix = 'THR-'; 
+                $prefix = 'THR-';
                 if ($product->category_id && $product->category) {
                     $cleanCatName = preg_replace('/[^A-Za-z]/', '', $product->category->category_name);
                     if (strlen($cleanCatName) >= 3) {
-                        $prefix = strtoupper(substr($cleanCatName, 0, 3)) . '-';
+                        $prefix = strtoupper(substr($cleanCatName, 0, 3)).'-';
                     }
                 }
-                $product->sku = $prefix . str_pad($product->id, 4, '0', STR_PAD_LEFT);
+                $product->sku = $prefix.str_pad($product->id, 4, '0', STR_PAD_LEFT);
                 if (blank($product->barcode)) {
                     $product->barcode = $product->sku;
                 }
@@ -43,36 +43,12 @@ class Product extends Model
             }
         });
 
-        static::updating(function (Product $product) {
-            if ($product->isDirty('category_id')) {
-                $prefix = 'THR-';
-                if ($product->category_id && $product->category) {
-                    $cleanCatName = preg_replace('/[^A-Za-z]/', '', $product->category->category_name);
-                    if (strlen($cleanCatName) >= 3) {
-                        $prefix = strtoupper(substr($cleanCatName, 0, 3)) . '-';
-                    }
-                }
-
-                $oldSku = $product->getOriginal('sku');
-                if (preg_match('/-(\d+)$/', $oldSku, $matches)) {
-                    $numbers = $matches[1];
-                } else {
-                    $numbers = str_pad($product->id, 4, '0', STR_PAD_LEFT);
-                }
-
-                $product->sku = $prefix . $numbers;
-
-                if ($product->getOriginal('barcode') === $oldSku) {
-                    $product->barcode = $product->sku;
-                }
-            }
-        });
     }
 
     protected function imageUrl(): Attribute
     {
         return Attribute::get(
-            fn () => $this->image_path ? asset('storage/' . $this->image_path) : null
+            fn () => $this->image_path ? asset('storage/'.$this->image_path) : null
         );
     }
 

@@ -207,6 +207,9 @@
         text.textContent = message;
         ok.textContent = o.ok || 'Yes';
         ok.className = 'btn px-4 ' + (o.btnClass || 'btn-danger');
+        cancel.textContent = o.cancel || 'Cancel';
+        cancel.className = 'btn btn-outline-secondary px-4';
+        cancel.onclick = typeof o.onCancel === 'function' ? o.onCancel : null;
         cancel.classList.toggle('d-none', !!o.noCancel);
         modal.show();
     }

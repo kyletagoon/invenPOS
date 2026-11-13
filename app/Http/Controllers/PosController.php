@@ -4,17 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\CheckoutRequest;
 use App\Models\Category;
+use App\Models\Exchange;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\StockMovement;
+use App\Models\VoidLog;
 use App\Services\CheckoutService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
     public function index()
     {
         $products = Product::where('is_active', true)
-            ->with('category.parent') 
+            ->with('category.parent')
             ->orderBy('p_name')
             ->get()
             ->map(function ($p) {
@@ -32,15 +37,15 @@ class PosController extends Controller
                 }
 
                 return [
-                    'id'                => $p->id,
-                    'p_name'            => $p->p_name,
-                    'sku'               => $p->sku,
-                    'barcode'           => $p->barcode,
-                    'category_id'       => $mainCategoryId, 
-                    'sub_category_name' => $subCategoryName, 
-                    'selling_price'     => (float) $p->selling_price,
-                    'p_quantity'        => (int) $p->p_quantity,
-                    'image_url'         => $p->image_url,
+                    'id' => $p->id,
+                    'p_name' => $p->p_name,
+                    'sku' => $p->sku,
+                    'barcode' => $p->barcode,
+                    'category_id' => $mainCategoryId,
+                    'sub_category_name' => $subCategoryName,
+                    'selling_price' => (float) $p->selling_price,
+                    'p_quantity' => (int) $p->p_quantity,
+                    'image_url' => $p->image_url,
                 ];
             })->values();
 
@@ -69,11 +74,11 @@ class PosController extends Controller
                 ->get();
 
         return response()->json($products->map(fn ($p) => [
-            'id'            => $p->id,
-            'p_name'        => $p->p_name,
-            'sku'           => $p->sku,
+            'id' => $p->id,
+            'p_name' => $p->p_name,
+            'sku' => $p->sku,
             'selling_price' => (float) $p->selling_price,
-            'p_quantity'    => (int) $p->p_quantity,
+            'p_quantity' => (int) $p->p_quantity,
         ])->values());
     }
 
@@ -82,43 +87,44 @@ class PosController extends Controller
         $sale = $checkout->checkout($request->user(), $request->validated());
 
         $tendered = round(collect($request->validated('payments'))->sum('amount'), 2);
-        $change   = max(0, round($tendered - (float) $sale->total, 2));
+        $change = max(0, round($tendered - (float) $sale->total, 2));
 
         return response()->json([
-            'receipt_no'  => $sale->receipt_no,
-            'total'       => $sale->total,
+            'receipt_no' => $sale->receipt_no,
+            'total' => $sale->total,
             'receipt_url' => route('pos.receipt', ['sale' => $sale, 'change' => $change]),
         ]);
     }
 
     public function void(Request $request, Sale $sale)
     {
-        if (!$request->user() || !$request->user()->hasRole('admin')) {
-            return back()->with('error', 'Only admins can void a sale.');
-        }
-        
-        if ($sale->status === 'voided') {
-            return back()->with('error', 'This sale is already voided.');
-        }
-
-        $request->validate([
-            'void_reason' => ['required', 'string', 'max:255']
-        ]);
-
-        $sale->update([
-            'status' => 'voided',
-            'void_reason' => $request->input('void_reason')
-        ]);
-        
-        // Return items to stock so they can be sold again
-        foreach($sale->items as $item) {
-            if($item->product) {
-                $newQty = $item->product->p_quantity + $item->quantity;
-                $item->product->update(['p_quantity' => $newQty]);
+        abort_unless($request->user()?->hasRole('admin'), 403);
+        $validated = $request->validate(['void_reason' => ['required', 'string', 'max:255']]);
+        DB::transaction(function () use ($sale, $validated, $request) {
+            $sale = Sale::with('items')->lockForUpdate()->findOrFail($sale->id);
+            if ($sale->status !== Sale::STATUS_COMPLETED) {
+                throw ValidationException::withMessages(['void_reason' => 'Only a completed sale can be voided, once.']);
             }
-        }
+            if (Exchange::where('sale_id', $sale->id)->exists()) {
+                throw ValidationException::withMessages(['void_reason' => 'This receipt already has exchanges. It cannot be voided without reviewing those stock movements.']);
+            }
+            $products = Product::whereIn('id', $sale->items->pluck('product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($sale->items as $item) {
+                $product = $products->get($item->product_id);
+                if (! $product) {
+                    continue;
+                }
+                $product->update(['p_quantity' => $product->p_quantity + $item->quantity]);
+                StockMovement::create(['product_id' => $product->id, 'user_id' => $request->user()->id,
+                    'movement_type' => 'return', 'quantity_change' => $item->quantity,
+                    'reference' => $sale->receipt_no, 'notes' => 'Voided sale: '.$validated['void_reason']]);
+            }
+            $sale->update(['status' => Sale::STATUS_VOIDED, 'void_reason' => $validated['void_reason']]);
+            VoidLog::create(['user_id' => $request->user()->id, 'p_name' => 'Sale '.$sale->receipt_no,
+                'quantity' => $sale->items->sum('quantity'), 'amount' => $sale->total, 'reason' => $validated['void_reason']]);
+        });
 
-        return back()->with('success', 'Mistake voided. Items have been returned to inventory.');
+        return back()->with('success', 'Sale voided. Stock was restored and the reason recorded.');
     }
 
     public function receipt(Request $request, Sale $sale)

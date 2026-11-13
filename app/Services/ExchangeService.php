@@ -57,7 +57,7 @@ class ExchangeService
             $lines[] = [
                 'item' => $item,
                 'left' => $left,
-                'credit_total' => (float) $item->line_total * $ratio,
+                'paid_cents' => (int) round((float) $item->line_total * $ratio / $item->quantity * 100),
                 'unit_credit' => round((float) $item->line_total * $ratio / $item->quantity, 4),
             ];
         }
@@ -85,7 +85,6 @@ class ExchangeService
 
             // 1. Returned items
             $returnLines = [];
-            $credit = 0.0;
             foreach ($returns as $saleItemId => $r) {
                 $qty = (int) ($r['quantity'] ?? 0);
                 if ($qty < 1) {
@@ -101,61 +100,57 @@ class ExchangeService
                     $this->fail("Only {$line['left']} of {$item->p_name} can still be returned.");
                 }
 
-                $lineCredit = round((float) $item->line_total * $ratio * $qty / $item->quantity, 2);
-                $credit += $lineCredit;
-
                 $returnLines[] = [
                     'item' => $item,
                     'quantity' => $qty,
                     'condition' => ($r['condition'] ?? 'good') === 'damaged' ? 'damaged' : 'good',
                 ];
             }
-            $credit = round($credit, 2);
 
             if (count($returnLines) === 0) {
                 $this->fail('Choose at least one item to return.');
             }
 
-            // 2. Replacement items
+            // Match each replacement to one selected receipt line before aggregating stock.
             $events = $this->pricing->running();
-            $newLines = [];
-            $taken = 0.0;
-
-            $items = collect($items)->groupBy('product_id')->map(fn ($rows, $id) => [
-                'product_id' => $id,
-                'quantity' => $rows->sum('quantity'),
-            ]);
+            $selected = collect($returnLines)->keyBy(fn ($line) => $line['item']->id);
+            $matched = [];
             foreach ($items as $row) {
+                $saleItemId = (int) ($row['sale_item_id'] ?? 0);
+                $returned = $selected->get($saleItemId);
+                if (! $returned) {
+                    $this->fail('Choose the returned receipt item for every replacement.');
+                }
                 $product = $lockedProducts->get($row['product_id']);
-                if (! $product) {
-                    $this->fail('A replacement product no longer exists.');
+                if (! $product || ! $product->is_active) {
+                    $this->fail('A replacement product is unavailable.');
                 }
                 $qty = (int) $row['quantity'];
-
                 if ($qty < 1) {
-                    $this->fail("Invalid quantity for {$product->p_name}.");
+                    $this->fail('Replacement quantities must be positive whole numbers.');
                 }
-                if (! $product->is_active) {
-                    $this->fail("{$product->p_name} is not active.");
+                $item = $returned['item'];
+                $paidCents = (int) round((float) $item->line_total * $ratio / $item->quantity * 100);
+                $priceCents = (int) round($this->pricing->effective($product, $events)['price'] * 100);
+                if ($product->id !== $item->product_id && $priceCents !== $paidCents) {
+                    $this->fail('Choose the same product or a replacement at the exact same price originally paid per item.');
                 }
+                $matched[$saleItemId] = ($matched[$saleItemId] ?? 0) + $qty;
+            }
+            foreach ($returnLines as $returned) {
+                if (($matched[$returned['item']->id] ?? 0) !== $returned['quantity']) {
+                    $this->fail('Each returned item needs exactly one replacement. Check the quantities for every receipt line.');
+                }
+            }
+
+            $newLines = [];
+            foreach (collect($items)->groupBy('product_id') as $productId => $rows) {
+                $product = $lockedProducts->get($productId);
+                $qty = (int) $rows->sum('quantity');
                 if ($qty > (int) $product->p_quantity) {
                     $this->fail("Not enough stock for {$product->p_name} (only {$product->p_quantity} left).");
                 }
-
-                $price = (float) $this->pricing->effective($product, $events)['price'];
-                $lineTotal = round($price * $qty, 2);
-                $taken += $lineTotal;
                 $newLines[] = ['product' => $product, 'quantity' => $qty];
-            }
-            $taken = round($taken, 2);
-
-            if (count($newLines) === 0) {
-                $this->fail('Choose at least one replacement item.');
-            }
-
-            // 3. STRICT PRICE MATCH ENFORCEMENT
-            if ((int) round($taken * 100) !== (int) round($credit * 100)) {
-                $this->fail('Exchanges are only allowed for the exact same price. Price difference detected.');
             }
 
             // 4. Log the exchange

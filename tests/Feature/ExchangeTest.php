@@ -55,23 +55,24 @@ class ExchangeTest extends TestCase
         $user = $this->cashier();
         $original = $this->product(100);
         $sale = $this->sale($user, $original, 3);
-        $a = $this->product(40);
-        $b = $this->product(60);
+        $a = $this->product(100);
+        $b = $this->product(100);
         $service = app(ExchangeService::class);
         $returns = [$sale->items->first()->id => ['quantity' => 2, 'condition' => 'good']];
         $exchange = $service->process($user, $sale, $returns, [
-            ['product_id' => $a->id, 'quantity' => 2], ['product_id' => $b->id, 'quantity' => 2],
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $a->id, 'quantity' => 1], ['sale_item_id' => $sale->items->first()->id, 'product_id' => $b->id, 'quantity' => 1],
         ], 'Wrong size');
 
         $this->assertSame(12, $original->fresh()->p_quantity);
-        $this->assertSame(8, $a->fresh()->p_quantity);
+        $this->assertSame(9, $a->fresh()->p_quantity);
         $this->assertSame(1, $service->returnableLines($sale)[0]['left']);
         $second = $service->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
-            ['product_id' => $a->id, 'quantity' => 1], ['product_id' => $b->id, 'quantity' => 1],
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $a->id, 'quantity' => 1],
         ], null);
         $this->assertCount(2, StockMovement::where('exchange_id', $exchange->id)->get());
-        $this->assertCount(2, StockMovement::where('exchange_id', $second->id)->get());
-        $this->actingAs($user)->get(route('exchange.memo', $exchange))->assertOk()->assertSee('x2')->assertDontSee('x1');
+        $this->assertCount(1, StockMovement::where('exchange_id', $second->id)->get());
+        $this->actingAs($user)->get(route('exchange.memo', $exchange))->assertOk()->assertSee('x1')
+            ->assertViewHas('givenItems', fn ($items) => $items->count() === 2 && abs($items->sum('quantity_change')) === 2);
     }
 
     public function test_returning_and_replacing_the_same_product_preserves_stock(): void
@@ -79,8 +80,9 @@ class ExchangeTest extends TestCase
         $user = $this->cashier();
         $product = $this->product(100);
         $sale = $this->sale($user, $product, 1);
+        $product->update(['selling_price' => 150]);
         app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
-            ['product_id' => $product->id, 'quantity' => 1],
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $product->id, 'quantity' => 1],
         ], null);
         $this->assertSame(10, $product->fresh()->p_quantity);
     }
@@ -93,7 +95,7 @@ class ExchangeTest extends TestCase
         $replacement = $this->product(100, 1);
         try {
             app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 2]], [
-                ['product_id' => $replacement->id, 'quantity' => 1], ['product_id' => $replacement->id, 'quantity' => 1],
+                ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 1], ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 1],
             ], null);
             $this->fail('Insufficient stock should fail.');
         } catch (ValidationException $e) {
@@ -112,17 +114,72 @@ class ExchangeTest extends TestCase
         $sale->update(['subtotal' => 100, 'total' => 100]);
         $second = $sale->items()->create(['product_id' => $damaged->id, 'p_name' => $damaged->p_name,
             'quantity' => 1, 'unit_price' => 50, 'unit_cost' => 0, 'discount' => 0, 'line_total' => 50]);
-        $replacement = $this->product(100);
+        $replacement = $this->product(50);
         app(ExchangeService::class)->process($user, $sale, [
             $sale->items->first()->id => ['quantity' => 1, 'condition' => 'good'],
             $second->id => ['quantity' => 1, 'condition' => 'damaged'],
-        ], [['product_id' => $replacement->id, 'quantity' => 1]], null);
+        ], [['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 1],
+            ['sale_item_id' => $second->id, 'product_id' => $replacement->id, 'quantity' => 1]], null);
 
         $this->assertSame(11, $original->fresh()->p_quantity);
         $this->assertSame(10, $damaged->fresh()->p_quantity);
-        $this->assertSame(9, $replacement->fresh()->p_quantity);
+        $this->assertSame(8, $replacement->fresh()->p_quantity);
         $this->assertDatabaseHas('damaged_items', ['product_id' => $damaged->id, 'quantity' => 1]);
         $this->assertSame([], app(ExchangeService::class)->returnableLines($sale->fresh('items')));
+    }
+
+    public function test_different_product_matches_discounted_paid_price_and_receipt_shows_rules(): void
+    {
+        $user = $this->cashier();
+        $original = $this->product(100);
+        $sale = $this->sale($user, $original, 1);
+        $sale->update(['discount' => 20, 'total' => 80]);
+        $replacement = $this->product(80);
+        app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 1],
+        ], null);
+        $this->assertSame(9, $replacement->fresh()->p_quantity);
+        $this->actingAs($user)->get(route('pos.receipt', $sale))->assertOk()
+            ->assertSee('One-for-one exchanges only')->assertSee('No refunds or additional payment')
+            ->assertSee('Each item must qualify separately');
+    }
+
+    public function test_combined_equal_total_cannot_replace_individual_price_matching(): void
+    {
+        $user = $this->cashier();
+        $sale = $this->sale($user, $this->product(100), 1);
+        $a = $this->product(40);
+        $b = $this->product(60);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('exact same price originally paid per item');
+        app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $a->id, 'quantity' => 1],
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $b->id, 'quantity' => 1],
+        ], null);
+    }
+
+    public function test_replacement_quantity_must_match_its_returned_line(): void
+    {
+        $user = $this->cashier();
+        $sale = $this->sale($user, $this->product(100), 1);
+        $replacement = $this->product(100);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('exactly one replacement');
+        app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
+            ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 2],
+        ], null);
+    }
+
+    public function test_replacements_cannot_be_mapped_to_an_unselected_receipt_line(): void
+    {
+        $user = $this->cashier();
+        $sale = $this->sale($user, $this->product(100), 1);
+        $replacement = $this->product(100);
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage('returned receipt item');
+        app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
+            ['sale_item_id' => 99999, 'product_id' => $replacement->id, 'quantity' => 1],
+        ], null);
     }
 
     public function test_unequal_totals_roll_back_the_exchange(): void
@@ -133,7 +190,7 @@ class ExchangeTest extends TestCase
         $replacement = $this->product(90);
         try {
             app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
-                ['product_id' => $replacement->id, 'quantity' => 1],
+                ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 1],
             ], null);
             $this->fail('Unequal totals should fail.');
         } catch (ValidationException $e) {

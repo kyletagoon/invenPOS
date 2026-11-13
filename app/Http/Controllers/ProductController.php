@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -23,7 +24,7 @@ class ProductController extends Controller
             $query->where('category_id', $subCatId);
         } elseif ($mainCatId) {
             $subIds = Category::where('parent_id', $mainCatId)->pluck('id')->toArray();
-            $query->where(function($q) use ($mainCatId, $subIds) {
+            $query->where(function ($q) use ($mainCatId, $subIds) {
                 $q->where('category_id', $mainCatId)->orWhereIn('category_id', $subIds);
             });
         }
@@ -37,26 +38,15 @@ class ProductController extends Controller
 
     public function create()
     {
-        $product = new Product();
+        $product = new Product;
         $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+
         return view('products.form', compact('product', 'categories'));
     }
 
-    public function store(Request $request)
+    public function store(ProductRequest $request)
     {
-        $validated = $request->validate([
-            'p_name'        => ['required', 'string', 'max:100'],
-            'sku'           => ['nullable', 'string', 'max:50', 'unique:products,sku'],
-            'barcode'       => ['nullable', 'string', 'max:50', 'unique:products,barcode'],
-            'category_id'   => ['nullable', 'exists:categories,id'],
-            'cost_price'    => ['required', 'numeric', 'min:0'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
-            'p_quantity'    => ['required', 'integer', 'min:0'],
-            'reorder_level' => ['required', 'integer', 'min:0'],
-            'description'   => ['nullable', 'string'],
-            'image'         => ['nullable', 'image', 'max:2048'],
-            'is_active'     => ['boolean'],
-        ]);
+        $validated = $request->safe()->except(['sku', 'barcode']);
 
         $validated['unit'] = 'pc';
 
@@ -64,30 +54,28 @@ class ProductController extends Controller
             $validated['image_path'] = $request->file('image')->store('products', 'public');
         }
 
-        Product::create($validated);
+        DB::transaction(function () use ($validated, $request) {
+            $product = Product::create($validated);
+            if ($product->p_quantity > 0) {
+                StockMovement::create(['product_id' => $product->id, 'user_id' => $request->user()->id,
+                    'movement_type' => 'purchase', 'quantity_change' => $product->p_quantity,
+                    'reference' => 'Initial stock', 'notes' => 'Opening quantity when product was added']);
+            }
+        });
+
         return redirect()->route('products.index')->with('success', 'Product created successfully.');
     }
 
     public function edit(Product $product)
     {
         $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+
         return view('products.form', compact('product', 'categories'));
     }
 
-    public function update(Request $request, Product $product)
+    public function update(ProductRequest $request, Product $product)
     {
-        $validated = $request->validate([
-            'p_name'        => ['required', 'string', 'max:100'],
-            'sku'           => ['nullable', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
-            'barcode'       => ['nullable', 'string', 'max:50', Rule::unique('products')->ignore($product->id)],
-            'category_id'   => ['nullable', 'exists:categories,id'],
-            'cost_price'    => ['required', 'numeric', 'min:0'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
-            'reorder_level' => ['required', 'integer', 'min:0'],
-            'description'   => ['nullable', 'string'],
-            'image'         => ['nullable', 'image', 'max:2048'],
-            'is_active'     => ['boolean'],
-        ]);
+        $validated = $request->safe()->except(['sku', 'barcode', 'p_quantity']);
 
         if ($request->hasFile('image')) {
             if ($product->image_path) {
@@ -97,6 +85,7 @@ class ProductController extends Controller
         }
 
         $product->update($validated);
+
         return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }
 
@@ -106,16 +95,20 @@ class ProductController extends Controller
             Storage::disk('public')->delete($product->image_path);
         }
         $product->delete();
+
         return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
     }
 
     public function lookup(Request $request)
     {
         $q = $request->query('q');
-        $product = Product::where('sku', $q)->orWhere('barcode', $q)->first();
-        if (!$product) {
+        $product = $request->filled('id')
+            ? Product::find($request->integer('id'))
+            : Product::where(fn ($query) => $query->where('sku', $q)->orWhere('barcode', $q))->first();
+        if (! $product) {
             return response()->json(['error' => 'Product not found'], 404);
         }
+
         return response()->json($product);
     }
 
@@ -123,21 +116,23 @@ class ProductController extends Controller
     {
         $validated = $request->validate([
             'quantity' => ['required', 'integer', 'min:1'],
-            'notes'    => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string', 'max:255'],
+            'reorder_level' => ['sometimes', 'integer', 'min:0'],
         ]);
 
-        // FIXED: Replaced increment() with update() so the Observer fires!
-        $newQty = $product->p_quantity + $validated['quantity'];
-        $product->update(['p_quantity' => $newQty]);
-
-        StockMovement::create([
-            'product_id'      => $product->id,
-            'user_id'         => $request->user()->id, 
-            'movement_type'   => 'purchase',
-            'quantity_change' => $validated['quantity'],
-            'reference'       => 'Quick Restock',
-            'notes'           => $validated['notes'],
-        ]);
+        DB::transaction(function () use ($product, $validated, $request) {
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            $changes = ['p_quantity' => $locked->p_quantity + $validated['quantity']];
+            if ($request->user()->hasRole('admin') && array_key_exists('reorder_level', $validated)) {
+                $changes['reorder_level'] = $validated['reorder_level'];
+            }
+            $locked->update($changes);
+            StockMovement::create([
+                'product_id' => $locked->id, 'user_id' => $request->user()->id,
+                'movement_type' => 'purchase', 'quantity_change' => $validated['quantity'],
+                'reference' => 'Quick Restock', 'notes' => $validated['notes'] ?? null,
+            ]);
+        });
 
         return redirect()->back()->with('success', 'Stock added successfully.');
     }

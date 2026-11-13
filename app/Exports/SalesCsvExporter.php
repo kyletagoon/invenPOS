@@ -3,7 +3,9 @@
 namespace App\Exports;
 
 use App\Models\Sale;
+use App\Services\ExchangeHistory;
 use App\Support\ReportFileName;
+use App\Support\ReportPeriod;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -16,95 +18,42 @@ class SalesCsvExporter implements ReportExporter
 
     public function export(Carbon $from, Carbon $to, string $period = 'custom'): StreamedResponse
     {
-        $isSummary = in_array($period, ['this_month', '3_months', '6_months', 'this_year', 'all_time']);
+        $summary = ReportPeriod::summarized($period);
+        $sales = Sale::with(['items', 'cashier', 'payments'])->where('status', Sale::STATUS_COMPLETED)
+            ->whereBetween('created_at', [$from, $to])->orderBy('created_at')->get();
+        $exchanges = app(ExchangeHistory::class)->rows($from, $to);
 
-        if ($isSummary) {
-            return $this->exportSummary($from, $to);
-        }
-
-        return $this->exportDetailed($from, $to);
-    }
-
-    private function exportSummary(Carbon $from, Carbon $to): StreamedResponse
-    {
-        $rawSales = Sale::where('status', Sale::STATUS_COMPLETED)
-            ->whereBetween('created_at', [$from, $to])
-            ->get();
-
-        $sales = $rawSales->groupBy(function($sale) {
-            return $sale->created_at->format('Y-m');
-        })->map(function($group) {
-            return (object) [
-                'month_label' => $group->first()->created_at->format('F Y'),
-                'transactions' => $group->count(),
-                'subtotal' => $group->sum('subtotal'),
-                'discount' => $group->sum('discount'),
-                'vat_amount' => $group->sum('vat_amount'),
-                'total' => $group->sum('total'),
-            ];
-        })->values();
-
-        $filename = 'Sales-Summary-' . $from->format('Ymd') . '-to-' . $to->format('Ymd') . '.csv';
-
-        return response()->streamDownload(function () use ($sales) {
+        return response()->streamDownload(function () use ($sales, $summary, $exchanges) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Month', 'Transactions', 'Subtotal', 'Discount', 'VAT', 'Total']);
-
-            $totalDiscount = 0;
-
-            foreach ($sales as $s) {
-                $totalDiscount += $s->discount;
-                fputcsv($out, [
-                    $s->month_label,
-                    $s->transactions,
-                    $s->subtotal,
-                    $s->discount,
-                    $s->vat_amount,
-                    $s->total,
-                ]);
+            $discount = fn ($sale) => round((float) $sale->discount + (float) $sale->items->sum('discount'), 2);
+            $gross = fn ($sale) => round((float) $sale->subtotal + (float) $sale->items->sum('discount'), 2);
+            $totalDiscount = round($sales->sum($discount), 2);
+            if ($summary) {
+                fputcsv($out, ['Month', 'Transactions', 'Subtotal', 'Discount', 'VAT', 'Total']);
+                foreach ($sales->groupBy(fn ($sale) => $sale->created_at->format('Y-m')) as $group) {
+                    fputcsv($out, [$group->first()->created_at->format('F Y'), $group->count(),
+                        $group->sum($gross), $group->sum($discount), $group->sum('vat_amount'), $group->sum('total')]);
+                }
+                fputcsv($out, ['TOTAL', $sales->count(), $sales->sum($gross), $totalDiscount, $sales->sum('vat_amount'), $sales->sum('total')]);
+                fputcsv($out, ['TOTAL DISCOUNT GIVEN:', '', '', $totalDiscount, '', '']);
+            } else {
+                fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments']);
+                foreach ($sales as $sale) {
+                    fputcsv($out, [$sale->receipt_no, $sale->created_at->format('Y-m-d H:i'), $sale->cashier?->name ?? '',
+                        $gross($sale), $discount($sale), $sale->vat_amount, $sale->total,
+                        $sale->payments->map(fn ($p) => $p->m_payment.': '.$p->amount.($p->reference_no ? ' ('.$p->reference_no.')' : ''))->implode('; ')]);
+                }
+                fputcsv($out, ['TOTAL DISCOUNT GIVEN:', '', '', '', $totalDiscount, '', '', '']);
             }
-
-            // ADDED: Total Discount Summary Row
-            fputcsv($out, []);
-            fputcsv($out, ['', '', '', 'TOTAL DISCOUNT GIVEN:', $totalDiscount, '']);
-
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv']);
-    }
-
-    private function exportDetailed(Carbon $from, Carbon $to): StreamedResponse
-    {
-        $sales = Sale::with(['cashier', 'payments'])
-            ->where('status', Sale::STATUS_COMPLETED)
-            ->whereBetween('created_at', [$from, $to])
-            ->orderBy('created_at')
-            ->get();
-
-        return response()->streamDownload(function () use ($sales) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments']);
-            
-            $totalDiscount = 0;
-
-            foreach ($sales as $s) {
-                $totalDiscount += $s->discount;
-                fputcsv($out, [
-                    $s->receipt_no,
-                    $s->created_at->format('Y-m-d H:i'),
-                    $s->cashier->name ?? '',
-                    $s->subtotal,
-                    $s->discount,
-                    $s->vat_amount,
-                    $s->total,
-                    $s->payments->map(fn ($p) => $p->m_payment . ': ' . $p->amount . ($p->reference_no ? ' (' . $p->reference_no . ')' : ''))->implode('; '),
-                ]);
+            if ($exchanges->isNotEmpty()) {
+                fputcsv($out, []);
+                fputcsv($out, ['EXCHANGES (no additional sales revenue)']);
+                fputcsv($out, ['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason']);
+                foreach ($exchanges as $exchange) {
+                    fputcsv($out, [$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason']]);
+                }
             }
-
-            // ADDED: Total Discount Summary Row
-            fputcsv($out, []);
-            fputcsv($out, ['', '', '', '', 'TOTAL DISCOUNT GIVEN:', $totalDiscount, '', '']);
-
             fclose($out);
-        }, ReportFileName::make('Sales Export', $from, $to, 'csv'), ['Content-Type' => 'text/csv']);
+        }, ReportFileName::make($summary ? 'Sales Summary' : 'Sales Export', $from, $to, 'csv'), ['Content-Type' => 'text/csv']);
     }
 }
