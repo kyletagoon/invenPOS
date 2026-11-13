@@ -19,7 +19,6 @@ class CheckoutService
     public function __construct(
         private DiscountFactory $discounts,
         private PricingService $pricing,
-        private VatCalculator $vat,
         private PaymentRules $paymentRules,
         private PaymentEvidenceVerifier $evidence,
     ) {}
@@ -46,8 +45,8 @@ class CheckoutService
 
                 $base = round($subtotal - $orderDiscount, 2);
 
-                $vatRate = $this->vat->rate();
-                ['vat' => $vatAmount, 'total' => $total] = $this->vat->split($base);
+                // This store is non-VAT. Legacy VAT settings must not affect new sales.
+                $total = $base;
 
                 $payments = $this->paymentRules->settle(
                     $this->paymentRules->checkReferences($data['payments'] ?? []),
@@ -61,15 +60,12 @@ class CheckoutService
                     'subtotal' => $subtotal,
                     'discount' => $orderDiscount,
                     'total' => $total,
+                    'vat_rate' => 0,
+                    'vat_amount' => 0,
                     'status' => Sale::STATUS_COMPLETED,
                 ]);
 
                 $sale->update(['receipt_no' => 'R-'.str_pad($sale->id, 6, '0', STR_PAD_LEFT)]);
-
-                DB::table('sales')->where('id', $sale->id)->update([
-                    'vat_rate' => $vatRate,
-                    'vat_amount' => $vatAmount,
-                ]);
 
                 $this->saveLines($sale, $lines, $cashier);
                 $this->savePayments($sale, $payments, $cashier);

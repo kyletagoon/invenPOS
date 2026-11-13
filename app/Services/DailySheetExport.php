@@ -150,20 +150,21 @@ class DailySheetExport
     {
         $sheet->setTitle('Sales list');
 
-        $headers = ['Receipt', 'Date', 'Cashier', 'Status', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments'];
+        $sales = Sale::with(['cashier', 'payments', 'items'])->whereIn('status', ['completed', 'voided'])
+            ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
+            ->orderBy('created_at')->get();
+        $hasVat = (float) $sales->sum('vat_amount') > 0;
+        $totalColumn = $hasVat ? 'H' : 'G';
+        $lastColumn = $hasVat ? 'I' : 'H';
+        $headers = array_merge(['Receipt', 'Date', 'Cashier', 'Status', 'Subtotal', 'Discount'],
+            $hasVat ? ['Historical VAT'] : [], ['Total', 'Payments']);
         foreach ($headers as $i => $text) {
             $sheet->setCellValue([$i + 1, 1], $text);
         }
-
-        $sheet->getStyle('A1:I1')->applyFromArray([
+        $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
             'font' => ['bold' => true],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
         ]);
-
-        $sales = Sale::with(['cashier', 'payments', 'items'])->whereIn('status', ['completed', 'voided'])
-            ->whereBetween('created_at', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
-            ->orderBy('created_at')
-            ->get();
 
         $row = 2;
         foreach ($sales as $s) {
@@ -180,29 +181,35 @@ class DailySheetExport
             $sheet->setCellValue("D$row", ucfirst((string) $s->status));
             $sheet->setCellValue("E$row", (float) $s->subtotal + (float) $s->items->sum('discount'));
             $sheet->setCellValue("F$row", (float) $s->discount + (float) $s->items->sum('discount'));
-            $sheet->setCellValue("G$row", (float) ($s->vat_amount ?? 0));
-            $sheet->setCellValue("H$row", (float) $s->total);
-            $sheet->setCellValue("I$row", $payments);
+            if ($hasVat) {
+                $sheet->setCellValue("G$row", (float) $s->vat_amount);
+            }
+            $sheet->setCellValue("$totalColumn$row", (float) $s->total);
+            $sheet->setCellValue("$lastColumn$row", $payments);
             $row++;
         }
 
         $last = max(2, $row - 1);
         $totalRow = $last + 2;
         $sheet->setCellValue("A$totalRow", 'TOTAL (completed sales only)');
-        foreach (['E', 'F', 'G', 'H'] as $col) {
+        foreach (range('E', $totalColumn) as $col) {
             $sheet->setCellValue("$col$totalRow", "=SUMIF(D2:D$last,\"Completed\",{$col}2:{$col}$last)");
         }
-        $sheet->getStyle("A$totalRow:I$totalRow")->getFont()->setBold(true);
+        $sheet->getStyle("A$totalRow:$lastColumn$totalRow")->getFont()->setBold(true);
 
         // ADDED: Total Discount Summary Row in Sales List
         $sheet->setCellValue('A'.($totalRow + 2), 'TOTAL DISCOUNT GIVEN:');
         $sheet->setCellValue('F'.($totalRow + 2), "=F$totalRow");
         $sheet->getStyle('A'.($totalRow + 2).':F'.($totalRow + 2))->getFont()->setBold(true)->getColor()->setRGB(self::RED);
 
-        $sheet->getStyle("A1:I$last")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-        $sheet->getStyle('E2:H'.($totalRow + 2))->getNumberFormat()->setFormatCode(self::MONEY);
+        $sheet->getStyle("A1:$lastColumn$last")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        $sheet->getStyle("E2:$totalColumn".($totalRow + 2))->getNumberFormat()->setFormatCode(self::MONEY);
 
-        $widths = ['A' => 14, 'B' => 20, 'C' => 24, 'D' => 12, 'E' => 13, 'F' => 13, 'G' => 13, 'H' => 13, 'I' => 50];
+        $widths = ['A' => 14, 'B' => 20, 'C' => 24, 'D' => 12, 'E' => 13, 'F' => 13, 'G' => 13];
+        if ($hasVat) {
+            $widths['H'] = 13;
+        }
+        $widths[$lastColumn] = 50;
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);
         }
@@ -232,7 +239,8 @@ class DailySheetExport
         $summary = $reports->summary($from, $to);
         $sheet->fromArray([['REPORT SUMMARY', $from->toDateString().' to '.$to->toDateString()],
             ['Completed sales', $summary['transactions']], ['Sales total', $summary['total']],
-            ['TOTAL DISCOUNT GIVEN', $summary['discounts']], ['VAT', $summary['vat']],
+            ['TOTAL DISCOUNT GIVEN', $summary['discounts']],
+            ...($summary['vat'] > 0 ? [['Historical VAT', $summary['vat']]] : []),
             ['Cost of goods', $summary['cost']], ['Gross profit', $summary['gross_profit']],
             ['Expenses', $summary['expenses']], ['Net profit', $summary['net_profit']]], null, 'A1');
         $row = 12;

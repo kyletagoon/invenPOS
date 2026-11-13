@@ -28,22 +28,24 @@ class SalesCsvExporter implements ReportExporter
             $discount = fn ($sale) => round((float) $sale->discount + (float) $sale->items->sum('discount'), 2);
             $gross = fn ($sale) => round((float) $sale->subtotal + (float) $sale->items->sum('discount'), 2);
             $totalDiscount = round($sales->sum($discount), 2);
+            // Keep a tax column only when this range contains historical VAT.
+            $hasVat = (float) $sales->sum('vat_amount') > 0;
             if ($summary) {
-                fputcsv($out, ['Month', 'Transactions', 'Subtotal', 'Discount', 'VAT', 'Total']);
+                fputcsv($out, array_merge(['Month', 'Transactions', 'Subtotal', 'Discount'], $hasVat ? ['Historical VAT'] : [], ['Total']));
                 foreach ($sales->groupBy(fn ($sale) => $sale->created_at->format('Y-m')) as $group) {
-                    fputcsv($out, [$group->first()->created_at->format('F Y'), $group->count(),
-                        $group->sum($gross), $group->sum($discount), $group->sum('vat_amount'), $group->sum('total')]);
+                    fputcsv($out, array_merge([$group->first()->created_at->format('F Y'), $group->count(),
+                        $group->sum($gross), $group->sum($discount)], $hasVat ? [$group->sum('vat_amount')] : [], [$group->sum('total')]));
                 }
-                fputcsv($out, ['TOTAL', $sales->count(), $sales->sum($gross), $totalDiscount, $sales->sum('vat_amount'), $sales->sum('total')]);
-                fputcsv($out, ['TOTAL DISCOUNT GIVEN:', '', '', $totalDiscount, '', '']);
+                fputcsv($out, array_merge(['TOTAL', $sales->count(), $sales->sum($gross), $totalDiscount], $hasVat ? [$sales->sum('vat_amount')] : [], [$sales->sum('total')]));
+                fputcsv($out, array_merge(['TOTAL DISCOUNT GIVEN:', '', '', $totalDiscount, ''], $hasVat ? [''] : []));
             } else {
-                fputcsv($out, ['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount', 'VAT', 'Total', 'Payments']);
+                fputcsv($out, array_merge(['Receipt', 'Date', 'Cashier', 'Subtotal', 'Discount'], $hasVat ? ['Historical VAT'] : [], ['Total', 'Payments']));
                 foreach ($sales as $sale) {
-                    fputcsv($out, [$sale->receipt_no, $sale->created_at->format('Y-m-d H:i'), $sale->cashier?->name ?? '',
-                        $gross($sale), $discount($sale), $sale->vat_amount, $sale->total,
-                        $sale->payments->map(fn ($p) => $p->m_payment.': '.$p->amount.($p->reference_no ? ' ('.$p->reference_no.')' : ''))->implode('; ')]);
+                    fputcsv($out, array_merge([$sale->receipt_no, $sale->created_at->format('Y-m-d H:i'), $sale->cashier?->name ?? '',
+                        $gross($sale), $discount($sale)], $hasVat ? [$sale->vat_amount] : [], [$sale->total,
+                            $sale->payments->map(fn ($p) => $p->m_payment.': '.$p->amount.($p->reference_no ? ' ('.$p->reference_no.')' : ''))->implode('; ')]));
                 }
-                fputcsv($out, ['TOTAL DISCOUNT GIVEN:', '', '', '', $totalDiscount, '', '', '']);
+                fputcsv($out, array_merge(['TOTAL DISCOUNT GIVEN:', '', '', '', $totalDiscount, '', ''], $hasVat ? [''] : []));
             }
             if ($exchanges->isNotEmpty()) {
                 fputcsv($out, []);

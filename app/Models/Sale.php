@@ -20,6 +20,7 @@ class Sale extends Model
     protected $fillable = [
         'receipt_no', 'client_uuid', 'user_id', 'customer_id',
         'subtotal', 'discount', 'total', 'status', 'void_reason',
+        'vat_rate', 'vat_amount',
     ];
 
     protected function casts(): array
@@ -28,6 +29,8 @@ class Sale extends Model
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
             'total' => 'decimal:2',
+            'vat_rate' => 'decimal:2',
+            'vat_amount' => 'decimal:2',
         ];
     }
 

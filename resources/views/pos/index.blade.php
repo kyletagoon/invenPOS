@@ -77,13 +77,6 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between small text-muted mb-1">
-                <span>VATable sales</span><span id="vatable">0.00</span>
-            </div>
-            <div class="d-flex justify-content-between small text-muted mb-3">
-                <span id="vatLabel">VAT</span><span id="vatAmount">0.00</span>
-            </div>
-
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <span class="fs-5 fw-bold">Total</span><strong class="fs-2 fw-bold text-dark" id="total">0.00</strong>
             </div>
@@ -242,8 +235,6 @@ PRODUCTS.forEach(p => {
   if (e) { p.regular_price = p.selling_price; p.selling_price = e.price; p.event = e.name; }
 });
 const CATEGORIES = @json($categories);
-const VAT_RATE = {{ (float) config('vat.rate', 12) }};
-const VAT_INCLUSIVE = {{ config('vat.inclusive', true) ? 'true' : 'false' }};
 const MAX_PERCENT = 100;
 const METHODS = { cash: 'Cash', gcash: 'G-Cash', maya: 'Maya', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const BILLS = [10, 20, 50, 100, 200, 300, 400, 500, 1000];
@@ -287,15 +278,7 @@ function totals() {
   const subtotal = cartSubtotal();
   const od = discountOf(el('odType').value, el('odValue').value, subtotal);
   const base = r2(subtotal - od);
-  let vat, total;
-  if (VAT_INCLUSIVE) {
-    total = base;
-    vat = r2(base - base / (1 + VAT_RATE / 100));
-  } else {
-    vat = r2(base * VAT_RATE / 100);
-    total = r2(base + vat);
-  }
-  return { subtotal, od, base, vat, total, vatable: r2(total - vat) };
+  return { subtotal, od, base, total: base };
 }
 
 function itemSaved(l) { return r2(discountOf(l.dtype, l.dvalue, l.price) * l.qty); }
@@ -434,9 +417,6 @@ function update() {
   el('odToggle').textContent = t.od > 0 ? 'Edit order discount' : 'Add order discount';
   el('odToggle').className = 'btn btn-sm w-100 mb-3 ' + (t.od > 0 ? 'btn-success' : 'btn-outline-success');
 
-  el('vatable').textContent = t.vatable.toFixed(2);
-  el('vatLabel').textContent = 'VAT (' + VAT_RATE + '%)' + (VAT_INCLUSIVE ? ' included' : '');
-  el('vatAmount').textContent = t.vat.toFixed(2);
   el('total').textContent = t.total.toFixed(2);
 
   const saved = totalSaved(t);
