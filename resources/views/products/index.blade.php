@@ -43,7 +43,7 @@
     </div>
     <div class="col-md-4">
         <label class="form-label small mb-1 text-muted">Category</label>
-        <select name="category_id" class="form-select" onchange="this.form.submit()">
+        <select name="category_id" class="form-select" onchange="this.form.requestSubmit()">
             <option value="">All categories</option>
             @foreach ($categories as $category)
                 <option value="{{ $category->id }}" @selected($categoryId == $category->id)>{{ $category->category_name }}</option>
@@ -211,7 +211,7 @@
 <!-- QUICK RESTOCK MODAL -->
 <div class="modal fade" id="restockModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" id="restockForm" class="modal-content">
+        <form data-unsaved="restock entry" method="POST" id="restockForm" class="modal-content">
             @csrf
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title">Quick Restock</h5>

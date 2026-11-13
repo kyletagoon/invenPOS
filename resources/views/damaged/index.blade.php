@@ -21,7 +21,7 @@
         </div>
     </div>
 
-    <form method="POST" action="{{ route('damaged.store') }}" class="row g-3">
+    <form data-unsaved="damaged-stock entry" method="POST" action="{{ route('damaged.store') }}" class="row g-3">
         @csrf
         
         <!-- EXISTING PRODUCT -->

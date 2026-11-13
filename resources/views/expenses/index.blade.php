@@ -25,7 +25,7 @@
 
 <div class="card mb-4"><div class="card-body">
     <h5>Add expense</h5>
-    <form method="POST" action="{{ route('expenses.store') }}" class="row g-2 align-items-end">
+    <form data-unsaved="new expense" method="POST" action="{{ route('expenses.store') }}" class="row g-2 align-items-end">
         @csrf
         <div class="col-md-2">
             <label class="form-label small mb-1">Date</label>

@@ -48,7 +48,7 @@
 <!-- Add / Edit window -->
 <div class="modal fade" id="catModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered" style="max-width:420px">
-        <form method="POST" id="catForm" class="modal-content" action="{{ old('_action', route('categories.store')) }}">
+        <form data-unsaved="category details" method="POST" id="catForm" class="modal-content" action="{{ old('_action', route('categories.store')) }}">
             @csrf
             <input type="hidden" name="_method" value="PUT" id="catMethod" disabled>
             <input type="hidden" name="_mode" id="catMode" value="{{ old('_mode', 'add') }}">

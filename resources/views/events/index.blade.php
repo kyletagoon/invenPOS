@@ -16,7 +16,7 @@
 
 <div class="card mb-4"><div class="card-body">
     <h5>New event</h5>
-    <form method="POST" action="{{ route('events.store') }}">
+    <form data-unsaved="new event" method="POST" action="{{ route('events.store') }}">
         @csrf
         <div class="row g-2 mb-3">
             <div class="col-md-5">

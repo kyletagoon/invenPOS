@@ -4,7 +4,7 @@ if (dataNode) {
     const form = $('exchangeForm'), sections = [...form.querySelectorAll('.exchange-line')];
     const products = new Map(data.products.map(product => [String(product.id), product]));
     const categories = new Map(data.categories.map(category => [String(category.id), category]));
-    let dirty = false, submitting = false, visibleLimit = 60, lastDue = null;
+    let submitting = false, visibleLimit = 60, lastDue = null;
     const rows = () => [...$('replacementCart').querySelectorAll('.replacement-row')];
     const productOf = row => products.get(row.querySelector('.replacement-product').value);
     const quantityOf = row => Number(row.querySelector('.replacement-qty').value);
@@ -96,7 +96,7 @@ if (dataNode) {
         const state = basket();
         if (!state.count) return;
         if ((state.stock[product.id] || 0) >= product.stock) { note('No stock remains for this item in the current exchange.', true); return; }
-        addRow(product.id, 1); dirty = true; note(`Added ${product.name} to the replacement basket.`); update();
+        addRow(product.id, 1); note(`Added ${product.name} to the replacement basket.`); update();
     }
     function payment(state) {
         const needed = state.count > 0 && state.replacement >= state.credit && state.due > 0;
@@ -170,31 +170,39 @@ if (dataNode) {
         if (product) choose(product); else note('This item is unavailable for exchange.', true);
     }));
     form.addEventListener('input', event => {
-        if (event.target.matches('.return-qty, .replacement-qty, #reason')) { dirty = true; if (event.target.id !== 'reason') update(); }
-        if (event.target.closest('#exchangePayment')) { $('exchangeVerified').checked = event.target.id === 'exchangeVerified' && event.target.checked; dirty = true; update(); }
+        if (event.target.matches('.return-qty, .replacement-qty, #reason')) { if (event.target.id !== 'reason') update(); }
+        if (event.target.closest('#exchangePayment')) { $('exchangeVerified').checked = event.target.id === 'exchangeVerified' && event.target.checked; update(); }
     });
     form.addEventListener('change', event => {
         if (event.target.id === 'exchangeAll') {
             sections.forEach(section => { const input = section.querySelector('.return-qty'); input.value = event.target.checked ? input.max : ''; });
-            dirty = true; update();
+            update();
         }
         if (event.target.matches('.select-return')) {
             const input = event.target.closest('.exchange-line').querySelector('.return-qty');
             input.value = event.target.checked ? (Number(input.value) > 0 ? input.value : '1') : '';
-            dirty = true; update();
+            update();
         }
-        if (event.target.matches('.exchange-line select')) { dirty = true; update(); }
+        if (event.target.matches('.exchange-line select')) { update(); }
         if (event.target.id === 'exchangePaymentMethod') {
             $('exchangePaymentAmount').value = event.target.value === 'cash' ? '' : (basket().due / 100).toFixed(2);
-            $('exchangeVerified').checked = false; $('exchangeReference').value = ''; $('exchangeOtherType').value = ''; dirty = true; update();
+            $('exchangeVerified').checked = false; $('exchangeReference').value = ''; $('exchangeOtherType').value = ''; update();
         }
     });
     $('exchangeExact').addEventListener('click', () => {
-        $('exchangePaymentAmount').value = (basket().due / 100).toFixed(2); dirty = true; update();
+        $('exchangePaymentAmount').value = (basket().due / 100).toFixed(2); update();
     });
     form.addEventListener('focusin', event => { if (event.target.matches('.return-qty, .replacement-qty')) event.target.select(); });
-    form.addEventListener('click', event => { if (event.target.closest('.remove-replacement')) { event.target.closest('.replacement-row').remove(); dirty = true; update(); } });
+    form.addEventListener('click', event => { if (event.target.closest('.remove-replacement')) { event.target.closest('.replacement-row').remove(); update(); } });
     form.addEventListener('submit', event => { update(); if ($('submitBtn').disabled) { event.preventDefault(); return; } submitting = true; $('submitBtn').disabled = true; });
-    window.addEventListener('beforeunload', event => { if (dirty && !submitting && !window.invenSessionExpired) { event.preventDefault(); event.returnValue = ''; } });
+    function registerExchangeWarning() {
+        window.UnsavedChanges.register('exchange', {
+            form, label: 'current exchange',
+            isDirty: () => !submitting && (rows().length > 0 || $('reason').value.trim() !== '' || sections.some(section => Number(section.querySelector('.return-qty').value) > 0 || section.querySelector('select').value !== 'good')),
+            message: 'Your exchange has not been completed. Leaving will discard its return selections, replacement basket and payment details.',
+        });
+    }
+    if (window.UnsavedChanges) registerExchangeWarning();
+    else window.addEventListener('unsaved-ready', registerExchangeWarning, {once: true});
     renderCategories(); update();
 }

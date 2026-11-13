@@ -5,7 +5,7 @@
 <div class="mx-auto" style="max-width:480px">
     <h2>{{ $category->exists ? 'Edit category' : 'Add category' }}</h2>
 
-    <form method="POST"
+    <form data-unsaved="category details" method="POST"
           action="{{ $category->exists ? route('categories.update', $category) : route('categories.store') }}">
         @csrf
         @if ($category->exists)
