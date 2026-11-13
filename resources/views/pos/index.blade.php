@@ -38,6 +38,9 @@
 <div class="mb-3">
     <div class="text-uppercase small text-muted fw-bold">Checkout</div>
     <h2 class="mb-0 fw-bold">Point of sale</h2>
+    @if(config('payment-demo.enabled') && auth()->user()->hasRole('admin'))
+    <a href="{{ route('payment-demo.index') }}" class="btn btn-outline-warning mt-2" target="_blank" rel="noopener">Payment simulation — no real sale</a>
+    @endif
 </div>
 
 <div class="row g-3">

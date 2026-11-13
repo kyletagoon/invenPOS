@@ -16,6 +16,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PaymentDemoController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StockRequestController;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\PaymentSimulationEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -65,7 +67,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])
     });
 
 Route::get('/ui/{page}', function (string $page) {
-    return view('ui.' . $page);
+    return view('ui.'.$page);
 })->where('page', '[a-z0-9-]+')->middleware(['auth', EnsurePasswordChanged::class]);
 
 Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
@@ -136,4 +138,17 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::get('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet');
 });
 
-require __DIR__ . '/auth.php';
+Route::prefix('payment-demo')->name('payment-demo.')->middleware(PaymentSimulationEnabled::class)->group(function () {
+    Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(function () {
+        Route::get('/', [PaymentDemoController::class, 'index'])->name('index');
+        Route::post('/', [PaymentDemoController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    });
+    // Only demo data is exposed through these unguessable request IDs.
+    Route::get('/{payment}/status', [PaymentDemoController::class, 'status'])->middleware('throttle:120,1')->name('status');
+    Route::get('/{payment}/qr', [PaymentDemoController::class, 'qr'])->name('qr');
+    Route::get('/{payment}/wallet', [PaymentDemoController::class, 'wallet'])->name('wallet');
+    Route::post('/{payment}/simulate', [PaymentDemoController::class, 'simulate'])->middleware('throttle:30,1')->name('simulate');
+    Route::get('/{payment}/receipt', [PaymentDemoController::class, 'receipt'])->name('receipt');
+});
+
+require __DIR__.'/auth.php';
