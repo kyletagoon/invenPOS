@@ -11,6 +11,14 @@ window.InvenScan = (function () {
     let lastScanTime = 0, passes = 0, worker = null, pendingDecode = null;
     let zoomTrack = null, zoomCaps = null, baseZoom = 1, lastZoomTime = 0, zoomBusy = false;
     const scripts = new Map();
+    const CAMERA_KEY = 'invenpos.qr-camera';
+    let cameras = [], selectedCamera = '';
+    function savedCamera() {
+        try { return localStorage.getItem(CAMERA_KEY) || ''; } catch (_) { return ''; }
+    }
+    function rememberCamera(id) {
+        try { if (id) localStorage.setItem(CAMERA_KEY, id); else localStorage.removeItem(CAMERA_KEY); } catch (_) { /* Storage can be disabled. */ }
+    }
     const $ = id => document.getElementById(id);
 
     /* ---------- helpers ---------- */
@@ -88,6 +96,13 @@ window.InvenScan = (function () {
     /* ---------- the UI ---------- */
     function buildView() {
         $('scanLive').innerHTML = `
+            <div class="mb-2">
+                <label for="scanCamera" class="form-label small fw-bold mb-1">Camera</label>
+                <select id="scanCamera" class="form-select form-select-sm" aria-describedby="scanCameraHelp">
+                    <option value="">Automatic camera</option>
+                </select>
+                <div id="scanCameraHelp" class="small text-muted mt-1">Choose your USB webcam. Camera names appear after access is allowed.</div>
+            </div>
             <div style="position:relative;background:#000;border-radius:12px;overflow:hidden; height: 50vh; display: flex; align-items: center; justify-content: center;">
                 <video id="scanVideo" playsinline muted autoplay style="width:100%; height:100%; object-fit:contain;"></video>
                 <div aria-hidden="true" style="position:absolute;width:65%;height:65%;max-width:300px;max-height:300px;border:2px solid rgba(255,255,255,.65);border-radius:12px;pointer-events:none"></div>
@@ -132,6 +147,50 @@ window.InvenScan = (function () {
                     <input type="file" accept="image/*" capture="environment" id="scanFile" hidden>
                 </label>
             </div>`;
+        renderCameras();
+        $('scanCamera').addEventListener('change', event => {
+            selectedCamera = event.target.value;
+            restartCamera(selectedCamera, true);
+        });
+    }
+
+    function renderCameras() {
+        const select = $('scanCamera');
+        if (!select) return;
+        select.replaceChildren(new Option('Automatic camera', ''));
+        cameras.forEach((camera, index) => select.add(new Option(camera.label || `Camera ${index + 1}`, camera.deviceId)));
+        if (selectedCamera && !cameras.some(camera => camera.deviceId === selectedCamera)) {
+            select.add(new Option('Selected webcam', selectedCamera));
+        }
+        select.value = selectedCamera;
+        select.disabled = !navigator.mediaDevices?.getUserMedia;
+    }
+
+    async function refreshCameras(myToken) {
+        if (!navigator.mediaDevices?.enumerateDevices) return;
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            if (myToken !== token) return;
+            cameras = devices.filter(device => device.kind === 'videoinput' && device.deviceId);
+            renderCameras();
+        } catch (_) { /* Live scanning can work even when listing devices is restricted. */ }
+    }
+
+    async function restartCamera(deviceId, explicit = false) {
+        const myToken = ++token;
+        handled = false;
+        teardown();
+        selectedCamera = deviceId;
+        buildView();
+        $('scanMsg').textContent = 'Starting camera…';
+        try {
+            await startLive(myToken, deviceId, explicit);
+        } catch (_) {
+            if (myToken !== token) return;
+            teardown(); buildView();
+            $('scanMsg').textContent = 'Could not start this camera. Choose another camera, allow access, or use Take Photo.';
+            void refreshCameras(myToken);
+        }
     }
 
     /* ---------- drawing the green box ---------- */
@@ -340,15 +399,26 @@ window.InvenScan = (function () {
             ? video.requestVideoFrameCallback(callback) : requestAnimationFrame(callback);
     }
 
-    async function startLive(myToken) {
-        // Start requesting the camera immediately, without waiting for a library download.
-        const camera = navigator.mediaDevices.getUserMedia({video: {
-            facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080},
+    async function startLive(myToken, deviceId = '', explicit = false) {
+        const constraints = {width: {ideal: 1920}, height: {ideal: 1080}};
+        const request = id => navigator.mediaDevices.getUserMedia({video: {
+            ...constraints, ...(id ? {deviceId: {exact: id}} : {facingMode: {ideal: 'environment'}}),
         }, audio: false});
-        const s = await camera;
+        let s;
+        try { s = await request(deviceId); }
+        catch (error) {
+            if (myToken !== token) return;
+            // A remembered USB camera may have been unplugged since the last scan.
+            if (!deviceId || explicit || !['OverconstrainedError', 'NotFoundError'].includes(error.name)) throw error;
+            rememberCamera(''); selectedCamera = ''; deviceId = '';
+            s = await request('');
+        }
         if (myToken !== token) { s.getTracks().forEach(t => t.stop()); return; }
         stream = s;
-        buildView();
+        selectedCamera = deviceId;
+        if (explicit) rememberCamera(deviceId);
+        renderCameras();
+        void refreshCameras(myToken);
         video = $('scanVideo'); overlay = $('scanOverlay');
         video.srcObject = stream;
         await video.play();
@@ -372,6 +442,7 @@ window.InvenScan = (function () {
         const myToken = token;
 
         teardown();
+        selectedCamera = savedCamera();
         $('scanTitle').textContent = title || 'Scan QR code';
         $('scanErr').textContent = '';
         buildView();
@@ -390,16 +461,20 @@ window.InvenScan = (function () {
         }
 
         try {
-            await startLive(myToken);
+            await startLive(myToken, selectedCamera);
         } catch (e) {
             if (myToken !== token) return;
             teardown();
             buildView();
-            $('scanMsg').textContent = 'Could not start the camera. Allow access, or use Take Photo.';
+            $('scanMsg').textContent = 'Could not start the camera. Choose another camera, allow access, or use Take Photo.';
+            void refreshCameras(myToken);
         }
     }
 
     $('scanModal').addEventListener('hidden.bs.modal', () => { token += 1; teardown(); });
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+        if ($('scanCamera')) void refreshCameras(token);
+    });
 
     /* ---------- photo mode ---------- */
     async function loadBitmap(file) {

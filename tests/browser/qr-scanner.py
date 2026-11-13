@@ -71,6 +71,48 @@ with sync_playwright() as p:
  page.evaluate('() => {window.BarcodeDetector=undefined;window.savedWorker=window.Worker;window.Worker=undefined;}')
  open_scan();draw(174,873,453);page.wait_for_function('results.length===5')
  page.evaluate('() => {window.Worker=window.savedWorker;}')
+ # Switching real video streams uses exact device IDs, stops the old camera,
+ # remembers successful choices, and recovers from unplugged saved devices.
+ page.wait_for_timeout(400);blank()
+ page.evaluate("""() => {
+   window.cameraRequests=[];window.cameraTracks=[];window.focusRequests=[];
+   navigator.mediaDevices.enumerateDevices=async()=>[
+     {kind:'videoinput',deviceId:'fixed',label:'Built-in fixed focus'},
+     {kind:'videoinput',deviceId:'usb',label:'USB autofocus webcam'},
+     {kind:'audioinput',deviceId:'mic',label:'Microphone'}];
+   navigator.mediaDevices.getUserMedia=async constraints=>{
+     cameraRequests.push(constraints);const id=constraints.video.deviceId?.exact || 'fixed';
+     if(id==='unplugged')throw new DOMException('unplugged','OverconstrainedError');
+     const s=cameraCanvas.captureStream(30),t=s.getVideoTracks()[0];cameraTracks.push(t);
+     t.getCapabilities=()=>id==='usb'?{focusMode:['continuous']}:{};
+     t.getSettings=()=>({deviceId:id});
+     t.applyConstraints=async c=>focusRequests.push({id,constraints:c});return s;
+   };
+   InvenScan.open('Camera selection',t=>results.push(t));
+ }""")
+ page.wait_for_function("document.querySelectorAll('#scanCamera option').length===3")
+ page.locator('#scanCamera').select_option('usb')
+ page.wait_for_function("localStorage.getItem('invenpos.qr-camera')==='usb' && document.getElementById('scanMsg').textContent.includes('Hold steady')")
+ assert page.evaluate("cameraRequests.at(-1).video.deviceId.exact==='usb'")
+ assert page.evaluate("cameraTracks[0].readyState==='ended'")
+ assert page.evaluate("focusRequests.some(r=>r.id==='usb' && r.constraints.advanced[0].focusMode==='continuous')")
+ page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
+ page.evaluate("InvenScan.open('Remembered camera',t=>results.push(t))")
+ page.wait_for_function("document.getElementById('scanMsg')?.textContent.includes('Hold steady')")
+ assert page.locator('#scanCamera').input_value()=='usb'
+ assert page.evaluate("cameraRequests.at(-1).video.deviceId.exact==='usb'")
+ page.locator('#scanCamera').select_option('fixed')
+ page.wait_for_function("localStorage.getItem('invenpos.qr-camera')==='fixed' && document.getElementById('scanMsg').textContent.includes('Hold steady')")
+ assert page.locator('#scanZoomTools').is_hidden()
+ page.locator('#scanCamera').select_option('')
+ page.wait_for_function("!localStorage.getItem('invenpos.qr-camera') && document.getElementById('scanMsg').textContent.includes('Hold steady')")
+ page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
+ page.evaluate("() => {localStorage.setItem('invenpos.qr-camera','unplugged');InvenScan.open('Unplugged camera',t=>results.push(t));}")
+ page.wait_for_function("document.getElementById('scanMsg')?.textContent.includes('Hold steady')")
+ assert page.locator('#scanCamera').input_value()==''
+ assert page.evaluate("!localStorage.getItem('invenpos.qr-camera')")
+ assert page.evaluate("!cameraRequests.at(-1).video.deviceId")
+ page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
  # Cancel while camera permission request is pending; late stream must be stopped.
  page.wait_for_timeout(400);blank()
  page.evaluate("() => {window.lateResolve=null;navigator.mediaDevices.getUserMedia=()=>new Promise(r=>lateResolve=r);InvenScan.open('Cancel test',t=>results.push(t));}")
