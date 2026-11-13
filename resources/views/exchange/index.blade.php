@@ -6,6 +6,7 @@
 @if($errors->any())
 <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
 @endif
+@if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex gap-2 mb-4" id="lookupForm">
     <input class="form-control" style="max-width:360px" name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt number (R-000012 or 12)" aria-label="Receipt number" required>
@@ -13,155 +14,99 @@
     <button class="btn btn-outline-dark">Find</button>
 </form>
 @if($sale)
+<style>
+    .exchange-product {transition:box-shadow .15s;overflow:hidden;}
+    .exchange-product:hover:not(:disabled) {box-shadow:0 4px 12px rgba(0,0,0,.15);}
+    .exchange-product:focus-visible {outline:3px solid var(--bs-primary);outline-offset:2px;}
+    .exchange-product:disabled {opacity:.6;}
+    .exchange-product .product-photo {height:110px;width:100%;object-fit:contain;background:var(--bs-tertiary-bg);}
+    .exchange-grid-scroll {max-height:65vh;overflow-y:auto;padding:3px;}
+    .exchange-line.active-return {border:2px solid var(--bs-primary);}
+    .exchange-product-name {overflow-wrap:anywhere;}
+</style>
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
     @csrf
     <input type="hidden" name="original_sale_id" value="{{ $sale->id }}">
-    <div class="alert alert-info"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<br>Select return quantities and condition, then match replacements for each item. You can split a quantity across different eligible products.</div>
-    @foreach($lines as $line)
-    @php $item = $line['item']; $paidCents = $line['paid_cents']; @endphp
-    <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-name="{{ $item->p_name }}">
-        <div class="card-header"><strong>{{ $item->p_name }}</strong> → replacement items <span class="text-muted">· ₱{{ number_format($paidCents / 100, 2) }} paid each · {{ $line['left'] }} returnable</span></div>
-        <div class="card-body">
-            <div class="row g-3 mb-3">
-                <div class="col-sm-4"><label class="form-label" for="return-{{ $item->id }}">Return quantity</label>
-                    <input id="return-{{ $item->id }}" class="form-control return-qty" name="returns[{{ $item->id }}][quantity]" type="number" min="0" max="{{ $line['left'] }}" step="1" value="{{ old('returns.'.$item->id.'.quantity', 0) }}">
+    <div class="alert alert-info"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<br>Set the return quantity, then choose replacements from the grid. Each returned item needs one eligible replacement.</div>
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card mb-3"><div class="card-body">
+                <h5>Choose replacement items</h5>
+                <label for="activeReturnLine" class="form-label small">Replacing this receipt item</label>
+                <select id="activeReturnLine" class="form-select mb-2">
+                    @foreach($lines as $line)
+                    <option value="{{ $line['item']->id }}">{{ $line['item']->p_name }} · ₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each</option>
+                    @endforeach
+                </select>
+                <div id="replacementContext" class="small text-muted mb-3" role="status"></div>
+                <div class="input-group mb-2">
+                    <input id="replacementSearch" class="form-control" placeholder="Search eligible items by name or SKU" aria-label="Search replacement items" autocomplete="off">
+                    <button type="button" id="scanReplacement" class="btn btn-dark" aria-label="Scan replacement QR code">@include('partials.qr-icon', ['size' => 22]) Scan</button>
                 </div>
-                <div class="col-sm-4"><label class="form-label" for="condition-{{ $item->id }}">Condition</label>
-                    <select id="condition-{{ $item->id }}" class="form-select" name="returns[{{ $item->id }}][condition]">
-                        <option value="good" @selected(old('returns.'.$item->id.'.condition', 'good') === 'good')>Good — return to stock</option>
-                        <option value="damaged" @selected(old('returns.'.$item->id.'.condition') === 'damaged')>Damaged — keep out of saleable stock</option>
-                    </select>
+                <label class="visually-hidden" for="replacementCategory">Replacement category</label>
+                <select id="replacementCategory" class="form-select mb-2"><option value="">All eligible categories</option></select>
+                <div id="replacementNote" class="small mb-2" role="status" aria-live="polite"></div>
+                <div id="replacementCount" class="small text-muted mb-2"></div>
+                <div class="exchange-grid-scroll">
+                    <div id="replacementGrid" class="row g-2"></div>
+                    <div id="replacementEmpty" class="text-muted p-3 d-none">No eligible items match your search.</div>
+                    <button id="moreReplacements" type="button" class="btn btn-outline-dark btn-sm w-100 mt-3 d-none">Show more items</button>
                 </div>
-            </div>
-            <template class="replacement-template">
-                <div class="row g-2 mb-2 replacement-row">
-                    <input type="hidden" data-field="sale_item_id" value="{{ $item->id }}">
-                    <div class="col-sm-7"><select class="form-select replacement-product" data-field="product_id" aria-label="Replacement for {{ $item->p_name }}" required>
-                        <option value="">Choose an eligible replacement</option>
-                        @foreach($products as $product)
-                            @if($product['id'] === $item->product_id || (int) round($product['price'] * 100) === $paidCents)
-                            <option value="{{ $product['id'] }}" data-stock="{{ $product['stock'] }}" data-sku="{{ $product['sku'] }}" data-barcode="{{ $product['barcode'] }}">{{ $product['name'] }} · {{ $product['sku'] }} · {{ $product['stock'] }} in stock{{ $product['id'] === $item->product_id ? ' · Same product' : '' }}</option>
-                            @endif
-                        @endforeach
-                    </select></div>
-                    <div class="col-sm-3"><input class="form-control replacement-qty" data-field="quantity" type="number" min="1" step="1" value="1" aria-label="Replacement quantity" required></div>
-                    <div class="col-sm-2"><button type="button" class="btn btn-outline-dark scan-replacement">Scan</button> <button type="button" class="btn btn-outline-danger remove-replacement">Remove</button></div>
-                    <div class="small text-danger scan-error" role="status"></div>
-                </div>
-            </template>
-            <div class="replacements"></div>
-            <button type="button" class="btn btn-outline-dark add-replacement">Add replacement</button>
-            <div class="small mt-2 line-status" role="status"></div>
+            </div></div>
         </div>
-    </section>
-    @endforeach
-    <label class="form-label" for="reason">Reason (optional)</label>
-    <input class="form-control mb-3" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}">
-    <div class="card mb-3"><div class="card-body">
-        <h5>Review exchange</h5><ul id="exchangeReview"></ul>
-        <div id="exchangeStatus" role="status" class="mb-3"></div>
-        <button class="btn btn-danger" id="submitBtn" disabled>Complete exchange</button>
-        <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary">Cancel</a>
-    </div></div>
+        <div class="col-lg-5">
+            <h5>Items being returned</h5>
+            @foreach($lines as $line)
+            @php $item = $line['item']; @endphp
+            <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-product="{{ $item->product_id }}" data-paid="{{ $line['paid_cents'] }}" data-name="{{ $item->p_name }}">
+                <div class="card-header"><strong>{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
+                <div class="card-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-5"><label class="form-label small" for="return-{{ $item->id }}">Return quantity</label>
+                            <input id="return-{{ $item->id }}" class="form-control return-qty" name="returns[{{ $item->id }}][quantity]" type="number" min="0" max="{{ $line['left'] }}" step="1" value="{{ old('returns.'.$item->id.'.quantity', 0) }}">
+                        </div>
+                        <div class="col-7"><label class="form-label small" for="condition-{{ $item->id }}">Condition</label>
+                            <select id="condition-{{ $item->id }}" class="form-select" name="returns[{{ $item->id }}][condition]">
+                                <option value="good" @selected(old('returns.'.$item->id.'.condition', 'good') === 'good')>Good — return to stock</option>
+                                <option value="damaged" @selected(old('returns.'.$item->id.'.condition') === 'damaged')>Damaged — keep out of stock</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="replacements"></div>
+                    <button type="button" class="btn btn-outline-primary btn-sm browse-replacements">Choose replacements</button>
+                    <div class="small mt-2 line-status" role="status"></div>
+                </div>
+            </section>
+            @endforeach
+            <label class="form-label" for="reason">Reason (optional)</label>
+            <input class="form-control mb-3" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}">
+            <div class="card mb-3"><div class="card-body">
+                <h5>Review exchange</h5><ul id="exchangeReview" class="small ps-3"></ul>
+                <div id="exchangeStatus" role="status" class="mb-3"></div>
+                <button class="btn btn-danger" id="submitBtn" disabled>Complete exchange</button>
+                <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary">Cancel</a>
+            </div></div>
+        </div>
+    </div>
+    <template id="replacementRowTemplate">
+        <div class="replacement-row border rounded p-2 mb-2">
+            <input type="hidden" data-field="sale_item_id">
+            <input type="hidden" class="replacement-product" data-field="product_id">
+            <div class="d-flex justify-content-between gap-2 align-items-start">
+                <div class="small"><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
+                <button type="button" class="btn btn-outline-danger btn-sm remove-replacement">Remove</button>
+            </div>
+            <label class="d-flex align-items-center gap-2 small mt-2">Replacement quantity
+                <input class="form-control form-control-sm replacement-qty" data-field="quantity" type="number" min="1" step="1" value="1" style="max-width:90px" required>
+            </label>
+        </div>
+    </template>
 </form>
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const form = document.getElementById('exchangeForm');
-    const sections = [...form.querySelectorAll('.exchange-line')];
-    const previous = @json(old('items', []));
-    let submitting = false;
-    let dirty = false;
-    function add(section, item = null) {
-        const row = section.querySelector('.replacement-template').content.firstElementChild.cloneNode(true);
-        if (item) {
-            row.querySelector('.replacement-product').value = item.product_id;
-            row.querySelector('.replacement-qty').value = item.quantity;
-        }
-        section.querySelector('.replacements').appendChild(row);
-    }
-    function update() {
-        let valid = true, total = 0, index = 0;
-        const stock = {}, limits = {};
-        const review = document.getElementById('exchangeReview');
-        review.replaceChildren();
-        sections.forEach(section => {
-            const input = section.querySelector('.return-qty');
-            const returned = Number(input.value);
-            const selected = Number.isInteger(returned) && returned > 0;
-            section.querySelector('.add-replacement').disabled = !selected;
-            let matched = 0, complete = true;
-            section.querySelectorAll('.replacement-row').forEach(row => {
-                const select = row.querySelector('.replacement-product');
-                const quantity = row.querySelector('.replacement-qty');
-                row.querySelectorAll('[data-field]').forEach(field => {
-                    field.disabled = !selected;
-                    field.name = `items[${index}][${field.dataset.field}]`;
-                });
-                index++;
-                if (!selected) return;
-                const qty = Number(quantity.value);
-                const option = select.selectedOptions[0];
-                const available = Number(option?.dataset.stock || 0);
-                quantity.max = available;
-                if (!select.value || !Number.isInteger(qty) || qty < 1) complete = false;
-                else {
-                    matched += qty;
-                    stock[select.value] = (stock[select.value] || 0) + qty;
-                    limits[select.value] = available;
-                    const li = document.createElement('li');
-                    li.textContent = `${section.dataset.name} → ${option.textContent} × ${qty}`;
-                    review.appendChild(li);
-                }
-            });
-            const status = section.querySelector('.line-status');
-            status.textContent = selected ? `${matched} replacement(s) selected for ${returned} returned item(s).` : 'Not selected for exchange.';
-            const okay = !selected || (complete && matched === returned && input.checkValidity());
-            status.className = `small mt-2 line-status ${okay ? 'text-success' : 'text-danger'}`;
-            if (!okay || !input.checkValidity()) valid = false;
-            if (selected) total += returned;
-        });
-        const insufficient = Object.keys(stock).some(id => stock[id] > limits[id]);
-        valid = valid && total > 0 && !insufficient;
-        document.getElementById('exchangeStatus').textContent = insufficient ? 'Combined replacement quantities exceed available stock.' : valid ? `${total} item(s) ready. One-for-one exchange; no payment or refund.` : 'Match every selected return quantity with eligible replacements.';
-        document.getElementById('submitBtn').disabled = !valid;
-    }
-    sections.forEach(section => {
-        Object.values(previous).filter(item => String(item.sale_item_id) === section.dataset.line).forEach(item => add(section, item));
-    });
-    form.addEventListener('input', () => { dirty = true; update(); });
-    form.addEventListener('change', e => {
-        const section = e.target.closest('.exchange-line');
-        if (e.target.matches('.return-qty') && Number(e.target.value) > 0 && !section.querySelector('.replacement-row')) add(section);
-        dirty = true;
-        update();
-    });
-    form.addEventListener('click', e => {
-        const section = e.target.closest('.exchange-line');
-        if (e.target.closest('.scan-replacement')) {
-            const row = e.target.closest('.replacement-row');
-            InvenScan.open('Scan replacement item', code => {
-                const select = row.querySelector('.replacement-product');
-                const value = String(code).trim().toLowerCase();
-                const option = [...select.options].find(option => option.value && [option.dataset.sku, option.dataset.barcode].some(code => code && code.toLowerCase() === value));
-                row.querySelector('.scan-error').textContent = option ? '' : 'This item is not an eligible replacement for this receipt line.';
-                if (option) { select.value = option.value; dirty = true; update(); }
-            });
-        }
-        if (e.target.closest('.add-replacement')) { add(section); dirty = true; update(); }
-        if (e.target.closest('.remove-replacement')) { e.target.closest('.replacement-row').remove(); dirty = true; update(); }
-    });
-    form.addEventListener('submit', e => {
-        update();
-        if (document.getElementById('submitBtn').disabled) { e.preventDefault(); return; }
-        submitting = true;
-        document.getElementById('submitBtn').disabled = true;
-    });
-    window.addEventListener('beforeunload', e => {
-        if (dirty && !submitting && !window.invenSessionExpired) { e.preventDefault(); e.returnValue = ''; }
-    });
-    update();
-});
-</script>
+@php
+    $exchangeGridData = ['products' => $products, 'categories' => $categories, 'previous' => old('items', [])];
+@endphp
+<script type="application/json" id="exchangeGridData">@json($exchangeGridData)</script>
+@vite('resources/js/exchange-grid.js')
 @endif
 <h5 class="mt-4">Recent exchanges</h5>
 <div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Actions</th></tr></thead><tbody>
