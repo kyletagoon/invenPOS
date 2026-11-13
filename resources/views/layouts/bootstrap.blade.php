@@ -19,6 +19,7 @@
     };
 
 </script>
+    @vite('resources/js/unsaved-changes.js')
     <title>@yield('title', 'InvenPOS') - InvenPOS</title>
     @auth
     <script>
@@ -147,6 +148,7 @@
     </div>
 </nav>
 
+@include('partials.unsaved-warning')
 <main class="container pb-5">
     @if (session('cash_status'))
         <div class="alert alert-success alert-dismissible fade show">
@@ -237,7 +239,7 @@
         const msg = f.dataset ? f.dataset.confirm : null;
         if (!msg) return;
         e.preventDefault();
-        window.appConfirm(msg, function () { f.submit(); }, {
+        window.appConfirm(msg, function () { if (window.UnsavedChanges) window.UnsavedChanges.commitForm(f); else f.submit(); }, {
             ok: f.dataset.confirmOk,
             btnClass: f.dataset.confirmClass,
         });

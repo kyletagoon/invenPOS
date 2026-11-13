@@ -129,7 +129,7 @@
 <!-- VOID REASON MODAL -->
 <div class="modal fade" id="voidModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" id="voidForm" class="modal-content">
+        <form data-unsaved="sale void reason" method="POST" id="voidForm" class="modal-content">
             @csrf
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title">Void Cashier Mistake</h5>

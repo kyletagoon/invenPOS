@@ -804,6 +804,16 @@ window.POSReceiptBridge = {
     if (amount) { el('payAmount').value = amount; el('payAmount').dispatchEvent(new Event('input', {bubbles:true})); }
   }
 };
+function registerSaleWarning() {
+  window.UnsavedChanges.register('pos-sale', {
+    label: 'current POS sale', isDirty: () => cart.length > 0,
+    isBusy: () => checkoutPending,
+    message: 'Your current sale has not been completed. Leaving will discard its items, discounts and payment details.',
+    busyMessage: 'Your sale is being saved. Please wait for it to finish before leaving.'
+  });
+}
+if (window.UnsavedChanges) registerSaleWarning();
+else window.addEventListener('unsaved-ready', registerSaleWarning, {once: true});
 renderChips(); renderGrid(); renderCart();
 </script>
 @vite('resources/js/payment-verification.js')

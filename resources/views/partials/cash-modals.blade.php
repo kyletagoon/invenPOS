@@ -17,7 +17,7 @@
 @if ($needsOpening)
 <div class="modal fade" id="openingModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('cash.open') }}" class="modal-content border-0 shadow">
+        <form data-unsaved="opening cash count" method="POST" action="{{ route('cash.open') }}" class="modal-content border-0 shadow">
             @csrf
             <div class="modal-header border-0 pb-0">
                 <div>
@@ -62,7 +62,7 @@
 
 <div class="modal fade" id="remitModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="POST" action="{{ route('cash.remit') }}" class="modal-content border-0 shadow">
+        <form data-unsaved="cash remittance" method="POST" action="{{ route('cash.remit') }}" class="modal-content border-0 shadow">
             @csrf
             <div class="modal-header border-0 pb-0">
                 <div>

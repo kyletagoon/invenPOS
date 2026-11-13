@@ -354,7 +354,7 @@
 @endphp
 <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm">
+        <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
             <input type="hidden" name="period" value="{{ $period }}">
             <input type="hidden" name="from" value="{{ $from->format('Y-m-d') }}">
             <input type="hidden" name="to" value="{{ $to->format('Y-m-d') }}">

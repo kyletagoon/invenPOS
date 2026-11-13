@@ -5,7 +5,7 @@
 <div class="mx-auto" style="max-width:480px">
     <h2>Add user</h2>
 
-    <form method="POST" action="{{ route('admin.users.store') }}">
+    <form data-unsaved="new employee" method="POST" action="{{ route('admin.users.store') }}">
         @csrf
 
         <div class="mb-3">

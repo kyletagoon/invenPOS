@@ -29,7 +29,7 @@
                 <div class="card-body p-4">
                     <h2 class="h5 mb-4">Profile picture</h2>
 
-                    <form method="POST" action="{{ route('account.avatar') }}" enctype="multipart/form-data" id="avatarForm">
+                    <form data-unsaved="profile picture" method="POST" action="{{ route('account.avatar') }}" enctype="multipart/form-data" id="avatarForm">
                         @csrf
 
                         {{-- Live preview --}}
@@ -93,7 +93,7 @@
             <div class="card shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h5 mb-3">Login details</h2>
-                    <form method="POST" action="{{ route('account.details') }}">
+                    <form data-unsaved="account details" method="POST" action="{{ route('account.details') }}">
                         @csrf
                         @method('PATCH')
                         <div class="mb-3">
@@ -123,7 +123,7 @@
             <div class="card shadow-sm mb-4">
                 <div class="card-body p-4">
                     <h2 class="h5 mb-3">Change password</h2>
-                    <form method="POST" action="{{ route('account.change-password') }}">
+                    <form data-unsaved="password change" method="POST" action="{{ route('account.change-password') }}">
                         @csrf
                         @method('PUT')
                         <div class="mb-3">

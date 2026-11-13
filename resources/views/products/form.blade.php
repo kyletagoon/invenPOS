@@ -15,7 +15,7 @@
         </div>
     @endif
 
-    <form method="POST" enctype="multipart/form-data"
+    <form data-unsaved="product details" method="POST" enctype="multipart/form-data"
           action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}">
         @csrf
         @if ($product->exists)

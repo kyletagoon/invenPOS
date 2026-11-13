@@ -16,7 +16,7 @@
 
 <div class="card mb-4"><div class="card-body">
     <h5>Add a shortcut</h5>
-    <form method="POST" action="{{ route('discounts.store') }}" class="row g-2 align-items-end">
+    <form data-unsaved="discount shortcut" method="POST" action="{{ route('discounts.store') }}" class="row g-2 align-items-end">
         @csrf
         <div class="col-md-5">
             <label class="form-label small mb-1">Name</label>
