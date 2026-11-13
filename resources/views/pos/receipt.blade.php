@@ -129,7 +129,7 @@
     @if ($vatRate > 0)
         <div class="sep"></div>
         <div class="line"><span>VATable</span><span>₱{{ number_format($vatable, 2) }}</span></div>
-        <div class="line"><span>VAT (12%)</span><span>₱{{ number_format($vatAmount, 2) }}</span></div>
+        <div class="line"><span>VAT ({{ rtrim(rtrim(number_format($vatRate, 2, '.', ''), '0'), '.') }}%)</span><span>₱{{ number_format($vatAmount, 2) }}</span></div>
     @endif
 
     <div class="sep"></div>

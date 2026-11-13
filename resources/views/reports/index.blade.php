@@ -116,13 +116,15 @@
                     <h5>Profit breakdown</h5>
                     <div class="brk">
                         <div><span>Total sales</span><span class="amt">₱{{ number_format($summary['total'], 2) }}</span></div>
-                        <div><span class="text-muted">VAT included</span><span class="amt text-muted">₱{{ number_format($summary['vat'], 2) }}</span></div>
+                        @if($summary['vat'] > 0)
+                        <div><span class="text-muted">Historical VAT</span><span class="amt text-muted">₱{{ number_format($summary['vat'], 2) }}</span></div>
+                        @endif
                         <div><span class="text-muted">Discounts given</span><span class="amt text-muted">₱{{ number_format($summary['discounts'], 2) }}</span></div>
                         <div><span>Gross profit</span><span class="amt {{ $summary['gross_profit'] < 0 ? 'text-danger' : 'text-success' }}">₱{{ number_format($summary['gross_profit'], 2) }}</span></div>
                         <div><span>Expenses</span><span class="amt">− ₱{{ number_format($summary['expenses'], 2) }}</span></div>
                         <div class="total"><span>Net profit</span><span class="amt {{ $summary['net_profit'] < 0 ? 'text-danger' : 'text-success' }}">₱{{ number_format($summary['net_profit'], 2) }}</span></div>
                     </div>
-                    <div class="text-muted small mt-2">Gross profit = sales without VAT − cost of items.</div>
+                    <div class="text-muted small mt-2">{{ $summary['vat'] > 0 ? 'Gross profit = sales − historical VAT − cost of items.' : 'Gross profit = sales − cost of items.' }}</div>
                 </div></div>
             </div>
         </div>
