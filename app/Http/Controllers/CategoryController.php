@@ -18,64 +18,44 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function index(): View
     {
-        $categories = Category::whereNull('parent_id')
-            ->with(['children' => function ($query) {
-                $query->withCount('products')->orderBy('category_name');
-            }])
-            ->withCount('products')
-            ->orderBy('category_name')
-            ->paginate(15);
+        $categories = Category::withCount('products')->orderBy('category_name')->paginate(15);
 
-        $mainCategories = Category::whereNull('parent_id')->orderBy('category_name')->get();
-
-        return view('categories.index', compact('categories', 'mainCategories'));
+        return view('categories.index', compact('categories'));
     }
 
     public function create(): View
     {
-        $mainCategories = Category::whereNull('parent_id')->orderBy('category_name')->get();
-        return view('categories.form', [
-            'category' => new Category(),
-            'mainCategories' => $mainCategories
-        ]);
+        return view('categories.form', ['category' => new Category]);
     }
 
     public function store(CategoryRequest $request): RedirectResponse
     {
         Category::create($request->validated());
+
         return redirect()->route('categories.index')->with('status', 'Category added.');
     }
 
     public function edit(Category $category): View
     {
-        $mainCategories = Category::whereNull('parent_id')->where('id', '!=', $category->id)->orderBy('category_name')->get();
-        return view('categories.form', [
-            'category' => $category,
-            'mainCategories' => $mainCategories
-        ]);
+        return view('categories.form', compact('category'));
     }
 
     public function update(CategoryRequest $request, Category $category): RedirectResponse
     {
         $category->update($request->validated());
+
         return redirect()->route('categories.index')->with('status', 'Category updated.');
     }
 
     public function destroy(Category $category): RedirectResponse
     {
-        // 1. Check if it's a main category with subcategories
-        if ($category->children()->exists()) {
-            return redirect()->route('categories.index')
-                ->with('error', 'Cannot delete this main category because it has subcategories. Delete the subcategories first.');
-        }
-
-        // 2. Check if it has products
         if ($category->products()->exists()) {
             return redirect()->route('categories.index')
                 ->with('error', 'Cannot delete this category because it still has products assigned to it.');
         }
 
         $category->delete();
+
         return redirect()->route('categories.index')->with('status', 'Category deleted.');
     }
 }

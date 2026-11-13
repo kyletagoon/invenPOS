@@ -14,16 +14,7 @@ if (dataNode) {
     const allocated = section => rows(section).reduce((sum, row) => sum + (Number.isInteger(quantityOf(row)) && quantityOf(row) > 0 ? quantityOf(row) : 0), 0);
     const eligible = (product, section) => String(product.id) === section.dataset.product || Math.round(product.price * 100) === Number(section.dataset.paid);
     const money = value => '₱' + Number(value).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    function categoryAncestors(id) {
-        const result = [];
-        id = id == null ? '' : String(id);
-        while (categories.has(id) && !result.includes(id)) {
-            result.push(id); const parent = categories.get(id).parent_id;
-            id = parent == null ? '' : String(parent);
-        }
-        return result;
-    }
-    const categoryLabel = id => categoryAncestors(id).reverse().map(key => categories.get(key).category_name).join(' / ');
+    const categoryLabel = id => categories.get(String(id))?.category_name || 'Uncategorized';
     function reserved() {
         const counts = {};
         sections.filter(section => returned(section) > 0).forEach(section => rows(section).forEach(row => {
@@ -35,7 +26,7 @@ if (dataNode) {
     function renderCategories() {
         const select = $('replacementCategory');
         const old = select.value;
-        const included = new Set([...products.values()].filter(product => eligible(product, active)).flatMap(product => categoryAncestors(product.category)));
+        const included = new Set([...products.values()].filter(product => eligible(product, active)).map(product => String(product.category)));
         select.replaceChildren(new Option('All eligible categories', ''));
         categories.forEach((category, id) => { if (included.has(id)) select.add(new Option(categoryLabel(id), id)); });
         if ([...products.values()].some(product => eligible(product, active) && !product.category)) select.add(new Option('Uncategorized', 'uncategorized'));
@@ -54,7 +45,7 @@ if (dataNode) {
         const ready = active.querySelector('.return-qty').checkValidity() && Number.isInteger(returned(active)) && returned(active) > 0;
         const eligibleProducts = [...products.values()].filter(product => eligible(product, active));
         const filtered = eligibleProducts.filter(product => {
-            const matchCategory = !category || (category === 'uncategorized' ? !product.category : categoryAncestors(product.category).includes(category));
+            const matchCategory = !category || (category === 'uncategorized' ? !product.category : String(product.category) === category);
             return matchCategory && `${product.name} ${product.sku || ''} ${product.barcode || ''}`.toLocaleLowerCase().includes(query);
         });
         const grid = $('replacementGrid');

@@ -41,21 +41,12 @@
             <button type="submit" class="btn btn-dark">Search</button>
         </div>
     </div>
-    <div class="col-md-3">
-        <label class="form-label small mb-1 text-muted">Main Category</label>
-        <select name="main_cat" class="form-select" onchange="this.form.submit()">
-            <option value="">All Main Categories</option>
-            @foreach ($mainCategories as $main)
-                <option value="{{ $main->id }}" @selected($mainCatId == $main->id)>{{ $main->category_name }}</option>
-            @endforeach
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label class="form-label small mb-1 text-muted">Subcategory</label>
-        <select name="sub_cat" class="form-select" onchange="this.form.submit()" @if(!$mainCatId || $subCategories->isEmpty()) disabled @endif>
-            <option value="">All Subcategories</option>
-            @foreach ($subCategories as $sub)
-                <option value="{{ $sub->id }}" @selected($subCatId == $sub->id)>{{ $sub->category_name }}</option>
+    <div class="col-md-4">
+        <label class="form-label small mb-1 text-muted">Category</label>
+        <select name="category_id" class="form-select" onchange="this.form.submit()">
+            <option value="">All categories</option>
+            @foreach ($categories as $category)
+                <option value="{{ $category->id }}" @selected($categoryId == $category->id)>{{ $category->category_name }}</option>
             @endforeach
         </select>
     </div>
@@ -112,14 +103,7 @@
                         </td>
                         <td>
                             @if($product->category)
-                                @if($product->category->parent)
-                                    <div class="d-flex flex-column" style="line-height: 1.2;">
-                                        <span class="text-muted" style="font-size: 0.75rem;">{{ $product->category->parent->category_name }}</span>
-                                        <span class="fw-semibold" style="padding-left: 6px;">↳ {{ $product->category->category_name }}</span>
-                                    </div>
-                                @else
-                                    <span class="fw-semibold">{{ $product->category->category_name }}</span>
-                                @endif
+                                {{ $product->category->category_name }}
                             @else
                                 <span class="badge bg-light text-secondary border">Uncategorized</span>
                             @endif
@@ -185,12 +169,7 @@
                     
                     <div class="mb-3">
                         @if($product->category)
-                            @if($product->category->parent)
-                                <span class="text-muted small">{{ $product->category->parent->category_name }} ></span>
-                                <span class="fw-semibold small">{{ $product->category->category_name }}</span>
-                            @else
-                                <span class="fw-semibold small">{{ $product->category->category_name }}</span>
-                            @endif
+
                         @else
                             <span class="badge bg-light text-secondary border">Uncategorized</span>
                         @endif

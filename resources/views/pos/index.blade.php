@@ -320,7 +320,7 @@ function renderGrid() {
           : `<div class="ph">${esc(p.p_name.charAt(0).toUpperCase())}</div>`}
         <div class="card-body p-2">
           <div class="fw-bold small text-truncate">${esc(p.p_name)}</div>
-          <div class="text-muted" style="font-size: 0.7rem; margin-bottom: 4px;">${esc(p.sub_category_name)}</div>
+          <div class="text-muted" style="font-size: 0.7rem; margin-bottom: 4px;">${esc(p.category_name)}</div>
           
           ${p.event ? `<span class="badge bg-danger mb-1">${esc(p.event)}</span>` : ''}
           <div class="text-muted small mb-1">${p.p_quantity} in stock</div>

@@ -2,7 +2,7 @@
 
 Look up a receipt, set the return quantity and condition, then click eligible product cards to add replacements. Use **Replacing this receipt item** or **Choose replacements** to switch the receipt line being matched. The highlighted return card shows the active line.
 
-The grid supports product images, name/SKU search, category and subcategory filters, QR scanning, current stock, and Same item / Same price badges. Clicking an already selected product increases its quantity; quantities can also be edited directly. Each original receipt line keeps its own replacement list, allowing multiple returned items and split replacements in one exchange.
+The grid supports product images, name/SKU search, category filters, QR scanning, current stock, and Same item / Same price badges. Clicking an already selected product increases its quantity; quantities can also be edited directly. Each original receipt line keeps its own replacement list, allowing multiple returned items and split replacements in one exchange.
 
 Only the same product or products at the original unit price paid after discounts can be selected. The same product remains eligible if its current price changed. Displayed current prices do not introduce extra payments or refunds. Stock available on cards subtracts all replacement quantities already selected across the exchange. The server rechecks eligibility, quantity matching and stock inside the existing transaction when the exchange is completed.
 

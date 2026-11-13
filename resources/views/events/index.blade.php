@@ -45,8 +45,8 @@
             <div class="btn-group flex-wrap" role="group">
                 <input type="radio" class="btn-check" name="scope" id="scAll" value="all" @checked(old('scope', 'all') === 'all')>
                 <label class="btn btn-outline-dark" for="scAll">All items</label>
-                <input type="radio" class="btn-check" name="scope" id="scCat" value="category_tree" @checked(in_array(old('scope'), ['category_tree', 'categories']))>
-                <label class="btn btn-outline-dark" for="scCat">Categories and subcategories</label>
+                <input type="radio" class="btn-check" name="scope" id="scCat" value="categories" @checked(in_array(old('scope'), ['category_tree', 'categories']))>
+                <label class="btn btn-outline-dark" for="scCat">Selected categories</label>
                 <input type="radio" class="btn-check" name="scope" id="scSel" value="items" @checked(in_array(old('scope'), ['items', 'selected']))>
                 <label class="btn btn-outline-dark" for="scSel">Specific items</label>
             </div>
@@ -60,24 +60,18 @@
                         <option value="">Choose a category</option>
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <label for="eventSubcategory" class="form-label small mb-1">2. Choose a subcategory (optional)</label>
-                    <select id="eventSubcategory" name="filter_subcategory" class="form-select" disabled>
-                        <option value="">All subcategories and direct items</option>
-                    </select>
-                </div>
             </div>
             <div id="eventScopeHelp" class="small text-muted mt-2"></div>
         </div>
 
         <div id="catBox" class="mb-3 d-none">
-            <button type="button" id="addEventCategory" class="btn btn-outline-dark btn-sm mb-2" disabled>Add category or subcategory</button>
+            <button type="button" id="addEventCategory" class="btn btn-outline-dark btn-sm mb-2" disabled>Add category</button>
             <div id="eventCategorySelections" class="d-flex flex-wrap gap-2"></div>
             <div id="eventCategoryEmpty" class="small text-muted">No categories added yet.</div>
         </div>
 
         <div id="prodBox" class="mb-3 d-none">
-            <label for="prodSearch" class="form-label small mb-1">3. Select items for this event</label>
+            <label for="prodSearch" class="form-label small mb-1">2. Select items for this event</label>
             <input type="text" id="prodSearch" class="form-control mb-2" placeholder="Search this category by name or SKU" autocomplete="off" disabled>
             <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
                 <span id="eventVisibleCount" class="small text-muted" role="status"></span>
@@ -129,7 +123,7 @@
                     @if ($ev->scope === 'all')
                         All items
                     @else
-                        @if ($ev->categories->isNotEmpty())<div>Categories: {{ $ev->categories->map(fn ($category) => $categoryTree->label($category->id))->implode(', ') }}{{ $ev->scope === 'category_tree' ? ' (including subcategories)' : '' }}</div>@endif
+                        @if ($ev->categories->isNotEmpty())<div>Categories: {{ $ev->categories->pluck('category_name')->implode(', ') }}</div>@endif
                         @if (in_array($ev->scope, ['selected', 'items']) && $ev->products->isNotEmpty())<div>{{ $ev->products->count() }} selected {{ $ev->products->count() == 1 ? 'item' : 'items' }}</div><details><summary>View selected items</summary>@foreach ($ev->products as $item)<div>{{ $item->p_name }} <span class="text-muted">{{ $item->sku }}</span></div>@endforeach</details>@endif
                     @endif
                 </td>
@@ -163,10 +157,9 @@
 
 @php
     $selectionData = [
-        'categories' => $categories->map(fn ($category) => ['id' => $category->id, 'parent_id' => $category->parent_id, 'name' => $category->category_name])->values(),
+        'categories' => $categories->map(fn ($category) => ['id' => $category->id, 'name' => $category->category_name])->values(),
         'selectedCategories' => old('categories', []),
         'filterCategory' => old('filter_category', ''),
-        'filterSubcategory' => old('filter_subcategory', ''),
     ];
 @endphp
 <script type="application/json" id="eventSelectionData">@json($selectionData)</script>

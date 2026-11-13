@@ -24,8 +24,7 @@ class CategoryRequest extends FormRequest
                 // Ensure the name is unique across categories
                 Rule::unique('categories', 'category_name')->ignore($categoryId),
             ],
-            // ADD THIS LINE:
-            'parent_id' => ['nullable', 'exists:categories,id'],
+            'parent_id' => ['prohibited'],
         ];
     }
 }

@@ -2,20 +2,12 @@
 
 namespace App\Models;
 
-use App\Support\CategoryTree;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Event extends Model
 {
-    private ?CategoryTree $categoryTree = null;
-
-    public function useCategoryTree(CategoryTree $tree): void
-    {
-        $this->categoryTree = $tree;
-    }
-
     protected $fillable = ['name', 'price_type', 'value', 'scope', 'starts_on', 'ends_on', 'is_active'];
 
     protected function casts(): array
@@ -57,18 +49,11 @@ class Event extends Model
     /** Does this event cover the product? (categories and products must be loaded) */
     public function appliesTo(Product $product): bool
     {
-        if ($this->scope === 'category_tree') {
-            $this->categoryTree ??= new CategoryTree(Category::all(['id', 'parent_id', 'category_name']));
-
-            return $this->categoryTree->includes($this->categories->modelKeys(), $product->category_id);
-        }
-
-        // Preserve the exact category coverage of previously saved events.
         $inCategory = $this->categories->contains('id', $product->category_id);
 
         return match ($this->scope) {
             'all' => true,
-            'categories' => $inCategory,
+            'categories', 'category_tree' => $inCategory,
             'items' => $this->products->contains('id', $product->id),
             'selected' => $inCategory || $this->products->contains('id', $product->id),
             default => false,

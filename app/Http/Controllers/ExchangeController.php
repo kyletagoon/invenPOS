@@ -65,7 +65,7 @@ class ExchangeController extends Controller
                 ])->values()
             : collect();
 
-        $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name', 'parent_id']) : collect();
+        $categories = $sale ? Category::orderBy('category_name')->get(['id', 'category_name']) : collect();
 
         $recent = Exchange::with('sale', 'user')
             ->when(! $user->hasRole('admin'), fn ($q) => $q->where('user_id', $user->id))

@@ -25,9 +25,9 @@ class EventSelectionTest extends TestCase
         $this->actingAs($user);
     }
 
-    private function category(string $name, ?Category $parent = null): Category
+    private function category(string $name): Category
     {
-        return Category::create(['category_name' => $name, 'parent_id' => $parent?->id]);
+        return Category::create(['category_name' => $name]);
     }
 
     private function product(string $name, ?Category $category = null, bool $active = true): Product
@@ -44,7 +44,7 @@ class EventSelectionTest extends TestCase
     public function test_specific_items_only_discount_checked_products_even_when_categories_are_submitted(): void
     {
         $parent = $this->category('Tops');
-        $child = $this->category('Shirts', $parent);
+        $child = $this->category('Shirts');
         $selected = $this->product('Chosen shirt', $child);
         $sibling = $this->product('Other shirt', $child);
         $this->post('/events', $this->data('items', ['categories' => [$parent->id], 'products' => [$selected->id]]))
@@ -65,30 +65,27 @@ class EventSelectionTest extends TestCase
         $this->assertEquals(100, $sale->items()->where('product_id', $sibling->id)->firstOrFail()->unit_price);
     }
 
-    public function test_whole_category_includes_descendants_and_future_subcategories(): void
+    public function test_whole_category_includes_future_products_in_that_category_only(): void
     {
-        $parent = $this->category('Clothing');
-        $child = $this->category('Bottoms', $parent);
-        $grandchild = $this->category('Jeans', $child);
+        $category = $this->category('Clothing');
         $outside = $this->category('Shoes');
-        $products = [$this->product('Direct', $parent), $this->product('Bottom', $child), $this->product('Jean', $grandchild)];
+        $products = [$this->product('Top', $category), $this->product('Jeans', $category)];
         $other = $this->product('Shoe', $outside);
-        $this->post('/events', $this->data('category_tree', ['categories' => [$parent->id]]))->assertSessionHasNoErrors();
-        $future = $this->category('New subcategory', $parent);
-        $products[] = $this->product('New item', $future);
+        $this->post('/events', $this->data('categories', ['categories' => [$category->id]]))->assertSessionHasNoErrors();
+        $products[] = $this->product('New item', $category);
         $map = app(PricingService::class)->priceMap();
         foreach ($products as $product) {
             $this->assertSame(50.0, $map[$product->id]['price']);
         }
         $this->assertArrayNotHasKey($other->id, $map);
-        $this->get('/events')->assertOk()->assertSee('including subcategories');
+        $this->get('/events')->assertOk()->assertSee('Selected categories')->assertDontSee('eventSubcategory');
     }
 
-    public function test_subcategory_selection_excludes_its_parent_and_siblings(): void
+    public function test_category_selection_excludes_other_categories(): void
     {
         $parent = $this->category('Tops');
-        $child = $this->category('Shirts', $parent);
-        $sibling = $this->category('Jackets', $parent);
+        $child = $this->category('Shirts');
+        $sibling = $this->category('Jackets');
         $chosen = $this->product('Shirt', $child);
         $excluded = [$this->product('Top', $parent), $this->product('Jacket', $sibling), $this->product('Uncategorized')];
         $this->post('/events', $this->data('category_tree', ['categories' => [$child->id]]))->assertSessionHasNoErrors();
@@ -97,7 +94,7 @@ class EventSelectionTest extends TestCase
         foreach ($excluded as $product) {
             $this->assertArrayNotHasKey($product->id, $map);
         }
-        $this->get('/events')->assertSee('Tops / Shirts');
+        $this->get('/events')->assertSee('Shirts')->assertDontSee('Tops / Shirts');
     }
 
     public function test_item_selection_requires_a_checked_active_product(): void
@@ -123,7 +120,7 @@ class EventSelectionTest extends TestCase
     public function test_existing_category_and_mixed_events_keep_their_original_coverage(): void
     {
         $parent = $this->category('Tops');
-        $child = $this->category('Shirts', $parent);
+        $child = $this->category('Shirts');
         $direct = $this->product('Direct top', $parent);
         $descendant = $this->product('Child shirt', $child);
         $extra = $this->product('Explicit item');

@@ -51,24 +51,13 @@
         </div>
 
         <div class="col-md-4 d-none" id="newProductCategoryWrapper">
-            <div class="row g-1">
-                <div class="col-6">
-                    <label class="form-label small mb-1 fw-semibold">Main Category</label>
-                    <select id="mainCategorySelect" class="form-select" onchange="updateSubcategories()">
-                        <option value="">None</option>
-                        @foreach ($categories as $category)
-                            <option value="{{ $category->id }}">{{ $category->category_name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-6">
-                    <label class="form-label small mb-1 fw-semibold">Subcategory</label>
-                    <select id="subCategorySelect" class="form-select" disabled>
-                        <option value="">Select main first</option>
-                    </select>
-                </div>
-            </div>
-            <input type="hidden" name="new_product_category_id" id="finalCategoryId">
+            <label for="newProductCategory" class="form-label small mb-1 fw-semibold">Category</label>
+            <select id="newProductCategory" name="new_product_category_id" class="form-select">
+                <option value="">None</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->id }}" @selected(old('new_product_category_id') == $category->id)>{{ $category->category_name }}</option>
+                @endforeach
+            </select>
         </div>
         
         <div class="col-md-2">
@@ -180,7 +169,6 @@
 </div>
 
 <script>
-    const categoriesData = @json($categories);
 
     function toggleProductMode() {
         const isNew = document.getElementById('isNewProduct').checked;
@@ -247,51 +235,6 @@
 
         toggleCustomReason();
     }
-
-    // --- CASCADING CATEGORY LOGIC ---
-    function updateSubcategories() {
-        const mainSelect = document.getElementById('mainCategorySelect');
-        const subSelect = document.getElementById('subCategorySelect');
-        const finalInput = document.getElementById('finalCategoryId');
-        const mainId = mainSelect.value;
-
-        subSelect.innerHTML = '';
-        
-        if (!mainId) {
-            subSelect.disabled = true;
-            subSelect.innerHTML = '<option value="">Select main first</option>';
-            finalInput.value = '';
-            return;
-        }
-
-        const mainCategory = categoriesData.find(c => c.id == mainId);
-        
-        if (mainCategory && mainCategory.children && mainCategory.children.length > 0) {
-            subSelect.disabled = false;
-            
-            const defaultOpt = document.createElement('option');
-            defaultOpt.value = mainId;
-            defaultOpt.textContent = `General ${mainCategory.category_name}`;
-            subSelect.appendChild(defaultOpt);
-
-            mainCategory.children.forEach(child => {
-                const opt = document.createElement('option');
-                opt.value = child.id;
-                opt.textContent = child.category_name;
-                subSelect.appendChild(opt);
-            });
-
-            finalInput.value = subSelect.value;
-        } else {
-            subSelect.disabled = true;
-            subSelect.innerHTML = '<option value="">No subcategories</option>';
-            finalInput.value = mainId;
-        }
-    }
-
-    document.getElementById('subCategorySelect').addEventListener('change', function() {
-        document.getElementById('finalCategoryId').value = this.value;
-    });
 
     // --- CUSTOM REASON LOGIC ---
     function toggleCustomReason() {
