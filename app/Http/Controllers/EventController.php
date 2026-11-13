@@ -5,67 +5,81 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
+use App\Support\CategoryTree;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EventController extends Controller
 {
     public function index(): View
     {
+        $categories = Category::orderBy('category_name')->get();
+
         return view('events.index', [
-            'events'     => Event::with(['categories', 'products'])->orderByDesc('id')->get(),
-            'categories' => Category::orderBy('category_name')->get(),
-            'products'   => Product::where('is_active', true)->orderBy('p_name')->get(['id', 'p_name', 'sku', 'category_id']),
+            'categoryTree' => new CategoryTree($categories),
+            'events' => Event::with(['categories', 'products'])->orderByDesc('id')->get(),
+            'categories' => $categories,
+            'products' => Product::where('is_active', true)->orderBy('p_name')->get(['id', 'p_name', 'sku', 'category_id']),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name'         => ['required', 'string', 'max:60'],
-            'price_type'   => ['required', 'in:fixed_price,percent_off'],
-            'value'        => ['required', 'numeric', 'gt:0', 'max:999999'],
-            'scope'        => ['required', 'in:all,categories,selected'],
-            'categories'   => ['nullable', 'array'],
-            'categories.*' => ['exists:categories,id'],
-            'products'     => ['nullable', 'array'],
-            'products.*'   => ['exists:products,id'],
-            'starts_on'    => ['nullable', 'date'],
-            'ends_on'      => ['nullable', 'date', 'after_or_equal:starts_on'],
+            'name' => ['required', 'string', 'max:60'],
+            'price_type' => ['required', 'in:fixed_price,percent_off'],
+            'value' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'scope' => ['required', 'in:all,categories,selected,category_tree,items'],
+            'categories' => ['nullable', 'array'],
+            'categories.*' => ['integer', 'distinct', 'exists:categories,id'],
+            'products' => ['nullable', 'array'],
+            'products.*' => ['integer', 'distinct', Rule::exists('products', 'id')->when($request->input('scope') === 'items', fn ($rule) => $rule->where('is_active', true))],
+            'starts_on' => ['nullable', 'date'],
+            'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
         ]);
 
         $categories = $data['categories'] ?? [];
-        $products   = $data['products'] ?? [];
+        $products = $data['products'] ?? [];
 
         if ($data['price_type'] === 'percent_off' && (float) $data['value'] > 100) {
             return back()->withInput()->withErrors(['value' => 'A percentage cannot be more than 100.']);
         }
-        if ($data['scope'] === 'categories' && ! $categories) {
+        if (in_array($data['scope'], ['categories', 'category_tree']) && ! $categories) {
             return back()->withInput()->withErrors(['categories' => 'Pick at least one category.']);
         }
         if ($data['scope'] === 'selected' && ! $categories && ! $products) {
             return back()->withInput()->withErrors(['products' => 'Pick at least one category or item.']);
         }
 
-        $event = Event::create([
-            'name'       => $data['name'],
-            'price_type' => $data['price_type'],
-            'value'      => $data['value'],
-            'scope'      => $data['scope'],
-            'starts_on'  => $data['starts_on'] ?? null,
-            'ends_on'    => $data['ends_on'] ?? null,
-            'is_active'  => true,
-        ]);
-
-        if ($data['scope'] !== 'all') {
-            $event->categories()->sync($categories);
-        }
-        if ($data['scope'] === 'selected') {
-            $event->products()->sync($products);
+        if ($data['scope'] === 'items' && ! $products) {
+            return back()->withInput()->withErrors(['products' => 'Select at least one item. Category filters alone do not include items.']);
         }
 
-        return back()->with('status', 'Event "' . $event->name . '" saved.');
+        $event = DB::transaction(function () use ($data, $categories, $products) {
+            $event = Event::create([
+                'name' => $data['name'],
+                'price_type' => $data['price_type'],
+                'value' => $data['value'],
+                'scope' => $data['scope'],
+                'starts_on' => $data['starts_on'] ?? null,
+                'ends_on' => $data['ends_on'] ?? null,
+                'is_active' => true,
+            ]);
+
+            if (in_array($data['scope'], ['categories', 'category_tree', 'selected'])) {
+                $event->categories()->sync($categories);
+            }
+            if (in_array($data['scope'], ['selected', 'items'])) {
+                $event->products()->sync($products);
+            }
+
+            return $event;
+        });
+
+        return back()->with('status', 'Event "'.$event->name.'" saved.');
     }
 
     public function toggle(Event $event): RedirectResponse

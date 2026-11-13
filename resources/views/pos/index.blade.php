@@ -590,6 +590,7 @@ function renderPay() {
     `<button type="button" class="btn btn-sm ${pay.method === v ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" onclick="setPayMethod('${v}')">${label}</button>`).join('');
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
+  el('payExact').classList.toggle('d-none', pay.method !== 'cash');
   el('refBox').classList.toggle('d-none', pay.method === 'cash');
 
   const qr = PAY_QR[pay.method];
@@ -609,8 +610,9 @@ function renderPay() {
 
 function renderDiff() {
   const diff = r2(dueNow() - (parseFloat(pay.amount) || 0));
-  el('payDiff').textContent = '₱' + Math.abs(diff).toFixed(2);
-  el('payLabel').textContent = diff > 0 ? 'Remaining' : 'Change';
+  const cash = pay.method === 'cash';
+  el('payDiff').textContent = '₱' + (cash ? Math.abs(diff) : Math.max(0, diff)).toFixed(2);
+  el('payLabel').textContent = cash ? (diff > 0 ? 'Remaining' : 'Change') : 'Remaining balance';
   
   if (diff <= 0) {
       el('payDiff').className = 'fs-3 fw-bold text-success';

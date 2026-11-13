@@ -1,23 +1,31 @@
 window.InvenScan = (function () {
-    const LIB_JSQR = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+    const scriptUrl = document.currentScript.src;
+    const LIB_JSQR = new URL('../vendor/jsqr/jsQR.js', scriptUrl).href;
+    const WORKER_URL = new URL('qr-worker.js', scriptUrl);
+    WORKER_URL.search = new URL(scriptUrl).search;
     const LIB_H5 = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
 
     let onResult = null, modal = null, handled = false, token = 0;
     let stream = null, video = null, overlay = null, running = false, detector = null, work = null;
     let frameCallbackId = null;
-    let lastScanTime = 0; // Used for throttling
+    let lastScanTime = 0, passes = 0, nativeMisses = 0, worker = null, pendingDecode = null;
+    let zoomTrack = null, zoomCaps = null, baseZoom = 1, lastZoomTime = 0, zoomBusy = false;
+    const scripts = new Map();
     const $ = id => document.getElementById(id);
 
     /* ---------- helpers ---------- */
     function loadScript(url, isLoaded) {
-        return new Promise((resolve, reject) => {
-            if (isLoaded()) return resolve();
-            const s = document.createElement('script');
-            s.src = url;
-            s.onload = resolve;
-            s.onerror = () => reject(new Error('Could not load the scanner.'));
-            document.head.appendChild(s);
-        });
+        if (isLoaded()) return Promise.resolve();
+        if (!scripts.has(url)) {
+            scripts.set(url, new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = url;
+                s.onload = resolve;
+                s.onerror = () => { scripts.delete(url); s.remove(); reject(new Error('Could not load the scanner.')); };
+                document.head.appendChild(s);
+            }));
+        }
+        return scripts.get(url);
     }
     const loadJsQR = () => loadScript(LIB_JSQR, () => !!window.jsQR);
     const loadH5 = () => loadScript(LIB_H5, () => !!window.Html5Qrcode);
@@ -46,26 +54,35 @@ window.InvenScan = (function () {
 
     function teardown() {
         running = false;
-        if (video && frameCallbackId) {
-            video.cancelVideoFrameCallback(frameCallbackId);
-            frameCallbackId = null;
+        if (video && frameCallbackId !== null) {
+            if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frameCallbackId);
+            else cancelAnimationFrame(frameCallbackId);
         }
-        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-        video = null;
-        overlay = null;
+        frameCallbackId = null;
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        if (worker) worker.terminate();
+        worker = null;
+        if (pendingDecode) pendingDecode(null);
+        pendingDecode = null;
+        zoomTrack = null; zoomCaps = null; zoomBusy = false;
+        video = null; overlay = null;
         $('scanLive').innerHTML = '';
     }
 
-    function finish(text) {
-        if (handled) return;
+    function finish(text, myToken = token) {
+        if (handled || myToken !== token) return;
         handled = true;
+        running = false;
         beep();
         const cb = onResult;
-        // Fast 100ms delay to show the green box, then close
+        if ($('scanMsg')) $('scanMsg').textContent = 'QR code found';
+        // Briefly keep the detected outline visible before navigating.
         setTimeout(() => {
+            if (myToken !== token) return;
             modal.hide();
-            setTimeout(() => { if (cb) cb(String(text).trim()); }, 10);
-        }, 100);
+            if (cb) cb(String(text).trim());
+        }, 180);
     }
 
     /* ---------- the UI ---------- */
@@ -73,10 +90,11 @@ window.InvenScan = (function () {
         $('scanLive').innerHTML = `
             <div style="position:relative;background:#000;border-radius:12px;overflow:hidden; height: 50vh; display: flex; align-items: center; justify-content: center;">
                 <video id="scanVideo" playsinline muted autoplay style="width:100%; height:100%; object-fit:contain;"></video>
+                <div aria-hidden="true" style="position:absolute;width:65%;height:65%;max-width:300px;max-height:300px;border:2px solid rgba(255,255,255,.65);border-radius:12px;pointer-events:none"></div>
                 <canvas id="scanOverlay" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;"></canvas>
                 
                 <div style="position:absolute; bottom: 10px; left: 0; right: 0; text-align: center; color: white; font-size: 14px; font-weight: 600; text-shadow: 1px 1px 4px black;">
-                    Point camera at QR code
+                    Keep the QR inside the frame
                 </div>
             </div>
 
@@ -94,6 +112,16 @@ window.InvenScan = (function () {
                     <div style="width: 38px;"></div> <!-- Spacer to keep text centered -->
                 </div>
 
+                <div id="scanZoomTools" class="w-100 d-none">
+                    <div class="d-flex align-items-center gap-2">
+                        <label for="scanZoom" class="small text-nowrap">Zoom <output id="scanZoomValue">1×</output></label>
+                        <input id="scanZoom" type="range" class="form-range" aria-label="Camera zoom">
+                    </div>
+                    <div class="form-check">
+                        <input id="scanAutoZoom" type="checkbox" class="form-check-input" checked>
+                        <label for="scanAutoZoom" class="form-check-label small">Auto zoom for small QR codes</label>
+                    </div>
+                </div>
                 <!-- CENTERED TAKE PHOTO BUTTON -->
                 <label class="btn btn-primary rounded-pill px-5 py-2 shadow d-flex align-items-center justify-content-center gap-2 mb-0 w-100" style="max-width: 300px;">
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
@@ -150,138 +178,208 @@ window.InvenScan = (function () {
         ctx.stroke();
     }
 
-    function setupTools(track) {
-        const caps = track.getCapabilities ? track.getCapabilities() : {};
-        
-        track.applyConstraints({ advanced: [{ focusMode: 'continuous' }, { focusDistance: 0.1 }] }).catch(() => {});
+    async function applyZoom(value, myToken) {
+        if (!zoomTrack || zoomBusy || myToken !== token) return;
+        const track = zoomTrack;
+        zoomBusy = true;
+        try {
+            await track.applyConstraints({advanced: [{zoom: value}]});
+            if (myToken !== token) return;
+            const actual = track.getSettings?.().zoom ?? value;
+            $('scanZoom').value = actual;
+            $('scanZoomValue').textContent = Number(actual).toFixed(1) + '×';
+        } catch (_) {
+            if (myToken === token) {
+                $('scanAutoZoom').checked = false;
+                $('scanMsg').textContent = 'Zoom unavailable. Move closer and hold steady.';
+            }
+        } finally { if (myToken === token) zoomBusy = false; }
+    }
 
+    function setupTools(track, myToken) {
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode?.includes('continuous')) {
+            // Do not force focusDistance: it can fight continuous autofocus.
+            track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+        }
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+            zoomTrack = track; zoomCaps = caps.zoom;
+            baseZoom = track.getSettings?.().zoom ?? caps.zoom.min;
+            const slider = $('scanZoom');
+            slider.min = caps.zoom.min; slider.max = caps.zoom.max;
+            slider.step = caps.zoom.step || 0.1; slider.value = baseZoom;
+            $('scanZoomValue').textContent = Number(baseZoom).toFixed(1) + '×';
+            $('scanZoomTools').classList.remove('d-none');
+            slider.addEventListener('input', () => {
+                $('scanAutoZoom').checked = false;
+                applyZoom(Number(slider.value), myToken);
+            });
+        }
         if (caps.torch) {
-            const t = $('scanTorch');
+            const button = $('scanTorch');
             let on = false;
-            t.classList.remove('d-none');
-            t.addEventListener('click', () => {
-                on = !on;
-                track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
-                t.classList.toggle('btn-warning', on);
-                t.classList.toggle('btn-outline-secondary', !on);
+            button.classList.remove('d-none');
+            button.addEventListener('click', async () => {
+                const next = !on;
+                try {
+                    await track.applyConstraints({advanced: [{torch: next}]});
+                    if (myToken !== token) return;
+                    on = next;
+                    button.classList.toggle('btn-warning', on);
+                    button.classList.toggle('btn-outline-secondary', !on);
+                } catch (_) { /* Camera may advertise an unavailable torch. */ }
             });
         }
     }
 
-    /* ---------- finding the code ---------- */
-    async function detectFrame() {
-        const vw = video.videoWidth, vh = video.videoHeight;
-        if (!vw) return null;
-
-        if (detector) {
-            try {
-                const found = await detector.detect(video);
-                if (found.length && found[0].rawValue) {
-                    return { 
-                        text: found[0].rawValue, 
-                        points: (found[0].cornerPoints || []).map(p => [p.x, p.y]) 
-                    };
-                }
-                return null;
-            } catch (e) {
-                detector = null; 
-                await loadJsQR();
-            }
-        }
-
-        // OPTIMIZATION: Reduce crop and scan size for faster processing
-        const cropSize = Math.floor(Math.min(vw, vh) * 0.7); 
-        const startX = Math.floor((vw - cropSize) / 2);
-        const startY = Math.floor((vh - cropSize) / 2);
-        
-        // 500x500 is 3x faster than 800x800 and still reads small codes
-        const scanSize = 500; 
-        work = work || document.createElement('canvas');
-        work.width = scanSize;
-        work.height = scanSize;
-        const ctx = work.getContext('2d', { willReadFrequently: true });
-        
-        ctx.drawImage(video, startX, startY, cropSize, cropSize, 0, 0, scanSize, scanSize);
-        const img = ctx.getImageData(0, 0, scanSize, scanSize);
-        
-        // dontInvert is much faster
-        const code = window.jsQR(img.data, scanSize, scanSize, { inversionAttempts: 'dontInvert' });
-        if (!code || !code.data) return null;
-
-        const scale = cropSize / scanSize;
-        const L = code.location;
-        return {
-            text: code.data,
-            points: [
-                [ (L.topLeftCorner.x * scale) + startX, (L.topLeftCorner.y * scale) + startY ],
-                [ (L.topRightCorner.x * scale) + startX, (L.topRightCorner.y * scale) + startY ],
-                [ (L.bottomRightCorner.x * scale) + startX, (L.bottomRightCorner.y * scale) + startY ],
-                [ (L.bottomLeftCorner.x * scale) + startX, (L.bottomLeftCorner.y * scale) + startY ]
-            ]
-        };
+    function autoZoom(myToken) {
+        if (!zoomCaps || !$('scanAutoZoom')?.checked || Date.now() - lastZoomTime < 2000 || zoomBusy) return;
+        lastZoomTime = Date.now();
+        const max = Math.min(zoomCaps.max, baseZoom * 2);
+        const current = Number($('scanZoom').value);
+        // Return to the wider view periodically so edge codes remain reachable.
+        const desired = current >= max - 0.05 ? baseZoom : Math.min(max, current + baseZoom * 0.5);
+        const step = zoomCaps.step || 0.1;
+        const next = Math.max(zoomCaps.min, Math.min(zoomCaps.max,
+            zoomCaps.min + Math.round((desired - zoomCaps.min) / step) * step));
+        void applyZoom(next, myToken);
     }
 
-    async function tick(now, metadata) {
-        if (!running) return;
+    function prepareDecoder() {
+        if (!window.Worker) return loadJsQR();
+        try {
+            worker = new Worker(WORKER_URL);
+            worker.onmessage = ({data}) => {
+                const resolve = pendingDecode; pendingDecode = null;
+                if (resolve) resolve(data);
+            };
+            worker.onerror = () => {
+                worker?.terminate(); worker = null;
+                const resolve = pendingDecode; pendingDecode = null;
+                if (resolve) resolve(null);
+            };
+            return Promise.resolve();
+        } catch (_) { return loadJsQR(); }
+    }
 
-        // THROTTLE: Only scan every 66ms (15 FPS). This prevents the tablet from lagging.
-        if (Date.now() - lastScanTime > 66) {
-            lastScanTime = Date.now();
+    async function decodePixels(image, inverted) {
+        if (worker) {
+            return new Promise(resolve => {
+                pendingDecode = resolve;
+                worker.postMessage({buffer: image.data.buffer, width: image.width, height: image.height, inverted}, [image.data.buffer]);
+            });
+        }
+        await loadJsQR();
+        const code = window.jsQR(image.data, image.width, image.height,
+            {inversionAttempts: inverted ? 'attemptBoth' : 'dontInvert'});
+        return code && code.data ? {text: code.data, points: [code.location.topLeftCorner,
+            code.location.topRightCorner, code.location.bottomRightCorner,
+            code.location.bottomLeftCorner].map(p => [p.x, p.y])} : null;
+    }
 
+    /* Keep fast passes, but also preserve original camera pixels. Tiny codes
+       can disappear when a 1080p frame is shrunk before decoding. */
+    async function detectFrame(myToken) {
+        if (!video || !video.videoWidth) return null;
+        const source = video;
+        const vw = source.videoWidth, vh = source.videoHeight;
+        if (detector) {
             try {
-                const hit = await detectFrame();
-                if (hit && running) {
-                    running = false;
-                    drawBox(hit.points); 
-                    finish(hit.text);    
+                const found = await detector.detect(source);
+                if (myToken !== token) return null;
+                if (found[0]?.rawValue) return {text: found[0].rawValue,
+                    points: (found[0].cornerPoints || []).map(p => [p.x, p.y])};
+                // Some native detectors miss a code that jsQR can read. Try
+                // the alternate decoder periodically even without an exception.
+                if (++nativeMisses % 3 !== 0) return null;
+            } catch (_) {
+                if (myToken !== token) return null;
+                detector = null;
+            }
+            if (!worker && !window.jsQR) await prepareDecoder();
+        }
+        if (myToken !== token || !running) return null;
+        const pass = passes++ % 8;
+        let sw = vw, sh = vh, sx = 0, sy = 0, scale = 1;
+        if (pass <= 1) {
+            sw = sh = Math.floor(Math.min(vw, vh) * (pass === 0 ? 0.7 : 0.4));
+            sx = (vw - sw) / 2; sy = (vh - sh) / 2;
+            // Enlarging the detailed crop also helps the decoder's block-based
+            // thresholding on codes with only a few pixels per square.
+            scale = pass === 0 ? Math.min(1, 640 / sw) : Math.min(2, 1600 / sw);
+        } else if (pass === 2) {
+            scale = Math.min(1, 1280 / Math.max(vw, vh));
+        } else if (pass >= 4) {
+            // Overlapping native-resolution tiles preserve detail on 4K cameras
+            // without decoding an entire 4K frame on every pass.
+            sw = Math.min(vw, Math.ceil(vw * 0.65));
+            sh = Math.min(vh, Math.ceil(vh * 0.65));
+            sx = (pass % 2) * (vw - sw);
+            sy = (pass >= 6 ? 1 : 0) * (vh - sh);
+        } else {
+            scale = Math.min(1, 2560 / Math.max(vw, vh));
+        }
+        const width = Math.max(1, Math.round(sw * scale)), height = Math.max(1, Math.round(sh * scale));
+        work = work || document.createElement('canvas');
+        if (work.width !== width) work.width = width;
+        if (work.height !== height) work.height = height;
+        const ctx = work.getContext('2d', {willReadFrequently: true});
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
+        const hit = await decodePixels(ctx.getImageData(0, 0, width, height), (Math.floor((passes - 1) / 8) % 2 === 1));
+        if (myToken !== token || !hit) return null;
+        return {text: hit.text, points: hit.points.map(([x, y]) => [sx + x * sw / width, sy + y * sh / height])};
+    }
+
+    async function tick(myToken) {
+        if (!running || myToken !== token) return;
+        if (Date.now() - lastScanTime >= 66) {
+            lastScanTime = Date.now();
+            try {
+                const hit = await detectFrame(myToken);
+                if (myToken !== token || !running) return;
+                if (hit) {
+                    drawBox(hit.points);
+                    finish(hit.text, myToken);
                     return;
                 }
-            } catch (e) {
-                console.error("Scanner Error:", e);
+                autoZoom(myToken);
+            } catch (_) {
+                if (myToken === token && $('scanMsg')) $('scanMsg').textContent = 'Hold steady or try Take Photo.';
             }
         }
+        schedule(myToken);
+    }
 
-        if (video && video.requestVideoFrameCallback) {
-            frameCallbackId = video.requestVideoFrameCallback(tick);
-        } else {
-            requestAnimationFrame(tick);
-        }
+    function schedule(myToken) {
+        if (!running || !video || myToken !== token) return;
+        const callback = () => { void tick(myToken); };
+        frameCallbackId = video.requestVideoFrameCallback
+            ? video.requestVideoFrameCallback(callback) : requestAnimationFrame(callback);
     }
 
     async function startLive(myToken) {
-        detector = await makeDetector();
-        if (!detector) await loadJsQR();
-
-        const s = await navigator.mediaDevices.getUserMedia({
-            video: { 
-                facingMode: { ideal: 'environment' }, 
-                width: { ideal: 1920 }, 
-                height: { ideal: 1080 },
-                focusMode: { ideal: 'continuous' }
-            },
-            audio: false,
-        });
+        // Start requesting the camera immediately, without waiting for a library download.
+        const camera = navigator.mediaDevices.getUserMedia({video: {
+            facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080},
+        }, audio: false});
+        const s = await camera;
         if (myToken !== token) { s.getTracks().forEach(t => t.stop()); return; }
-
         stream = s;
         buildView();
-        video = $('scanVideo');
-        overlay = $('scanOverlay');
+        video = $('scanVideo'); overlay = $('scanOverlay');
         video.srcObject = stream;
-        video.muted = true;
         await video.play();
-
-        setupTools(stream.getVideoTracks()[0]);
-        $('scanMsg').textContent = 'Scanner is ready...';
-
-        running = true;
-        lastScanTime = 0;
-        
-        if (video.requestVideoFrameCallback) {
-            frameCallbackId = video.requestVideoFrameCallback(tick);
-        } else {
-            requestAnimationFrame(tick);
-        }
+        if (myToken !== token) return;
+        const nativeDetector = await makeDetector();
+        if (myToken !== token) return;
+        detector = nativeDetector;
+        if (!detector) await prepareDecoder();
+        if (myToken !== token) return;
+        setupTools(s.getVideoTracks()[0], myToken);
+        $('scanMsg').textContent = 'Hold steady. Move closer for small QR codes.';
+        running = true; passes = 0; nativeMisses = 0; lastScanTime = 0; lastZoomTime = Date.now();
+        schedule(myToken);
     }
 
     /* ---------- the window ---------- */
@@ -294,6 +392,8 @@ window.InvenScan = (function () {
         teardown();
         $('scanTitle').textContent = title || 'Scan QR code';
         $('scanErr').textContent = '';
+        buildView();
+        $('scanMsg').textContent = 'Starting camera…';
         
         if ($('scanMsg') && !$('scanLive').contains($('scanMsg'))) {
             $('scanMsg').style.display = 'none';
@@ -303,15 +403,17 @@ window.InvenScan = (function () {
         modal.show();
 
         if (!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
-            $('scanLive').innerHTML = '<div class="alert alert-warning">Live camera unavailable. Please use the "Take Photo" button.</div>';
+            $('scanMsg').textContent = 'Live camera needs HTTPS or localhost. Use Take Photo instead.';
             return;
         }
 
         try {
             await startLive(myToken);
         } catch (e) {
+            if (myToken !== token) return;
             teardown();
-            $('scanLive').innerHTML = '<div class="alert alert-danger">Could not start the camera. Allow access, or use "Take Photo".</div>';
+            buildView();
+            $('scanMsg').textContent = 'Could not start the camera. Allow access, or use Take Photo.';
         }
     }
 
@@ -325,8 +427,8 @@ window.InvenScan = (function () {
             return await new Promise((resolve, reject) => {
                 const url = URL.createObjectURL(file);
                 const img = new Image();
-                img.onload = () => { resolve(img); };
-                img.onerror = reject;
+                img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image.')); };
                 img.src = url;
             });
         }
@@ -334,31 +436,34 @@ window.InvenScan = (function () {
 
     async function decodeFile(file) {
         const bmp = await loadBitmap(file);
-        const bw = bmp.width || bmp.naturalWidth, bh = bmp.height || bmp.naturalHeight;
+        try {
+            const bw = bmp.width || bmp.naturalWidth, bh = bmp.height || bmp.naturalHeight;
 
-        const det = await makeDetector();
-        if (det) {
-            try {
-                const r = await det.detect(bmp);
-                if (r.length && r[0].rawValue) return r[0].rawValue;
-            } catch (e) { /* try the next way */ }
-        }
+            const det = await makeDetector();
+            if (det) {
+                try {
+                    const r = await det.detect(bmp);
+                    if (r.length && r[0].rawValue) return r[0].rawValue;
+                } catch (e) { /* try the next way */ }
+            }
 
-        await loadJsQR();
-        for (const maxW of [2000, 1000, 600]) {
-            const w = Math.min(bw, maxW), h = Math.round(bh * w / bw);
-            const c = document.createElement('canvas');
-            c.width = w;
-            c.height = h;
-            const ctx = c.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(bmp, 0, 0, w, h);
-            const code = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
-            if (code && code.data) return code.data;
-        }
+            await loadJsQR();
+            for (const maxW of [2000, 1000, 600]) {
+                const w = Math.min(bw, maxW), h = Math.round(bh * w / bw);
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(bmp, 0, 0, w, h);
+                const code = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
+                if (code && code.data) return code.data;
+            }
 
-        await loadH5();
-        const reader = new Html5Qrcode('scanTmp');
-        return await reader.scanFile(file, false);
+            await loadH5();
+            const reader = new Html5Qrcode('scanTmp');
+            try { return await reader.scanFile(file, false); }
+            finally { reader.clear(); }
+        } finally { bmp.close?.(); }
     }
 
     document.addEventListener('change', async e => {
@@ -366,13 +471,14 @@ window.InvenScan = (function () {
             const file = e.target.files[0];
             e.target.value = '';
             if (!file) return;
+            const myToken = token;
             const msg = $('scanMsg');
             if (msg) msg.textContent = 'Reading photo...';
             try {
                 const text = await decodeFile(file);
-                finish(text);
+                finish(text, myToken);
             } catch (err) {
-                if (msg) msg.textContent = 'No QR code found. Try again closer.';
+                if (myToken === token && msg) msg.textContent = 'No QR code found. Try again closer.';
             }
         }
     });
