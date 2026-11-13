@@ -11,7 +11,17 @@ class Exchange extends Model
 {
     const UPDATED_AT = null;
 
-    protected $fillable = ['sale_id', 'exchange_sale_id', 'user_id', 'reason'];
+    protected $fillable = ['sale_id', 'exchange_sale_id', 'user_id', 'reason', 'client_uuid', 'return_credit', 'replacement_total', 'top_up_amount', 'amount_received', 'change_amount', 'cost_adjustment'];
+
+    public function replacements(): HasMany
+    {
+        return $this->hasMany(ExchangeReplacement::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
 
     public function sale(): BelongsTo
     {

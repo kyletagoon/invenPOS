@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
-use App\Support\CategoryTree;
 use Illuminate\Support\Collection;
 
 class PricingService
@@ -19,11 +17,6 @@ class PricingService
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
             ->orderBy('id')
             ->get();
-
-        if ($events->contains('scope', 'category_tree')) {
-            $tree = new CategoryTree(Category::all(['id', 'parent_id', 'category_name']));
-            $events->each(fn ($event) => $event->useCategoryTree($tree));
-        }
 
         return $events;
     }

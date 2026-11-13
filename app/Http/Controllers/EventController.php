@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
-use App\Support\CategoryTree;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +18,6 @@ class EventController extends Controller
         $categories = Category::orderBy('category_name')->get();
 
         return view('events.index', [
-            'categoryTree' => new CategoryTree($categories),
             'events' => Event::with(['categories', 'products'])->orderByDesc('id')->get(),
             'categories' => $categories,
             'products' => Product::where('is_active', true)->orderBy('p_name')->get(['id', 'p_name', 'sku', 'category_id']),
@@ -40,6 +38,10 @@ class EventController extends Controller
             'starts_on' => ['nullable', 'date'],
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
         ]);
+
+        if ($data['scope'] === 'category_tree') {
+            $data['scope'] = 'categories';
+        }
 
         $categories = $data['categories'] ?? [];
         $products = $data['products'] ?? [];

@@ -35,27 +35,15 @@
             </div>
         @endif
 
-        <div class="row">
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Main Category</label>
-                <select id="mainCategory" class="form-select">
-                    <option value="">None</option>
-                    @foreach ($categories as $category)
-                        <option value="{{ $category->id }}">{{ $category->category_name }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-6 mb-3">
-                <label class="form-label">Subcategory</label>
-                <select id="subCategory" class="form-select" disabled>
-                    <option value="">Select main category first</option>
-                </select>
-            </div>
+        <div class="mb-3">
+            <label for="category_id" class="form-label">Category</label>
+            <select id="category_id" name="category_id" class="form-select">
+                <option value="">None</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->category_name }}</option>
+                @endforeach
+            </select>
         </div>
-        
-        <input type="hidden" name="category_id" id="finalCategoryId" value="{{ old('category_id', $product->category_id) }}">
-        <div class="form-text mt-0 mb-4" style="margin-top: -10px !important;">Select a main category, then pick a subcategory if applicable.</div>
 
         <div class="row">
             @role('admin')
@@ -131,86 +119,4 @@
     </form>
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const categoriesData = @json($categories);
-        const currentCategoryId = document.getElementById('finalCategoryId').value;
-
-        const mainSelect = document.getElementById('mainCategory');
-        const subSelect = document.getElementById('subCategory');
-        const finalInput = document.getElementById('finalCategoryId');
-
-        function populateSubcategories(mainId, selectedSubId = null) {
-            subSelect.innerHTML = '';
-            
-            if (!mainId) {
-                subSelect.disabled = true;
-                subSelect.innerHTML = '<option value="">Select main category first</option>';
-                finalInput.value = '';
-                return;
-            }
-
-            const mainCategory = categoriesData.find(c => c.id == mainId);
-            
-            if (mainCategory && mainCategory.children && mainCategory.children.length > 0) {
-                subSelect.disabled = false;
-                
-                const defaultOpt = document.createElement('option');
-                defaultOpt.value = mainId;
-                defaultOpt.textContent = `General ${mainCategory.category_name}`;
-                subSelect.appendChild(defaultOpt);
-
-                mainCategory.children.forEach(child => {
-                    const opt = document.createElement('option');
-                    opt.value = child.id;
-                    opt.textContent = child.category_name;
-                    if (selectedSubId && selectedSubId == child.id) {
-                        opt.selected = true;
-                    }
-                    subSelect.appendChild(opt);
-                });
-
-                finalInput.value = subSelect.value;
-            } else {
-                subSelect.disabled = true;
-                subSelect.innerHTML = '<option value="">No subcategories</option>';
-                finalInput.value = mainId;
-            }
-        }
-
-        mainSelect.addEventListener('change', function() {
-            populateSubcategories(this.value);
-        });
-
-        subSelect.addEventListener('change', function() {
-            finalInput.value = this.value;
-        });
-
-        if (currentCategoryId) {
-            let isSub = false;
-            let parentId = null;
-
-            for (const cat of categoriesData) {
-                if (cat.children && cat.children.length > 0) {
-                    const match = cat.children.find(child => child.id == currentCategoryId);
-                    if (match) {
-                        isSub = true;
-                        parentId = cat.id;
-                        break;
-                    }
-                }
-            }
-
-            if (isSub) {
-                mainSelect.value = parentId;
-                populateSubcategories(parentId, currentCategoryId);
-            } else {
-                mainSelect.value = currentCategoryId;
-                populateSubcategories(currentCategoryId);
-            }
-        } else {
-            populateSubcategories('');
-        }
-    });
-</script>
 @endsection

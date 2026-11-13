@@ -14,18 +14,20 @@ class ExchangeRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'client_uuid' => ['nullable', 'uuid'],
             'original_sale_id' => ['required', 'exists:sales,id'],
             'reason' => ['nullable', 'string', 'max:255'],
             'returns' => ['required', 'array', 'min:1'],
             'returns.*.quantity' => ['nullable', 'integer', 'min:0'],
             'returns.*.condition' => ['nullable', 'in:good,damaged'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.sale_item_id' => ['required', 'integer', 'exists:sale_items,id'],
+            'items.*.sale_item_id' => ['nullable', 'integer', 'exists:sale_items,id'],
             'items.*.product_id' => ['required', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'payment.method' => ['nullable', 'in:cash,gcash,maya,card,bank_transfer,other'],
             'payment.amount' => ['nullable', 'numeric', 'min:0'],
             'payment.reference_no' => ['nullable', 'string', 'max:100'],
+            'payment.manually_verified' => ['nullable', 'boolean'],
             'payment.other_type' => ['nullable', 'string', 'max:40'],
         ];
     }

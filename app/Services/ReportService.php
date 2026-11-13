@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Exchange;
 use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use Carbon\Carbon;
@@ -45,49 +45,65 @@ class ReportService
         $expenses = (float) Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
             ->sum('amount');
 
-        $total = (float) $s->total;
-        $vat   = (float) $s->vat;
-        $cost  = (float) $i->cost;
+        $exchanges = Exchange::whereBetween('created_at', [$from, $to])->selectRaw('COALESCE(SUM(top_up_amount),0) as topups, COALESCE(SUM(cost_adjustment),0) as cost, COUNT(*) as n')->first();
+        $total = round((float) $s->total + (float) $exchanges->topups, 2);
+        $vat = (float) $s->vat;
+        $cost = round((float) $i->cost + (float) $exchanges->cost, 2);
 
         $grossProfit = round(($total - $vat) - $cost, 2);
 
         return [
-            'total'        => $total,
+            'exchange_topups' => (float) $exchanges->topups,
+            'exchange_cost_adjustment' => (float) $exchanges->cost,
+            'exchange_count' => (int) $exchanges->n,
+            'total' => $total,
             'transactions' => (int) $s->n,
-            'discounts'    => (float) $s->discount + (float) $i->disc,
-            'units'        => (int) $i->units,
-            'vat'          => $vat,
-            'cost'         => $cost,
+            'discounts' => (float) $s->discount + (float) $i->disc,
+            'units' => (int) $i->units,
+            'vat' => $vat,
+            'cost' => $cost,
             'gross_profit' => $grossProfit,
-            'expenses'     => $expenses,
-            'net_profit'   => round($grossProfit - $expenses, 2),
+            'expenses' => $expenses,
+            'net_profit' => round($grossProfit - $expenses, 2),
         ];
     }
 
     public function dailySales(Carbon $from, Carbon $to)
     {
-        return $this->completed($from, $to)
+        $rows = $this->completed($from, $to)
             ->selectRaw('DATE(sales.created_at) as day, COUNT(*) as transactions, SUM(sales.total) as total')
             ->groupBy('day')
             ->orderByDesc('day')
-            ->get();
+            ->get()->keyBy('day');
+        foreach (Exchange::whereBetween('created_at', [$from, $to])->where('top_up_amount', '>', 0)->selectRaw('DATE(created_at) as day, SUM(top_up_amount) as total')->groupBy('day')->get() as $exchange) {
+            $row = $rows->get($exchange->day) ?? (object) ['day' => $exchange->day, 'transactions' => 0, 'total' => 0];
+            $row->total = round((float) $row->total + (float) $exchange->total, 2);
+            $rows->put($exchange->day, $row);
+        }
+
+        return $rows->sortByDesc('day')->values();
     }
 
     public function byStaff(Carbon $from, Carbon $to)
     {
-        return $this->completed($from, $to)
+        $rows = $this->completed($from, $to)
             ->join('users', 'users.id', '=', 'sales.user_id')
-            ->selectRaw('users.name as staff, COUNT(*) as transactions, SUM(sales.total) as total')
+            ->selectRaw('users.id as user_id, users.name as staff, COUNT(*) as transactions, SUM(sales.total) as total')
             ->groupBy('users.id', 'users.name')
             ->orderByDesc('total')
-            ->get();
+            ->get()->keyBy('user_id');
+        foreach (Exchange::join('users', 'users.id', '=', 'exchanges.user_id')->whereBetween('exchanges.created_at', [$from, $to])->where('top_up_amount', '>', 0)->selectRaw('users.id as user_id, users.name as staff, SUM(top_up_amount) as total')->groupBy('users.id', 'users.name')->get() as $exchange) {
+            $row = $rows->get($exchange->user_id) ?? (object) ['user_id' => $exchange->user_id, 'staff' => $exchange->staff, 'transactions' => 0, 'total' => 0];
+            $row->total = round((float) $row->total + (float) $exchange->total, 2);
+            $rows->put($exchange->user_id, $row);
+        }
+
+        return $rows->sortByDesc('total')->values();
     }
 
     public function paymentTotals(Carbon $from, Carbon $to)
     {
-        return Payment::join('sales', 'sales.id', '=', 'payments.sale_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->whereBetween('sales.created_at', [$from, $to])
+        return app(PaymentLedger::class)->query($from, $to)
             ->selectRaw('payments.m_payment as method, SUM(payments.amount) as total')
             ->groupBy('payments.m_payment')
             ->orderByDesc('total')
@@ -131,7 +147,7 @@ class ReportService
     /** Totals per day for the last N days, with zero-sale days filled in (for the chart). */
     public function lastDays(int $days = 7): array
     {
-        $to   = now()->endOfDay();
+        $to = now()->endOfDay();
         $from = now()->subDays($days - 1)->startOfDay();
         $rows = $this->dailySales($from, $to)->keyBy('day');
 

@@ -19,37 +19,24 @@ class PosController extends Controller
     public function index()
     {
         $products = Product::where('is_active', true)
-            ->with('category.parent')
+            ->with('category')
             ->orderBy('p_name')
             ->get()
             ->map(function ($p) {
-                $mainCategoryId = null;
-                $subCategoryName = 'Uncategorized';
-
-                if ($p->category) {
-                    if ($p->category->parent) {
-                        $mainCategoryId = $p->category->parent_id;
-                        $subCategoryName = $p->category->category_name;
-                    } else {
-                        $mainCategoryId = $p->category->id;
-                        $subCategoryName = $p->category->category_name;
-                    }
-                }
-
                 return [
                     'id' => $p->id,
                     'p_name' => $p->p_name,
                     'sku' => $p->sku,
                     'barcode' => $p->barcode,
-                    'category_id' => $mainCategoryId,
-                    'sub_category_name' => $subCategoryName,
+                    'category_id' => $p->category_id,
+                    'category_name' => $p->category?->category_name ?? 'Uncategorized',
                     'selling_price' => (float) $p->selling_price,
                     'p_quantity' => (int) $p->p_quantity,
                     'image_url' => $p->image_url,
                 ];
             })->values();
 
-        $categories = Category::whereNull('parent_id')->orderBy('category_name')->get(['id', 'category_name']);
+        $categories = Category::orderBy('category_name')->get(['id', 'category_name']);
 
         return view('pos.index', compact('products', 'categories'));
     }

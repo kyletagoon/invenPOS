@@ -14,32 +14,21 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $q = $request->query('q');
-        $mainCatId = $request->query('main_cat');
-        $subCatId = $request->query('sub_cat');
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:200'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id']]);
+        $q = $filters['q'] ?? null;
+        $categoryId = isset($filters['category_id']) ? (int) $filters['category_id'] : null;
+        $products = Product::with('category')->search($q)->inCategory($categoryId)
+            ->orderBy('p_name')->paginate(20)->withQueryString();
+        $categories = Category::orderBy('category_name')->get();
 
-        $query = Product::query()->with(['category.parent'])->search($q);
-
-        if ($subCatId) {
-            $query->where('category_id', $subCatId);
-        } elseif ($mainCatId) {
-            $subIds = Category::where('parent_id', $mainCatId)->pluck('id')->toArray();
-            $query->where(function ($q) use ($mainCatId, $subIds) {
-                $q->where('category_id', $mainCatId)->orWhereIn('category_id', $subIds);
-            });
-        }
-
-        $products = $query->orderBy('p_name')->paginate(20)->withQueryString();
-        $mainCategories = Category::whereNull('parent_id')->orderBy('category_name')->get();
-        $subCategories = $mainCatId ? Category::where('parent_id', $mainCatId)->orderBy('category_name')->get() : collect();
-
-        return view('products.index', compact('products', 'mainCategories', 'subCategories', 'q', 'mainCatId', 'subCatId'));
+        return view('products.index', compact('products', 'categories', 'q', 'categoryId'));
     }
 
     public function create()
     {
         $product = new Product;
-        $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+        $categories = Category::orderBy('category_name')->get();
 
         return view('products.form', compact('product', 'categories'));
     }
@@ -68,7 +57,7 @@ class ProductController extends Controller
 
     public function edit(Product $product)
     {
-        $categories = Category::whereNull('parent_id')->with('children')->orderBy('category_name')->get();
+        $categories = Category::orderBy('category_name')->get();
 
         return view('products.form', compact('product', 'categories'));
     }

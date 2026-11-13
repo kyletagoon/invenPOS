@@ -79,12 +79,14 @@ class ActivityService
             ->groupBy('user_id')
             ->pluck('n', 'uid');
 
+        $topups = Exchange::whereIn('user_id', $ids)->whereBetween('created_at', $range)->selectRaw('user_id, SUM(top_up_amount) as total')->groupBy('user_id')->pluck('total', 'user_id');
+
         $out = [];
         foreach ($ids as $id) {
             $s = $sales->get($id);
             $out[$id] = [
                 'sales_count' => (int) ($s->n ?? 0),
-                'sales_total' => (float) ($s->total ?? 0),
+                'sales_total' => (float) ($s->total ?? 0) + (float) ($topups[$id] ?? 0),
                 'pieces_sold' => (int) ($pieces[$id] ?? 0),
                 'stock_requests' => (int) ($requests[$id] ?? 0),
                 'damaged' => (int) ($damaged[$id] ?? 0),
@@ -148,7 +150,7 @@ class ActivityService
 
         // EXCHANGES
         $exchanges = $cap(
-            Exchange::with(['sale', 'user', 'items.saleItem', 'items.product', 'givenMovements.product'])->whereIn('user_id', $ids)->whereBetween('created_at', $range)
+            Exchange::with(['sale', 'user', 'items.saleItem', 'items.product', 'givenMovements.product', 'replacements', 'payments'])->whereIn('user_id', $ids)->whereBetween('created_at', $range)
         )->get();
         foreach ($exchanges as $ex) {
             $returned = $ex->items;
@@ -164,7 +166,14 @@ class ActivityService
                 if ($detail) {
                     $detail .= ' | ';
                 }
-                $detail .= 'Given: '.$given->map(fn ($i) => abs($i->quantity_change).'x '.($i->product?->p_name ?? 'Item'))->implode(', ');
+                $detail .= 'Given: '.($ex->replacements->isNotEmpty() ? $ex->replacements->map(fn ($i) => $i->quantity.'x '.$i->product_name.' @ '.$i->unit_price)->implode(', ') : $given->map(fn ($i) => abs($i->quantity_change).'x '.($i->product?->p_name ?? 'Item'))->implode(', '));
+            }
+
+            if ($ex->return_credit !== null) {
+                $detail .= ' | Return credit: '.number_format((float) $ex->return_credit, 2).' | Replacement value: '.number_format((float) $ex->replacement_total, 2).' | Top-up: '.number_format((float) $ex->top_up_amount, 2);
+            }
+            foreach ($ex->payments as $payment) {
+                $detail .= ' | '.$payment->m_payment.': '.$payment->amount.($payment->reference_no ? ' / '.$payment->reference_no : '');
             }
 
             $events->push([
@@ -172,8 +181,8 @@ class ActivityService
                 'time' => $ex->created_at,
                 'type' => 'exchange',
                 'title' => 'Exchanged items from '.($ex->sale?->receipt_no ?? 'a sale'),
-                'detail' => $detail ?: 'Same price exchange',
-                'amount' => null,
+                'detail' => $detail,
+                'amount' => (float) $ex->top_up_amount,
                 'url' => route('exchange.memo', $ex->id),
             ]);
         }

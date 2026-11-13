@@ -4,9 +4,7 @@ namespace App\Services;
 
 use App\Models\CashOpening;
 use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Remittance;
-use App\Models\Sale;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -15,10 +13,7 @@ class CashService
     /** Cash payments on completed sales (GCash, Maya and card are not in the drawer). */
     public function cashSales(Carbon $from, Carbon $to): float
     {
-        return (float) Payment::join('sales', 'sales.id', '=', 'payments.sale_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->where('payments.m_payment', 'cash')
-            ->whereBetween('sales.created_at', [$from, $to])
+        return (float) app(PaymentLedger::class)->query($from, $to)->where('payments.m_payment', 'cash')
             ->sum('payments.amount');
     }
 
@@ -54,10 +49,10 @@ class CashService
     /** All the cash numbers for one day. */
     public function figures(Carbon $day, ?CashOpening $row = null): array
     {
-        $day  = Carbon::parse($day)->startOfDay();
-        $row  = $row ?? $this->opening($day);
+        $day = Carbon::parse($day)->startOfDay();
+        $row = $row ?? $this->opening($day);
         $from = $day->copy()->startOfDay();
-        $to   = $day->copy()->endOfDay();
+        $to = $day->copy()->endOfDay();
 
         $opening = $row ? (float) $row->opening_amount : (float) ($this->expectedOpening($day) ?? 0);
 
@@ -86,14 +81,10 @@ class CashService
 
         $dates = $rows->map(fn (CashOpening $r) => Carbon::parse($r->business_date)->toDateString());
         $first = Carbon::parse($dates->min())->startOfDay();
-        $last  = Carbon::parse($dates->max())->endOfDay();
+        $last = Carbon::parse($dates->max())->endOfDay();
 
-        $sales = Payment::join('sales', 'sales.id', '=', 'payments.sale_id')
-            ->where('sales.status', Sale::STATUS_COMPLETED)
-            ->where('payments.m_payment', 'cash')
-            ->whereBetween('sales.created_at', [$first, $last])
-            ->toBase()
-            ->selectRaw('DATE(sales.created_at) as d, SUM(payments.amount) as t')
+        $sales = app(PaymentLedger::class)->query($first, $last)->where('payments.m_payment', 'cash')
+            ->selectRaw('DATE('.PaymentLedger::TIME.') as d, SUM(payments.amount) as t')
             ->groupBy('d')
             ->pluck('t', 'd');
 
@@ -129,17 +120,17 @@ class CashService
         $expected = $row && $row->expected_amount !== null ? (float) $row->expected_amount : null;
 
         return [
-            'date'       => $day,
-            'has_row'    => (bool) $row,
-            'opening'    => round($opening, 2),
-            'expected'   => $expected,
+            'date' => $day,
+            'has_row' => (bool) $row,
+            'opening' => round($opening, 2),
+            'expected' => $expected,
             'difference' => $expected !== null ? round($opening - $expected, 2) : null,
-            'sales'      => round($sales, 2),
-            'expenses'   => round($expenses, 2),
-            'remitted'   => round($remitted, 2),
-            'on_hand'    => round($opening + $sales - $expenses - $remitted, 2),
-            'user'       => $row?->user?->name,
-            'note'       => $row?->note,
+            'sales' => round($sales, 2),
+            'expenses' => round($expenses, 2),
+            'remitted' => round($remitted, 2),
+            'on_hand' => round($opening + $sales - $expenses - $remitted, 2),
+            'user' => $row?->user?->name,
+            'note' => $row?->note,
         ];
     }
 }

@@ -5,7 +5,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Categories</h2>
     <button type="button" class="btn btn-success"
-            onclick="openCat('add', '{{ route('categories.store') }}', '', '')">Add category</button>
+            onclick="openCat('add', '{{ route('categories.store') }}', '')">Add category</button>
 </div>
 
 @if (session('status'))
@@ -18,18 +18,16 @@
 <div class="card shadow-sm mb-4">
     <ul class="list-group list-group-flush">
         @forelse ($categories as $category)
-            <!-- MAIN CATEGORY ROW -->
             <li class="list-group-item bg-light d-flex justify-content-between align-items-center py-3">
                 <div>
                     <h5 class="mb-0 fw-bold">{{ $category->category_name }}</h5>
-                    <small class="text-muted">{{ $category->products_count }} product(s) directly in this category</small>
+                    <small class="text-muted">{{ $category->products_count }} {{ $category->products_count == 1 ? 'product' : 'products' }}</small>
                 </div>
                 <div>
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-url="{{ route('categories.update', $category) }}"
                             data-name="{{ $category->category_name }}"
-                            data-parent=""
-                            onclick="openCat('edit', this.dataset.url, this.dataset.name, this.dataset.parent)">Edit</button>
+                            onclick="openCat('edit', this.dataset.url, this.dataset.name)">Edit</button>
                     @role('admin')
                         <button type="button" class="btn btn-sm btn-outline-danger"
                                 data-url="{{ route('categories.destroy', $category) }}"
@@ -39,31 +37,6 @@
                 </div>
             </li>
             
-            <!-- SUBCATEGORY ROWS -->
-            @foreach ($category->children as $child)
-                <li class="list-group-item d-flex justify-content-between align-items-center py-2 ps-5">
-                    <div class="d-flex align-items-center">
-                        <span class="text-muted me-2" style="font-size: 1.2rem;">↳</span>
-                        <div>
-                            <span class="fw-semibold">{{ $child->category_name }}</span>
-                            <small class="text-muted ms-2">({{ $child->products_count }} products)</small>
-                        </div>
-                    </div>
-                    <div>
-                        <button type="button" class="btn btn-sm btn-outline-primary"
-                                data-url="{{ route('categories.update', $child) }}"
-                                data-name="{{ $child->category_name }}"
-                                data-parent="{{ $child->parent_id }}"
-                                onclick="openCat('edit', this.dataset.url, this.dataset.name, this.dataset.parent)">Edit</button>
-                        @role('admin')
-                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                    data-url="{{ route('categories.destroy', $child) }}"
-                                    data-name="{{ $child->category_name }}"
-                                    onclick="openDelete(this.dataset.url, this.dataset.name)">Delete</button>
-                        @endrole
-                    </div>
-                </li>
-            @endforeach
         @empty
             <li class="list-group-item text-center text-muted py-4">No categories yet.</li>
         @endforelse
@@ -95,18 +68,6 @@
                     @error('category_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label">Parent Category</label>
-                    <select name="parent_id" id="catParent" class="form-select">
-                        <option value="">None (Make this a Main Category)</option>
-                        @foreach ($mainCategories as $mainCat)
-                            <option value="{{ $mainCat->id }}" @selected(old('parent_id') == $mainCat->id)>
-                                {{ $mainCat->category_name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    <div class="form-text">Select a parent if you want this to be a subcategory.</div>
-                </div>
 
             </div>
             <div class="modal-footer">
@@ -151,10 +112,9 @@
         document.getElementById('catTitle').textContent = mode === 'edit' ? 'Edit category' : 'Add category';
     }
 
-    function openCat(mode, action, name, parentId) {
+    function openCat(mode, action, name) {
         setCatMode(mode, action);
         document.getElementById('catName').value = name;
-        document.getElementById('catParent').value = parentId || ''; 
         bootstrap.Modal.getOrCreateInstance(catEl).show();
     }
 
@@ -167,9 +127,8 @@
     catEl.addEventListener('shown.bs.modal', () => document.getElementById('catName').focus());
 
     document.addEventListener('DOMContentLoaded', () => {
-        @if ($errors->has('category_name'))
+        @if ($errors->any())
             setCatMode(@json(old('_mode', 'add')), @json(old('_action', route('categories.store'))));
-            document.getElementById('catParent').value = @json(old('parent_id', ''));
             bootstrap.Modal.getOrCreateInstance(catEl).show();
         @endif
     });

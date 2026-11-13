@@ -2,7 +2,12 @@
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
-    <form method="POST" action="{{ route('login') }}">
+    @if(session('error'))
+        <div class="mb-4 text-sm text-red-600" role="alert">{{ session('error') }}</div>
+    @endif
+    <div id="loginConnectionError" class="hidden mb-4 text-sm text-red-600" role="alert"></div>
+
+    <form method="POST" action="{{ route('login') }}" id="loginForm" data-session-url="{{ route('login.session') }}">
         @csrf
 
         <!-- Username -->
@@ -54,6 +59,7 @@
         <p class="mt-4 text-sm text-gray-500 text-center">Forgot your PIN? Ask your store administrator to reset it.</p>
     </form>
 
+    @vite('resources/js/login.js')
     <script>
         document.getElementById('togglePassword').addEventListener('click', function () {
             const input = document.getElementById('password');
