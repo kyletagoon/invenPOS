@@ -155,9 +155,9 @@
     <div class="sep"></div>
     <div style="font-size:8px">
         <strong>EXCHANGE POLICY</strong><br>
-        - One-for-one exchanges only. No refunds or additional payment.<br>
-        - Same product, even if its price changed; or a different product at the same unit price originally paid after discounts.<br>
-        - Multiple items may be exchanged together. Each item must qualify separately.<br>
+        - Exchange for the same or higher total replacement value. No refunds or unused credit.<br>
+        - Return credit is based on the original amount paid after discounts. Current prices apply to all replacements.<br>
+        - Different items and quantities are allowed. Pay any difference in value.<br>
         - Quantities cannot exceed the original purchase less previous exchanges.<br>
         - Within {{ config('store.exchange_hours', 24) }} hours.<br>
         - Keep this receipt.

@@ -2,7 +2,7 @@
 @section('title', 'Exchange')
 @section('content')
 <h2>Exchange</h2>
-<p class="text-muted">One-for-one: the same product, even if its price changed, or another product at the same unit price originally paid after discounts. No refunds or additional payment.</p>
+<p class="text-muted">Exchange for the same or a higher total value. Credit is based on what was originally paid after discounts. Current replacement prices apply; pay any difference. No refunds or unused credit.</p>
 @if($errors->any())
 <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
 @endif
@@ -26,30 +26,25 @@
 </style>
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
     @csrf
+    <input type="hidden" name="client_uuid" value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}">
     <input type="hidden" name="original_sale_id" value="{{ $sale->id }}">
-    <div class="alert alert-info"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<br>Set the return quantity, then choose replacements from the grid. Each returned item needs one eligible replacement.</div>
+    <div class="alert alert-info"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<br>Select items being returned, then choose a replacement basket. Replacement quantities may differ; its total must cover the return credit.</div>
     <div class="row g-3">
         <div class="col-lg-7">
             <div class="card mb-3"><div class="card-body">
                 <h5>Choose replacement items</h5>
-                <label for="activeReturnLine" class="form-label small">Replacing this receipt item</label>
-                <select id="activeReturnLine" class="form-select mb-2">
-                    @foreach($lines as $line)
-                    <option value="{{ $line['item']->id }}">{{ $line['item']->p_name }} · ₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each</option>
-                    @endforeach
-                </select>
                 <div id="replacementContext" class="small text-muted mb-3" role="status"></div>
                 <div class="input-group mb-2">
-                    <input id="replacementSearch" class="form-control" placeholder="Search eligible items by name or SKU" aria-label="Search replacement items" autocomplete="off">
+                    <input id="replacementSearch" class="form-control" placeholder="Search items by name or SKU" aria-label="Search replacement items" autocomplete="off">
                     <button type="button" id="scanReplacement" class="btn btn-dark" aria-label="Scan replacement QR code">@include('partials.qr-icon', ['size' => 22]) Scan</button>
                 </div>
                 <label class="visually-hidden" for="replacementCategory">Replacement category</label>
-                <select id="replacementCategory" class="form-select mb-2"><option value="">All eligible categories</option></select>
+                <select id="replacementCategory" class="form-select mb-2"><option value="">All categories</option></select>
                 <div id="replacementNote" class="small mb-2" role="status" aria-live="polite"></div>
                 <div id="replacementCount" class="small text-muted mb-2"></div>
                 <div class="exchange-grid-scroll">
                     <div id="replacementGrid" class="row g-2"></div>
-                    <div id="replacementEmpty" class="text-muted p-3 d-none">No eligible items match your search.</div>
+                    <div id="replacementEmpty" class="text-muted p-3 d-none">No items match your search.</div>
                     <button id="moreReplacements" type="button" class="btn btn-outline-dark btn-sm w-100 mt-3 d-none">Show more items</button>
                 </div>
             </div></div>
@@ -58,7 +53,7 @@
             <h5>Items being returned</h5>
             @foreach($lines as $line)
             @php $item = $line['item']; @endphp
-            <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-product="{{ $item->product_id }}" data-paid="{{ $line['paid_cents'] }}" data-name="{{ $item->p_name }}">
+            <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-product="{{ $item->product_id }}" data-paid="{{ $line['paid_cents'] }}" data-credit="{{ $line['line_credit_cents'] }}" data-original-qty="{{ $item->quantity }}" data-previous="{{ $line['already_returned'] }}" data-name="{{ $item->p_name }}">
                 <div class="card-header"><strong>{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
                 <div class="card-body">
                     <div class="row g-2 mb-2">
@@ -72,17 +67,48 @@
                             </select>
                         </div>
                     </div>
-                    <div class="replacements"></div>
-                    <button type="button" class="btn btn-outline-primary btn-sm browse-replacements">Choose replacements</button>
                     <div class="small mt-2 line-status" role="status"></div>
                 </div>
             </section>
             @endforeach
+            <div class="card mb-3"><div class="card-body">
+                <h5>Replacement basket</h5>
+                <div id="replacementCart"></div>
+                <div id="replacementCartEmpty" class="small text-muted">Select return quantities, then click product cards to add replacements.</div>
+            </div></div>
             <label class="form-label" for="reason">Reason (optional)</label>
             <input class="form-control mb-3" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}">
             <div class="card mb-3"><div class="card-body">
                 <h5>Review exchange</h5><ul id="exchangeReview" class="small ps-3"></ul>
                 <div id="exchangeStatus" role="status" class="mb-3"></div>
+                <div class="d-flex justify-content-between mb-2"><span>Return credit</span><strong id="returnCredit">₱0.00</strong></div>
+                <div class="d-flex justify-content-between mb-2"><span>Replacement value</span><strong id="replacementValue">₱0.00</strong></div>
+                <div class="d-flex justify-content-between border-top pt-2 mb-3"><span>Additional payment</span><strong id="topUpAmount">₱0.00</strong></div>
+                <div id="exchangePayment" class="border rounded p-3 mb-3 d-none">
+                    <label for="exchangePaymentMethod" class="form-label small">Top-up payment method</label>
+                    <select id="exchangePaymentMethod" name="payment[method]" class="form-select mb-2">
+                        <option value="cash" @selected(old('payment.method', 'cash') === 'cash')>Cash</option>
+                        <option value="gcash" @selected(old('payment.method') === 'gcash')>G-Cash</option>
+                        <option value="maya" @selected(old('payment.method') === 'maya')>Maya</option>
+                        <option value="bank_transfer" @selected(old('payment.method') === 'bank_transfer')>Bank transfer</option>
+                        <option value="card" @selected(old('payment.method') === 'card')>Card</option>
+                        <option value="other" @selected(old('payment.method') === 'other')>Other</option>
+                    </select>
+                    <label for="exchangePaymentAmount" class="form-label small">Amount received</label>
+                    <input id="exchangePaymentAmount" name="payment[amount]" type="number" min="0.01" step="0.01" value="{{ old('payment.amount') }}" class="form-control mb-2">
+                    <button type="button" id="exchangeExact" class="btn btn-outline-dark btn-sm w-100 mb-2">Exact amount</button>
+                    <div id="exchangeOtherBox" class="d-none"><label for="exchangeOtherType" class="form-label small">Payment type</label>
+                        <input id="exchangeOtherType" name="payment[other_type]" maxlength="40" value="{{ old('payment.other_type') }}" class="form-control mb-2"></div>
+                    <div id="exchangeReferenceBox" class="d-none">
+                        <div class="alert alert-warning small py-2">Confirm received funds in the store’s own wallet or bank account. A reference number does not verify payment.</div>
+                        <label for="exchangeReference" class="form-label small">Full reference number</label>
+                        <input id="exchangeReference" name="payment[reference_no]" maxlength="40" value="{{ old('payment.reference_no') }}" class="form-control mb-2" autocomplete="off">
+                        <div class="form-check mb-2"><input id="exchangeVerified" name="payment[manually_verified]" type="checkbox" value="1" class="form-check-input">
+                            <label for="exchangeVerified" class="form-check-label small">I checked the incoming payment and confirmed the amount and reference.</label></div>
+                    </div>
+                    <div class="d-flex justify-content-between small"><span>Cash change</span><strong id="exchangeChange">₱0.00</strong></div>
+                    <div id="exchangePaymentError" class="small text-danger mt-2" role="status"></div>
+                </div>
                 <button class="btn btn-danger" id="submitBtn" disabled>Complete exchange</button>
                 <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary">Cancel</a>
             </div></div>
@@ -90,7 +116,6 @@
     </div>
     <template id="replacementRowTemplate">
         <div class="replacement-row border rounded p-2 mb-2">
-            <input type="hidden" data-field="sale_item_id">
             <input type="hidden" class="replacement-product" data-field="product_id">
             <div class="d-flex justify-content-between gap-2 align-items-start">
                 <div class="small"><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
@@ -109,10 +134,10 @@
 @vite('resources/js/exchange-grid.js')
 @endif
 <h5 class="mt-4">Recent exchanges</h5>
-<div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Actions</th></tr></thead><tbody>
+<div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Top-up</th><th>Actions</th></tr></thead><tbody>
 @forelse($recent as $exchange)
-<tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" onclick="printSilently('{{ route('exchange.memo', $exchange) }}')">Print memo</button></td></tr>
-@empty<tr><td colspan="5">No exchanges yet.</td></tr>@endforelse
+<tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td>₱{{ number_format($exchange->top_up_amount, 2) }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" onclick="printSilently('{{ route('exchange.memo', $exchange) }}')">Print memo</button></td></tr>
+@empty<tr><td colspan="6">No exchanges yet.</td></tr>@endforelse
 </tbody></table></div>
 <script>
 function printSilently(url) {

@@ -27,14 +27,14 @@
     <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
         <thead><tr>
-            <th>Date</th><th>Receipt</th><th>Method</th><th>Reference (last 6)</th><th>Cashier</th><th class="text-end">Amount</th>
+            <th>Date</th><th>Receipt</th><th>Method</th><th>Full reference</th><th>Cashier</th><th class="text-end">Amount</th>
         </tr></thead>
         <tbody>
             @forelse ($epay as $r)
                 @php $m = strtolower($r->method); @endphp
                 <tr>
                     <td>{{ \Carbon\Carbon::parse($r->created_at)->format('M d, h:i A') }}</td>
-                    <td><a href="{{ route('receipts.index', ['q' => $r->receipt_no]) }}">{{ $r->receipt_no }}</a></td>
+                    <td>@if($r->exchange_id)<a href="{{ route('exchange.memo', $r->exchange_id) }}">Exchange EX-{{ $r->exchange_id }}</a><div class="small text-muted">{{ $r->receipt_no }}</div>@else<a href="{{ route('receipts.index', ['q' => $r->receipt_no]) }}">{{ $r->receipt_no }}</a>@endif</td>
                     <td>{{ $methodNames[$m] ?? ucfirst($m) }}</td>
                     <td>{{ $r->reference_no ?: '-' }}</td>
                     <td>{{ $r->cashier ?? '-' }}</td>

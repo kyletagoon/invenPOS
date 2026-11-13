@@ -16,13 +16,15 @@ class EloquentPaymentReferenceRepository implements PaymentReferenceRepository
             $legacy = "REPLACE({$legacy}, '{$separator}', '')";
         }
         $receipt = DB::table('payments')
-            ->join('sales', 'sales.id', '=', 'payments.sale_id')
+            ->leftJoin('sales', 'sales.id', '=', 'payments.sale_id')
+            ->leftJoin('exchanges', 'exchanges.id', '=', 'payments.exchange_id')
+            ->leftJoin('sales as original_sales', 'original_sales.id', '=', 'exchanges.sale_id')
             ->where('payments.m_payment', $method)
             ->where(fn ($query) => $query->where('payments.reference_key', PaymentReference::key($method, $reference))
                 ->orWhere(fn ($old) => $old->whereNull('payments.reference_key')
                     ->whereRaw($legacy.' = ?', [PaymentReference::canonical($method, $reference)])))
-            ->value('sales.receipt_no');
+            ->select(['sales.receipt_no', 'exchanges.id as exchange_id', 'original_sales.receipt_no as original_receipt'])->first();
 
-        return $receipt ?: null;
+        return $receipt ? ($receipt->receipt_no ?: "exchange EX-{$receipt->exchange_id} / {$receipt->original_receipt}") : null;
     }
 }

@@ -33,18 +33,23 @@ with sync_playwright() as p:
     page.wait_for_selector('#replacementGrid button')
     data = json.loads(page.locator('#exchangeGridData').text_content())
     section = page.locator('.exchange-line').first
-    original = section.get_attribute('data-product')
-    paid = int(section.get_attribute('data-paid'))
+    line_credit = int(section.get_attribute('data-credit'))
+    previous = int(section.get_attribute('data-previous'))
+    original_qty = int(section.get_attribute('data-original-qty'))
+    from math import floor
+    paid = floor(line_credit * (previous + 1) / original_qty + 0.5) - floor(line_credit * previous / original_qty + 0.5)
     eligible = next(product for product in data['products'] if product['stock'] > 0 and
-                    (str(product['id']) == original or round(product['price'] * 100) == paid))
+                    round(product['price'] * 100) >= paid)
     card = page.locator(f'#replacementGrid button[data-product="{eligible["id"]}"]')
     assert card.is_disabled()
     section.locator('.return-qty').fill('1')
     # Clicking immediately after typing must not lose the click on input blur.
     card.click()
-    assert section.locator('.replacement-row').count() == 1
-    assert section.locator('.replacement-product').input_value() == str(eligible['id'])
-    assert section.locator('.replacement-qty').input_value() == '1'
+    assert page.locator('#replacementCart .replacement-row').count() == 1
+    assert page.locator('#replacementCart .replacement-product').input_value() == str(eligible['id'])
+    assert page.locator('#replacementCart .replacement-qty').input_value() == '1'
+    if page.locator('#exchangePayment').is_visible():
+        page.locator('#exchangeExact').click()
     assert page.locator('#submitBtn').is_enabled()
     page.locator('#replacementSearch').fill('NO-EXACT-SKU-FOR-QA')
     page.locator('#replacementSearch').press('Enter')
@@ -53,8 +58,10 @@ with sync_playwright() as p:
     section.locator('.return-qty').fill('0')
     assert page.locator('#submitBtn').is_disabled()
     section.locator('.return-qty').fill('1')
+    if page.locator('#exchangePayment').is_visible():
+        page.locator('#exchangeExact').click()
     assert page.locator('#submitBtn').is_enabled()
-    section.locator('.remove-replacement').click()
+    page.locator('#replacementCart .remove-replacement').click()
     assert page.locator('#submitBtn').is_disabled()
     page.set_viewport_size({'width': 390, 'height': 844})
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

@@ -86,6 +86,8 @@ class ExchangeController extends Controller
             $request->input('returns', []),
             $request->input('items', []),
             $request->input('reason'),
+            $request->input('payment'),
+            $request->input('client_uuid'),
         );
 
         $memo_url = route('exchange.memo', $exchange->id);
@@ -99,7 +101,9 @@ class ExchangeController extends Controller
 
     public function memo(Exchange $exchange): View
     {
-        $exchange->load('sale.items', 'user');
+        $user = Auth::user();
+        abort_unless($user->hasRole('admin') || $exchange->user_id === $user->id, 403);
+        $exchange->load('sale.items', 'user', 'replacements', 'payments');
 
         $givenItems = $exchange->replacementDetails();
         $legacyDetails = $givenItems->isNotEmpty() && $givenItems->first()->exchange_id === null;

@@ -103,7 +103,7 @@ class ExchangeTest extends TestCase
         $product->update(['selling_price' => 150]);
         app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
             ['sale_item_id' => $sale->items->first()->id, 'product_id' => $product->id, 'quantity' => 1],
-        ], null);
+        ], null, ['method' => 'cash', 'amount' => 50]);
         $this->assertSame(10, $product->fresh()->p_quantity);
     }
 
@@ -160,46 +160,45 @@ class ExchangeTest extends TestCase
         ], null);
         $this->assertSame(9, $replacement->fresh()->p_quantity);
         $this->actingAs($user)->get(route('pos.receipt', $sale))->assertOk()
-            ->assertSee('One-for-one exchanges only')->assertSee('No refunds or additional payment')
-            ->assertSee('Each item must qualify separately');
+            ->assertSee('No refunds or unused credit')->assertSee('Pay any difference in value')
+            ->assertSee('Current prices apply to all replacements');
     }
 
-    public function test_combined_equal_total_cannot_replace_individual_price_matching(): void
+    public function test_equal_value_basket_allows_different_replacement_quantities(): void
     {
         $user = $this->cashier();
         $sale = $this->sale($user, $this->product(100), 1);
         $a = $this->product(40);
         $b = $this->product(60);
-        $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('exact same price originally paid per item');
         app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
             ['sale_item_id' => $sale->items->first()->id, 'product_id' => $a->id, 'quantity' => 1],
             ['sale_item_id' => $sale->items->first()->id, 'product_id' => $b->id, 'quantity' => 1],
         ], null);
+        $this->assertEquals(0, Exchange::firstOrFail()->top_up_amount);
+        $this->assertSame(2, Exchange::firstOrFail()->replacements->sum('quantity'));
     }
 
-    public function test_replacement_quantity_must_match_its_returned_line(): void
+    public function test_higher_value_basket_requires_topup_payment(): void
     {
         $user = $this->cashier();
         $sale = $this->sale($user, $this->product(100), 1);
         $replacement = $this->product(100);
         $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('exactly one replacement');
+        $this->expectExceptionMessage('payment method for the exchange top-up');
         app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
             ['sale_item_id' => $sale->items->first()->id, 'product_id' => $replacement->id, 'quantity' => 2],
         ], null);
     }
 
-    public function test_replacements_cannot_be_mapped_to_an_unselected_receipt_line(): void
+    public function test_basket_replacements_do_not_need_per_line_mapping(): void
     {
         $user = $this->cashier();
         $sale = $this->sale($user, $this->product(100), 1);
         $replacement = $this->product(100);
-        $this->expectException(ValidationException::class);
-        $this->expectExceptionMessage('returned receipt item');
         app(ExchangeService::class)->process($user, $sale, [$sale->items->first()->id => ['quantity' => 1]], [
-            ['sale_item_id' => 99999, 'product_id' => $replacement->id, 'quantity' => 1],
+            ['product_id' => $replacement->id, 'quantity' => 1],
         ], null);
+        $this->assertSame(1, Exchange::count());
     }
 
     public function test_unequal_totals_roll_back_the_exchange(): void
@@ -214,7 +213,7 @@ class ExchangeTest extends TestCase
             ], null);
             $this->fail('Unequal totals should fail.');
         } catch (ValidationException $e) {
-            $this->assertStringContainsString('exact same price', $e->getMessage());
+            $this->assertStringContainsString('at least the original amount paid', $e->getMessage());
         }
         $this->assertSame(10, $original->fresh()->p_quantity);
         $this->assertSame(0, Exchange::count());

@@ -115,10 +115,11 @@
                 <div class="card h-100"><div class="card-body">
                     <h5>Profit breakdown</h5>
                     <div class="brk">
-                        <div><span>Total sales</span><span class="amt">₱{{ number_format($summary['total'], 2) }}</span></div>
+                        <div><span>Sales + exchange top-ups</span><span class="amt">₱{{ number_format($summary['total'], 2) }}</span></div>
                         @if($summary['vat'] > 0)
                         <div><span class="text-muted">Historical VAT</span><span class="amt text-muted">₱{{ number_format($summary['vat'], 2) }}</span></div>
                         @endif
+                        <div><span class="text-muted">Exchange top-ups received</span><span class="amt">₱{{ number_format($summary['exchange_topups'], 2) }}</span></div>
                         <div><span class="text-muted">Discounts given</span><span class="amt text-muted">₱{{ number_format($summary['discounts'], 2) }}</span></div>
                         <div><span>Gross profit</span><span class="amt {{ $summary['gross_profit'] < 0 ? 'text-danger' : 'text-success' }}">₱{{ number_format($summary['gross_profit'], 2) }}</span></div>
                         <div><span>Expenses</span><span class="amt">− ₱{{ number_format($summary['expenses'], 2) }}</span></div>
@@ -283,6 +284,7 @@
 
     {{-- PRODUCTS --}}
     <div class="tab-pane fade" id="products" role="tabpanel">
+        <p class="small text-muted">Product figures show original sales. Exchange replacements and top-up payments are listed in Exchanges.</p>
         <div class="row g-3">
             <div class="col-lg-6">
                 <div class="card h-100"><div class="card-body">

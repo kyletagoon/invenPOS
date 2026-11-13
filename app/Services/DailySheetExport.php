@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Exchange;
 use App\Models\Product;
 use App\Models\Remittance;
 use App\Models\Sale;
@@ -138,6 +139,15 @@ class DailySheetExport
             $sheet->getStyle('A2')->getFont()->setItalic(true);
         }
 
+        $topups = (float) Exchange::whereBetween('created_at', [$start, $end])->sum('top_up_amount');
+        if ($topups > 0) {
+            $footer = $row + 5;
+            $sheet->setCellValue('A'.$footer, 'EXCHANGE TOP-UPS');
+            $sheet->setCellValue('F'.$footer, $topups);
+            $sheet->setCellValue('A'.($footer + 1), 'TOTAL RECEIVED (sales + top-ups)');
+            $sheet->setCellValue('F'.($footer + 1), app(ReportService::class)->summary($start, $end)['total']);
+        }
+
         $sheet->getColumnDimension('A')->setWidth(35);
         foreach (range('B', 'F') as $col) {
             $sheet->getColumnDimension($col)->setWidth(15);
@@ -219,16 +229,16 @@ class DailySheetExport
     private function addExchangeList(Worksheet $sheet, Carbon $from, Carbon $to): void
     {
         $sheet->setTitle('Exchanges');
-        $sheet->fromArray(['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason'], null, 'A1');
+        $sheet->fromArray(['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason', 'Return credit', 'Replacement value', 'Top-up', 'Payments'], null, 'A1');
         $row = 2;
         foreach (app(ExchangeHistory::class)->rows($from, $to) as $exchange) {
-            $sheet->fromArray([$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason']], null, 'A'.$row++);
+            $sheet->fromArray([$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason'], $exchange['credit'], $exchange['replacement_total'], $exchange['topup'], $exchange['payments']], null, 'A'.$row++);
         }
-        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
-        foreach (range('A', 'G') as $col) {
+        $sheet->getStyle('A1:K1')->getFont()->setBold(true);
+        foreach (range('A', 'K') as $col) {
             $sheet->getColumnDimension($col)->setWidth(in_array($col, ['E', 'F']) ? 55 : 24);
         }
-        $sheet->getStyle('E:G')->getAlignment()->setWrapText(true);
+        $sheet->getStyle('E:K')->getAlignment()->setWrapText(true);
         $sheet->freezePane('A2');
     }
 
@@ -242,8 +252,10 @@ class DailySheetExport
             ['TOTAL DISCOUNT GIVEN', $summary['discounts']],
             ...($summary['vat'] > 0 ? [['Historical VAT', $summary['vat']]] : []),
             ['Cost of goods', $summary['cost']], ['Gross profit', $summary['gross_profit']],
-            ['Expenses', $summary['expenses']], ['Net profit', $summary['net_profit']]], null, 'A1');
-        $row = 12;
+            ['Expenses', $summary['expenses']], ['Net profit', $summary['net_profit']],
+            ['Exchange top-ups received', $summary['exchange_topups']],
+            ['Exchange cost adjustment', $summary['exchange_cost_adjustment']]], null, 'A1');
+        $row = 14;
         $sheet->setCellValue('A'.$row++, 'PAYMENTS');
         foreach ($reports->paymentTotals($from, $to) as $payment) {
             $sheet->fromArray([$payment->method, $payment->total], null, 'A'.$row++);
@@ -479,10 +491,7 @@ class DailySheetExport
 
     private function paymentTotals(Carbon $start, Carbon $end): array
     {
-        $rows = DB::table('payments')
-            ->join('sales', 'sales.id', '=', 'payments.sale_id')
-            ->where('sales.status', 'completed')
-            ->whereBetween('sales.created_at', [$start, $end])
+        $rows = app(PaymentLedger::class)->query($start, $end)
             ->groupBy(DB::raw('LOWER(payments.m_payment)'))
             ->selectRaw('LOWER(payments.m_payment) as method, SUM(payments.amount) as total')
             ->get();

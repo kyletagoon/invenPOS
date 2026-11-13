@@ -26,6 +26,8 @@
             font-size: 12px;
         }
 
+        .memo-card { overflow-wrap:anywhere; }
+        .flex span:last-child { white-space:nowrap; }
         .text-center { text-align: center; }
         .fw-bold { font-weight: bold; }
         .border-bottom { border-bottom: 1px dashed #555; padding-bottom: 8px; margin-bottom: 8px; }
@@ -86,7 +88,7 @@
 
         <div class="border-bottom">
             <div class="flex"><span>Orig:</span> <span class="fw-bold">{{ $exchange->sale->receipt_no }}</span></div>
-            <div class="flex"><span>Cashier:</span> <span>{{ $exchange->user->name }}</span></div>
+            <div class="flex"><span>Cashier:</span> <span>{{ $exchange->user->name ?? 'Former staff' }}</span></div>
             @if($exchange->reason)
                 <div class="flex"><span>Reason:</span> <span>{{ $exchange->reason }}</span></div>
             @endif
@@ -104,22 +106,37 @@
 
         <div class="border-bottom">
             <div class="fw-bold" style="margin-bottom: 4px;">GIVEN:</div>
-            @if($legacyDetails)
-                <div>Historical replacement list matched by time.</div>
+            @if($exchange->replacements->isNotEmpty())
+                @foreach($exchange->replacements as $given)
+                    <div class="flex"><span>{{ $given->product_name }} ({{ $given->sku }})</span><span>x{{ $given->quantity }}</span></div>
+                    <div class="flex"><span>₱{{ number_format($given->unit_price, 2) }} each</span><span>₱{{ number_format($given->line_total, 2) }}</span></div>
+                @endforeach
+            @else
+                @if($legacyDetails)<div>Historical replacement list matched by time.</div>@endif
+                @if($givenItems->isEmpty())<div>Replacement details are unavailable for this older exchange.</div>@endif
+                @foreach($givenItems as $given)
+                    <div class="flex">
+                        <span style="word-break: break-word; padding-right: 5px;">{{ $given->product->p_name ?? 'Item' }}</span>
+                        <span>x{{ abs($given->quantity_change) }}</span>
+                    </div>
+                @endforeach
             @endif
-            @if($givenItems->isEmpty())
-                <div>Replacement details are unavailable for this older exchange.</div>
-            @endif
-            @foreach($givenItems as $given)
-                <div class="flex">
-                    <span style="word-break: break-word; padding-right: 5px;">{{ $given->product->p_name ?? 'Item' }}</span>
-                    <span>x{{ abs($given->quantity_change) }}</span>
-                </div>
-            @endforeach
         </div>
 
+        @if($exchange->replacements->isNotEmpty())
+        <div class="flex"><span>Return credit:</span><span>₱{{ number_format($exchange->return_credit, 2) }}</span></div>
+        <div class="flex"><span>Replacement value:</span><span>₱{{ number_format($exchange->replacement_total, 2) }}</span></div>
+        @endif
+        @foreach($exchange->payments as $payment)
+        <div class="flex"><span>{{ ucfirst(str_replace('_', ' ', $payment->m_payment)) }} top-up:</span><span>₱{{ number_format($payment->amount, 2) }}</span></div>
+        @if($payment->reference_no)<div>Reference: {{ $payment->reference_no }}</div>@endif
+        @endforeach
+        @if($exchange->top_up_amount > 0)
+        <div class="flex"><span>Received:</span><span>₱{{ number_format($exchange->amount_received, 2) }}</span></div>
+        <div class="flex"><span>Cash change:</span><span>₱{{ number_format($exchange->change_amount, 2) }}</span></div>
+        @endif
         <div class="text-center mt-2 fw-bold">
-            PRICE DIFF: ₱0.00
+            ADDITIONAL PAYMENT: ₱{{ number_format($exchange->top_up_amount, 2) }}
         </div>
         
         <div class="text-center" style="font-size: 9px; margin-top: 10px; color: #666;">

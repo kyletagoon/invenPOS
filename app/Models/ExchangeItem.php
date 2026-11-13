@@ -9,7 +9,7 @@ class ExchangeItem extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['exchange_id', 'sale_item_id', 'product_id', 'quantity', 'item_condition'];
+    protected $fillable = ['exchange_id', 'sale_item_id', 'product_id', 'quantity', 'item_condition', 'credit_amount'];
 
     public function exchange(): BelongsTo
     {

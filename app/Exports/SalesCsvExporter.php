@@ -49,11 +49,15 @@ class SalesCsvExporter implements ReportExporter
             }
             if ($exchanges->isNotEmpty()) {
                 fputcsv($out, []);
-                fputcsv($out, ['EXCHANGES (no additional sales revenue)']);
-                fputcsv($out, ['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason']);
+                fputcsv($out, ['EXCHANGES (top-ups are additional receipts, not a second full sale)']);
+                fputcsv($out, ['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason', 'Return credit', 'Replacement value', 'Top-up', 'Payments']);
                 foreach ($exchanges as $exchange) {
-                    fputcsv($out, [$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason']]);
+                    fputcsv($out, [$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason'], $exchange['credit'], $exchange['replacement_total'], $exchange['topup'], $exchange['payments']]);
                 }
+            }
+            if ($exchanges->isNotEmpty()) {
+                fputcsv($out, ['EXCHANGE TOP-UPS RECEIVED', $exchanges->sum('topup')]);
+                fputcsv($out, ['TOTAL RECEIVED (sales + exchange top-ups)', round((float) $sales->sum('total') + $exchanges->sum('topup'), 2)]);
             }
             fclose($out);
         }, ReportFileName::make($summary ? 'Sales Summary' : 'Sales Export', $from, $to, 'csv'), ['Content-Type' => 'text/csv']);

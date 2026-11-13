@@ -1,204 +1,187 @@
 const dataNode = document.getElementById('exchangeGridData');
 if (dataNode) {
-    const data = JSON.parse(dataNode.textContent);
-    const $ = id => document.getElementById(id);
-    const form = $('exchangeForm');
-    const sections = [...form.querySelectorAll('.exchange-line')];
+    const data = JSON.parse(dataNode.textContent), $ = id => document.getElementById(id);
+    const form = $('exchangeForm'), sections = [...form.querySelectorAll('.exchange-line')];
     const products = new Map(data.products.map(product => [String(product.id), product]));
     const categories = new Map(data.categories.map(category => [String(category.id), category]));
-    let active = sections[0], dirty = false, submitting = false, visibleLimit = 60;
-    const returned = section => Number(section.querySelector('.return-qty').value);
-    const rows = section => [...section.querySelectorAll('.replacement-row')];
+    let dirty = false, submitting = false, visibleLimit = 60, lastDue = null;
+    const rows = () => [...$('replacementCart').querySelectorAll('.replacement-row')];
     const productOf = row => products.get(row.querySelector('.replacement-product').value);
     const quantityOf = row => Number(row.querySelector('.replacement-qty').value);
-    const allocated = section => rows(section).reduce((sum, row) => sum + (Number.isInteger(quantityOf(row)) && quantityOf(row) > 0 ? quantityOf(row) : 0), 0);
-    const eligible = (product, section) => String(product.id) === section.dataset.product || Math.round(product.price * 100) === Number(section.dataset.paid);
     const money = value => '₱' + Number(value).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-    const categoryLabel = id => categories.get(String(id))?.category_name || 'Uncategorized';
-    function reserved() {
-        const counts = {};
-        sections.filter(section => returned(section) > 0).forEach(section => rows(section).forEach(row => {
-            const product = productOf(row), qty = quantityOf(row);
-            if (product && Number.isInteger(qty) && qty > 0) counts[product.id] = (counts[product.id] || 0) + qty;
-        }));
-        return counts;
-    }
-    function renderCategories() {
-        const select = $('replacementCategory');
-        const old = select.value;
-        const included = new Set([...products.values()].filter(product => eligible(product, active)).map(product => String(product.category)));
-        select.replaceChildren(new Option('All eligible categories', ''));
-        categories.forEach((category, id) => { if (included.has(id)) select.add(new Option(categoryLabel(id), id)); });
-        if ([...products.values()].some(product => eligible(product, active) && !product.category)) select.add(new Option('Uncategorized', 'uncategorized'));
-        if ([...select.options].some(option => option.value === old)) select.value = old;
-    }
+    const cents = value => Math.round(Number(value) * 100);
     function element(tag, className, text) {
         const node = document.createElement(tag); node.className = className;
         if (text != null) node.textContent = text;
         return node;
     }
-    function renderGrid() {
-        const query = $('replacementSearch').value.trim().toLocaleLowerCase();
-        const category = $('replacementCategory').value;
-        const stock = reserved();
-        const remaining = returned(active) - allocated(active);
-        const ready = active.querySelector('.return-qty').checkValidity() && Number.isInteger(returned(active)) && returned(active) > 0;
-        const eligibleProducts = [...products.values()].filter(product => eligible(product, active));
-        const filtered = eligibleProducts.filter(product => {
-            const matchCategory = !category || (category === 'uncategorized' ? !product.category : String(product.category) === category);
-            return matchCategory && `${product.name} ${product.sku || ''} ${product.barcode || ''}`.toLocaleLowerCase().includes(query);
+    function basket() {
+        let valid = true, credit = 0, count = 0, replacement = 0;
+        const stock = {}, originals = new Set();
+        sections.forEach(section => {
+            const input = section.querySelector('.return-qty'), qty = Number(input.value);
+            if (!input.checkValidity()) valid = false;
+            let amount = 0;
+            if (Number.isInteger(qty) && qty > 0) {
+                const value = Number(section.dataset.credit), previous = Number(section.dataset.previous), total = Number(section.dataset.originalQty);
+                amount = Math.round(value * (previous + qty) / total) - Math.round(value * previous / total);
+                credit += amount; count += qty; originals.add(section.dataset.product);
+            }
+            section.querySelector('.line-status').textContent = qty > 0 ? `${qty} returned · ${money(amount / 100)} credit` : 'Not selected for exchange.';
         });
-        const grid = $('replacementGrid');
+        rows().forEach(row => {
+            const product = productOf(row), qty = quantityOf(row), input = row.querySelector('.replacement-qty');
+            if (!product || !Number.isInteger(qty) || qty < 1 || qty > product.stock) valid = false;
+            if (product && Number.isInteger(qty) && qty > 0) {
+                stock[product.id] = (stock[product.id] || 0) + qty;
+                replacement += cents(product.price) * qty;
+            }
+            input.max = product?.stock || 0;
+        });
+        if (Object.entries(stock).some(([id, qty]) => qty > products.get(id).stock)) valid = false;
+        return {valid, credit, count, replacement, stock, originals, due: Math.max(0, replacement - credit)};
+    }
+    function renderCategories() {
+        $('replacementCategory').replaceChildren(new Option('All categories', ''));
+        const included = new Set([...products.values()].map(product => String(product.category)));
+        categories.forEach((category, id) => { if (included.has(id)) $('replacementCategory').add(new Option(category.category_name, id)); });
+        if ([...products.values()].some(product => !product.category)) $('replacementCategory').add(new Option('Uncategorized', 'uncategorized'));
+    }
+    function renderGrid(state = basket()) {
+        const query = $('replacementSearch').value.trim().toLocaleLowerCase(), category = $('replacementCategory').value;
+        const filtered = [...products.values()].filter(product => (!category || (category === 'uncategorized' ? !product.category : String(product.category) === category))
+            && `${product.name} ${product.sku || ''} ${product.barcode || ''}`.toLocaleLowerCase().includes(query));
         const focused = document.activeElement?.dataset.product;
-        grid.replaceChildren();
+        const grid = $('replacementGrid'); grid.replaceChildren();
         filtered.slice(0, visibleLimit).forEach(product => {
-            const available = Math.max(0, product.stock - (stock[product.id] || 0));
-            const column = element('div', 'col-6 col-md-4');
-            const button = element('button', 'card exchange-product h-100 w-100 text-start p-0');
+            const available = Math.max(0, product.stock - (state.stock[product.id] || 0));
+            const column = element('div', 'col-6 col-md-4'), button = element('button', 'card exchange-product h-100 w-100 text-start p-0');
             button.type = 'button'; button.dataset.product = product.id;
             button.setAttribute('aria-label', `Select ${product.name} as replacement`);
-            button.disabled = !ready || remaining <= 0 || available < 1;
-            button.title = !ready ? 'Set the return quantity first.' : remaining <= 0 ? 'All returned units have replacements. Remove or reduce one to choose another.' : available < 1 ? 'All stock is already allocated in this exchange.' : `Add one ${product.name}`;
+            button.disabled = state.count < 1 || available < 1;
+            button.title = state.count < 1 ? 'Set return quantities first.' : available < 1 ? 'All available stock is selected.' : `Add one ${product.name}`;
             const placeholder = () => element('div', 'product-photo d-flex align-items-center justify-content-center text-muted fs-1', '▧');
             if (product.image) {
-                const image = element('img', 'product-photo'); image.src = product.image;
-                image.alt = product.name; image.loading = 'lazy'; image.addEventListener('error', () => image.replaceWith(placeholder()), {once: true});
-                button.append(image);
+                const image = element('img', 'product-photo'); image.src = product.image; image.alt = product.name; image.loading = 'lazy';
+                image.addEventListener('error', () => image.replaceWith(placeholder()), {once: true}); button.append(image);
             } else button.append(placeholder());
             const body = element('div', 'p-2 w-100');
             body.append(element('div', 'fw-semibold small exchange-product-name', product.name), element('div', 'small text-muted', product.sku),
                 element('div', 'fw-bold mt-1', money(product.price)), element('div', 'small text-muted', `${available} available · ${product.stock} in stock`));
-            if (String(product.id) === active.dataset.product) body.append(element('span', 'badge text-bg-primary mt-1', 'Same item'));
-            else body.append(element('span', 'badge text-bg-success mt-1', 'Same price'));
-            button.append(body); button.addEventListener('click', () => choose(product));
-            column.append(button); grid.append(column);
+            if (state.originals.has(String(product.id))) body.append(element('span', 'badge text-bg-primary mt-1', 'Same item · current price'));
+            button.append(body); button.addEventListener('click', () => choose(product)); column.append(button); grid.append(column);
         });
-        $('replacementCount').textContent = `${filtered.length} eligible item${filtered.length === 1 ? '' : 's'}${filtered.length > visibleLimit ? ` · showing ${visibleLimit}` : ''}`;
+        $('replacementCount').textContent = `${filtered.length} item${filtered.length === 1 ? '' : 's'}${filtered.length > visibleLimit ? ` · showing ${visibleLimit}` : ''}`;
         $('replacementEmpty').classList.toggle('d-none', filtered.length > 0);
-        $('replacementEmpty').textContent = eligibleProducts.length ? 'No eligible items match your search or category.' : 'No eligible in-stock replacements are currently available for this receipt item.';
         $('moreReplacements').classList.toggle('d-none', filtered.length <= visibleLimit);
+        $('replacementContext').textContent = state.count ? `${state.count} returned item(s) · ${money(state.credit / 100)} credit. Build a basket worth at least this amount.` : 'Set return quantities in Items being returned before choosing replacements.';
+        $('scanReplacement').disabled = state.count < 1;
         if (focused) [...grid.querySelectorAll('button')].find(button => button.dataset.product === focused && !button.disabled)?.focus({preventScroll: true});
-        $('replacementContext').textContent = !ready ? `Set a return quantity for ${active.dataset.name} in Items being returned.`
-            : remaining > 0 ? `${active.dataset.name}: choose ${remaining} more replacement${remaining === 1 ? '' : 's'}. Same item or ${money(Number(active.dataset.paid) / 100)} originally paid per unit.`
-                : `${active.dataset.name}: all replacements are selected. Edit quantities or remove an item to change your selection.`;
-        $('scanReplacement').disabled = !ready || remaining <= 0;
     }
-    function addRow(section, productId, quantity = 1) {
-        const row = $('replacementRowTemplate').content.firstElementChild.cloneNode(true);
-        row.querySelector('[data-field=sale_item_id]').value = section.dataset.line;
+    function addRow(productId, qty) {
+        const existing = rows().find(row => row.querySelector('.replacement-product').value === String(productId));
+        if (existing) { existing.querySelector('.replacement-qty').value = quantityOf(existing) + Number(qty); return; }
+        const row = $('replacementRowTemplate').content.firstElementChild.cloneNode(true), product = products.get(String(productId));
         row.querySelector('.replacement-product').value = productId;
-        row.querySelector('.replacement-qty').value = quantity;
-        const product = products.get(String(productId));
+        row.querySelector('.replacement-qty').value = qty;
         row.querySelector('.replacement-name').textContent = product?.name || 'Unavailable replacement — remove this item';
-        row.querySelector('.replacement-sku').textContent = product ? `${product.sku || ''} · ${money(product.price)}${String(product.id) === section.dataset.product ? ' · Same item' : ''}` : '';
-        section.querySelector('.replacements').append(row);
-    }
-    function choose(product) {
-        const input = active.querySelector('.return-qty');
-        if (!input.checkValidity() || returned(active) < 1 || !eligible(product, active)) return;
-        if (allocated(active) >= returned(active)) { note('All returned units already have replacements. Remove or reduce one first.', true); return; }
-        const stock = reserved();
-        if ((stock[product.id] || 0) >= product.stock) { note('No stock remains for this item in the current exchange.', true); return; }
-        const existing = rows(active).find(row => row.querySelector('.replacement-product').value === String(product.id));
-        if (existing) existing.querySelector('.replacement-qty').value = Math.max(0, Number.isInteger(quantityOf(existing)) ? quantityOf(existing) : 0) + 1;
-        else addRow(active, product.id);
-        dirty = true; note(`Added ${product.name} for ${active.dataset.name}.`); update();
+        row.querySelector('.replacement-sku').textContent = product ? `${product.sku || ''} · ${money(product.price)} each` : '';
+        $('replacementCart').append(row);
     }
     function note(message, error = false) {
-        $('replacementNote').textContent = message;
-        $('replacementNote').className = `small mb-2 ${error ? 'text-danger' : 'text-success'}`;
+        $('replacementNote').textContent = message; $('replacementNote').className = `small mb-2 ${error ? 'text-danger' : 'text-success'}`;
     }
-    function activate(section, scroll = false) {
-        if (section !== active) {
-            active = section; visibleLimit = 60;
-            $('activeReturnLine').value = section.dataset.line;
-            $('replacementSearch').value = ''; $('replacementCategory').value = ''; note(''); renderCategories();
+    function choose(product) {
+        const state = basket();
+        if (!state.count) return;
+        if ((state.stock[product.id] || 0) >= product.stock) { note('No stock remains for this item in the current exchange.', true); return; }
+        addRow(product.id, 1); dirty = true; note(`Added ${product.name} to the replacement basket.`); update();
+    }
+    function payment(state) {
+        const needed = state.count > 0 && state.replacement >= state.credit && state.due > 0;
+        const method = $('exchangePaymentMethod').value, electronic = method !== 'cash';
+        $('exchangePayment').classList.toggle('d-none', !needed);
+        $('exchangeExact').classList.toggle('d-none', electronic);
+        $('exchangeExact').disabled = !needed;
+        $('exchangeReferenceBox').classList.toggle('d-none', !electronic);
+        $('exchangeOtherBox').classList.toggle('d-none', method !== 'other');
+        $('exchangePayment').querySelectorAll('input,select').forEach(input => { input.disabled = !needed; });
+        $('exchangeReference').disabled = !needed || !electronic;
+        $('exchangeVerified').disabled = !needed || !electronic;
+        $('exchangeOtherType').disabled = !needed || method !== 'other';
+        if (lastDue !== null && state.due !== lastDue) {
+            $('exchangePaymentAmount').value = electronic && needed ? (state.due / 100).toFixed(2) : ''; $('exchangeVerified').checked = false;
+        } else if (lastDue === null && !$('exchangePaymentAmount').value && electronic && needed) $('exchangePaymentAmount').value = (state.due / 100).toFixed(2);
+        lastDue = state.due;
+        const received = cents($('exchangePaymentAmount').value || 0);
+        $('exchangeChange').textContent = money(!electronic && needed ? Math.max(0, received - state.due) / 100 : 0);
+        let error = '';
+        if (needed) {
+            if (!$('exchangePaymentAmount').checkValidity() || received < state.due) error = 'Enter enough payment to cover the top-up.';
+            else if (electronic && received !== state.due) error = 'Electronic payments must match the top-up exactly.';
+            else if (method === 'other' && !$('exchangeOtherType').value.trim()) error = 'Enter the payment type.';
+            else if (electronic && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test($('exchangeReference').value.replace(/\s+/g, ''))) error = 'Enter the full payment reference (6–40 characters).';
+            else if (electronic && !$('exchangeVerified').checked) error = 'Confirm received funds in the store account.';
         }
-        update();
-        if (scroll) $('activeReturnLine').scrollIntoView({behavior: 'smooth', block: 'center'});
+        $('exchangePaymentError').textContent = error;
+        return !error;
     }
     function update() {
-        let valid = true, total = 0, index = 0;
-        const stock = {}, review = $('exchangeReview'); review.replaceChildren();
+        const state = basket(), review = $('exchangeReview'); review.replaceChildren();
         sections.forEach(section => {
-            const input = section.querySelector('.return-qty'), count = returned(section);
-            const selected = Number.isInteger(count) && count > 0;
-            section.classList.toggle('active-return', section === active);
-            let matched = 0, complete = true;
-            rows(section).forEach(row => {
-                const qtyInput = row.querySelector('.replacement-qty'), product = productOf(row), qty = quantityOf(row);
-                row.querySelectorAll('[data-field]').forEach(field => { field.disabled = !selected; field.name = `items[${index}][${field.dataset.field}]`; }); index++;
-                qtyInput.max = product?.stock || 0;
-                const okay = product && eligible(product, section) && Number.isInteger(qty) && qty > 0 && qtyInput.checkValidity();
-                row.classList.toggle('border-danger', selected && !okay);
-                if (!selected) return;
-                if (!okay) complete = false;
-                if (Number.isInteger(qty) && qty > 0) matched += qty;
-                if (product && Number.isInteger(qty) && qty > 0) {
-                    stock[product.id] = (stock[product.id] || 0) + qty;
-                    review.append(element('li', '', `${section.dataset.name} → ${product.name} (${product.sku || ''}) × ${qty}`));
-                }
-            });
-            const okay = !selected || (complete && matched === count && input.checkValidity());
-            const status = section.querySelector('.line-status');
-            status.textContent = selected ? `${matched} replacement(s) selected for ${count} returned item(s).` : 'Not selected for exchange.';
-            status.className = `small mt-2 line-status ${okay ? 'text-success' : 'text-danger'}`;
-            if (!okay || !input.checkValidity()) valid = false;
-            if (selected) total += count;
+            const qty = Number(section.querySelector('.return-qty').value);
+            if (qty > 0) review.append(element('li', '', `Return: ${section.dataset.name} × ${qty}`));
         });
-        const insufficient = Object.entries(stock).some(([id, qty]) => qty > (products.get(id)?.stock || 0));
-        valid = valid && total > 0 && !insufficient;
-        $('exchangeStatus').textContent = insufficient ? 'Combined replacement quantities exceed available stock.' : valid ? `${total} item(s) ready. One-for-one exchange; no payment or refund.` : 'Match every selected return quantity with eligible replacements.';
-        $('submitBtn').disabled = !valid || submitting;
-        renderGrid();
+        rows().forEach((row, index) => {
+            row.querySelectorAll('[data-field]').forEach(field => { field.name = `items[${index}][${field.dataset.field}]`; });
+            const product = productOf(row), qty = quantityOf(row);
+            if (product) review.append(element('li', '', `Replacement: ${product.name} (${product.sku || ''}) × ${qty} · ${money(product.price * qty)}`));
+        });
+        $('replacementCartEmpty').classList.toggle('d-none', rows().length > 0);
+        $('returnCredit').textContent = money(state.credit / 100);
+        $('replacementValue').textContent = money(state.replacement / 100);
+        $('topUpAmount').textContent = money(state.due / 100);
+        const complete = state.valid && state.count > 0 && rows().length > 0 && state.replacement >= state.credit;
+        $('exchangeStatus').textContent = !state.valid ? 'Check return quantities, replacement quantities and stock.' : state.replacement < state.credit
+            ? `Add ${money((state.credit - state.replacement) / 100)} more in replacement value. Refunds and unused credit are not allowed.`
+            : complete ? (state.due ? `Collect ${money(state.due / 100)} to complete this exchange.` : 'Same-value exchange. No additional payment.') : 'Choose returned items and a replacement basket.';
+        $('submitBtn').disabled = !complete || !payment(state) || submitting;
+        // Payment controls still need updating while a basket is incomplete.
+        if (!complete) payment(state);
+        renderGrid(state);
     }
-    sections.forEach(section => Object.values(data.previous).filter(item => String(item.sale_item_id) === section.dataset.line).forEach(item => addRow(section, item.product_id, item.quantity)));
-    active = sections.find(section => returned(section) > 0) || active;
-    $('activeReturnLine').value = active.dataset.line;
-    $('activeReturnLine').addEventListener('change', event => activate(sections.find(section => section.dataset.line === event.target.value)));
+    Object.values(data.previous).forEach(item => addRow(item.product_id, item.quantity));
     $('replacementSearch').addEventListener('input', () => { visibleLimit = 60; renderGrid(); });
-    $('replacementSearch').addEventListener('keydown', event => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        const value = event.target.value.trim().toLocaleLowerCase();
-        const product = [...products.values()].find(product => eligible(product, active) && [product.sku, product.barcode].some(code => code && code.toLocaleLowerCase() === value));
-        if (product) choose(product);
-        else note('Choose a replacement card, or enter an exact SKU to add an item.', true);
-    });
     $('replacementCategory').addEventListener('change', () => { visibleLimit = 60; renderGrid(); });
     $('moreReplacements').addEventListener('click', () => { visibleLimit += 60; renderGrid(); });
-    $('scanReplacement').addEventListener('click', () => {
-        const scannedSection = active;
-        window.InvenScan.open('Scan replacement item', code => {
-            if (active !== scannedSection) return;
-            const value = String(code).trim().toLocaleLowerCase();
-            const product = [...products.values()].find(product => [product.sku, product.barcode].some(code => code && code.toLocaleLowerCase() === value));
-            if (!product || !eligible(product, active)) { note('This item is not an eligible replacement for this receipt line.', true); return; }
-            choose(product);
-        });
+    $('replacementSearch').addEventListener('keydown', event => {
+        if (event.key !== 'Enter') return; event.preventDefault();
+        const value = event.target.value.trim().toLocaleLowerCase();
+        const product = [...products.values()].find(product => [product.sku, product.barcode].some(code => code && code.toLocaleLowerCase() === value));
+        if (product) choose(product); else note('Choose a card or enter an exact SKU.', true);
     });
-    form.addEventListener('focusin', event => {
-        if (event.target.matches('.return-qty, .replacement-qty')) {
-            activate(event.target.closest('.exchange-line')); event.target.select();
-        }
-    });
+    $('scanReplacement').addEventListener('click', () => window.InvenScan.open('Scan replacement item', code => {
+        const value = String(code).trim().toLocaleLowerCase();
+        const product = [...products.values()].find(product => [product.sku, product.barcode].some(code => code && code.toLocaleLowerCase() === value));
+        if (product) choose(product); else note('This item is unavailable for exchange.', true);
+    }));
     form.addEventListener('input', event => {
-        if (event.target.matches('.return-qty, .replacement-qty, #reason')) { dirty = true; update(); }
+        if (event.target.matches('.return-qty, .replacement-qty, #reason')) { dirty = true; if (event.target.id !== 'reason') update(); }
+        if (event.target.closest('#exchangePayment')) { $('exchangeVerified').checked = event.target.id === 'exchangeVerified' && event.target.checked; dirty = true; update(); }
     });
     form.addEventListener('change', event => {
         if (event.target.matches('.exchange-line select')) { dirty = true; update(); }
+        if (event.target.id === 'exchangePaymentMethod') {
+            $('exchangePaymentAmount').value = event.target.value === 'cash' ? '' : (basket().due / 100).toFixed(2);
+            $('exchangeVerified').checked = false; $('exchangeReference').value = ''; $('exchangeOtherType').value = ''; dirty = true; update();
+        }
     });
-    form.addEventListener('click', event => {
-        if (event.target.closest('.browse-replacements')) activate(event.target.closest('.exchange-line'), true);
-        if (event.target.closest('.remove-replacement')) { event.target.closest('.replacement-row').remove(); dirty = true; update(); }
+    $('exchangeExact').addEventListener('click', () => {
+        $('exchangePaymentAmount').value = (basket().due / 100).toFixed(2); dirty = true; update();
     });
-    form.addEventListener('submit', event => {
-        update();
-        if ($('submitBtn').disabled) { event.preventDefault(); return; }
-        submitting = true; $('submitBtn').disabled = true;
-    });
-    window.addEventListener('beforeunload', event => {
-        if (dirty && !submitting && !window.invenSessionExpired) { event.preventDefault(); event.returnValue = ''; }
-    });
+    form.addEventListener('focusin', event => { if (event.target.matches('.return-qty, .replacement-qty')) event.target.select(); });
+    form.addEventListener('click', event => { if (event.target.closest('.remove-replacement')) { event.target.closest('.replacement-row').remove(); dirty = true; update(); } });
+    form.addEventListener('submit', event => { update(); if ($('submitBtn').disabled) { event.preventDefault(); return; } submitting = true; $('submitBtn').disabled = true; });
+    window.addEventListener('beforeunload', event => { if (dirty && !submitting && !window.invenSessionExpired) { event.preventDefault(); event.returnValue = ''; } });
     renderCategories(); update();
 }
