@@ -1,6 +1,6 @@
 # Exchange product grid
 
-Look up the original receipt and set return quantities and conditions. Click product cards to build a replacement basket; quantities may differ from the number returned. The grid supports images, name/SKU search, category filtering, QR scanning, current prices and available stock. Clicking an item again increases its quantity; it can also be edited or removed in the basket.
+Look up the original receipt. Return quantities start blank. Check **Include this item** to select one unit, or check **Exchange all returnable items** to fill every remaining return quantity. Quantities stay editable, and partial selections make the select-all checkbox indeterminate. Set each selected item’s condition. Click product cards to build a replacement basket; quantities may differ from the number returned. The grid supports images, name/SKU search, category filtering, QR scanning, current prices and available stock. Clicking an item again increases its quantity; it can also be edited or removed in the basket.
 
 The replacement basket must cover the original amount paid for the selected returns. Pay any difference. Current prices apply to all replacements. Lower-value baskets, refunds and unused credit are blocked. The original receipt stays unchanged, and the exchange memo contains the new financial details. See `exchange-topups.md` for credit allocation, payment and reporting rules.
 

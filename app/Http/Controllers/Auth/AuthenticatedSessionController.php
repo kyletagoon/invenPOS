@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,6 +18,16 @@ class AuthenticatedSessionController extends Controller
     public function create(): View
     {
         return view('auth.login');
+    }
+
+    /** Keep a login form usable when its original session has expired. */
+    public function sessionToken(Request $request): JsonResponse
+    {
+        return response()->json([
+            'token' => $request->session()->token(),
+            'authenticated' => Auth::check(),
+            'redirect' => route('dashboard', absolute: false),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     /**

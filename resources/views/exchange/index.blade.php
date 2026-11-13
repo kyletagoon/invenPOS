@@ -51,14 +51,23 @@
         </div>
         <div class="col-lg-5">
             <h5>Items being returned</h5>
+            <div class="form-check mb-1">
+                <input id="exchangeAll" class="form-check-input" type="checkbox">
+                <label for="exchangeAll" class="form-check-label">Exchange all returnable items</label>
+            </div>
+            <div class="small text-muted mb-3">Selects all remaining return quantities. Choose the replacement basket separately.</div>
             @foreach($lines as $line)
             @php $item = $line['item']; @endphp
             <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-product="{{ $item->product_id }}" data-paid="{{ $line['paid_cents'] }}" data-credit="{{ $line['line_credit_cents'] }}" data-original-qty="{{ $item->quantity }}" data-previous="{{ $line['already_returned'] }}" data-name="{{ $item->p_name }}">
                 <div class="card-header"><strong>{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
                 <div class="card-body">
+                    <div class="form-check mb-2">
+                        <input id="include-{{ $item->id }}" class="form-check-input select-return" type="checkbox">
+                        <label for="include-{{ $item->id }}" class="form-check-label small">Include this item</label>
+                    </div>
                     <div class="row g-2 mb-2">
                         <div class="col-5"><label class="form-label small" for="return-{{ $item->id }}">Return quantity</label>
-                            <input id="return-{{ $item->id }}" class="form-control return-qty" name="returns[{{ $item->id }}][quantity]" type="number" min="0" max="{{ $line['left'] }}" step="1" value="{{ old('returns.'.$item->id.'.quantity', 0) }}">
+                            <input id="return-{{ $item->id }}" class="form-control return-qty" name="returns[{{ $item->id }}][quantity]" type="number" min="0" max="{{ $line['left'] }}" step="1" placeholder="Qty" inputmode="numeric" value="{{ old('returns.'.$item->id.'.quantity') ?: '' }}">
                         </div>
                         <div class="col-7"><label class="form-label small" for="condition-{{ $item->id }}">Condition</label>
                             <select id="condition-{{ $item->id }}" class="form-select" name="returns[{{ $item->id }}][condition]">

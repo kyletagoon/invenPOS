@@ -20,6 +20,7 @@ if (dataNode) {
         const stock = {}, originals = new Set();
         sections.forEach(section => {
             const input = section.querySelector('.return-qty'), qty = Number(input.value);
+            section.querySelector('.select-return').checked = Number.isInteger(qty) && qty > 0;
             if (!input.checkValidity()) valid = false;
             let amount = 0;
             if (Number.isInteger(qty) && qty > 0) {
@@ -137,6 +138,9 @@ if (dataNode) {
             const product = productOf(row), qty = quantityOf(row);
             if (product) review.append(element('li', '', `Replacement: ${product.name} (${product.sku || ''}) × ${qty} · ${money(product.price * qty)}`));
         });
+        const all = sections.every(section => Number(section.querySelector('.return-qty').value) === Number(section.querySelector('.return-qty').max));
+        $('exchangeAll').checked = all;
+        $('exchangeAll').indeterminate = !all && state.count > 0;
         $('replacementCartEmpty').classList.toggle('d-none', rows().length > 0);
         $('returnCredit').textContent = money(state.credit / 100);
         $('replacementValue').textContent = money(state.replacement / 100);
@@ -170,6 +174,15 @@ if (dataNode) {
         if (event.target.closest('#exchangePayment')) { $('exchangeVerified').checked = event.target.id === 'exchangeVerified' && event.target.checked; dirty = true; update(); }
     });
     form.addEventListener('change', event => {
+        if (event.target.id === 'exchangeAll') {
+            sections.forEach(section => { const input = section.querySelector('.return-qty'); input.value = event.target.checked ? input.max : ''; });
+            dirty = true; update();
+        }
+        if (event.target.matches('.select-return')) {
+            const input = event.target.closest('.exchange-line').querySelector('.return-qty');
+            input.value = event.target.checked ? (Number(input.value) > 0 ? input.value : '1') : '';
+            dirty = true; update();
+        }
         if (event.target.matches('.exchange-line select')) { dirty = true; update(); }
         if (event.target.id === 'exchangePaymentMethod') {
             $('exchangePaymentAmount').value = event.target.value === 'cash' ? '' : (basket().due / 100).toFixed(2);

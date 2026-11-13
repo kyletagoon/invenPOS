@@ -17,6 +17,32 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_login_session_refresh_returns_current_token_without_disabling_csrf(): void
+    {
+        $this->withSession(['_token' => 'existing-session-token'])->getJson(route('login.session'))
+            ->assertOk()->assertJsonPath('token', 'existing-session-token')->assertJsonPath('authenticated', false);
+        $response = $this->getJson(route('login.session'))->assertOk();
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertSame('existing-session-token', $response->json('token'));
+    }
+
+    public function test_expired_session_message_is_visible_on_login_form(): void
+    {
+        $this->withSession(['error' => 'Your session has expired. Please log in again.'])
+            ->get('/login')->assertOk()->assertSee('Your session has expired. Please log in again.')
+            ->assertSee('loginConnectionError')->assertSee('data-session-url', false);
+    }
+
+    public function test_refreshing_a_session_does_not_authenticate_or_weaken_invalid_password_checks(): void
+    {
+        $user = User::factory()->create();
+        $this->getJson(route('login.session'))->assertOk()->assertJsonPath('authenticated', false);
+        $this->assertGuest();
+        $this->post('/login', ['username' => $user->username, 'password' => 'incorrect'])
+            ->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();

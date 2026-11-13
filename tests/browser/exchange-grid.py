@@ -33,6 +33,17 @@ with sync_playwright() as p:
     page.wait_for_selector('#replacementGrid button')
     data = json.loads(page.locator('#exchangeGridData').text_content())
     section = page.locator('.exchange-line').first
+    assert all(value == '' for value in page.locator('.return-qty').evaluate_all('(inputs) => inputs.map(input => input.value)'))
+    page.locator('#exchangeAll').check()
+    assert page.locator('.return-qty').evaluate_all('(inputs) => inputs.every(input => input.value === input.max)')
+    assert page.locator('.select-return').evaluate_all('(inputs) => inputs.every(input => input.checked)')
+    page.locator('#exchangeAll').uncheck()
+    assert page.locator('.return-qty').evaluate_all('(inputs) => inputs.every(input => input.value === "")')
+    section.locator('.select-return').check()
+    assert section.locator('.return-qty').input_value() == '1'
+    section.locator('.select-return').uncheck()
+    assert section.locator('.return-qty').input_value() == ''
+
     line_credit = int(section.get_attribute('data-credit'))
     previous = int(section.get_attribute('data-previous'))
     original_qty = int(section.get_attribute('data-original-qty'))

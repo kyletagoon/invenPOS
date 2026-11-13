@@ -53,6 +53,7 @@ class ExchangeTest extends TestCase
         $unavailable = $this->product(100, 0);
         $this->actingAs($user)->get(route('exchange.index', ['receipt' => $sale->receipt_no]))
             ->assertOk()->assertSee('replacementGrid')->assertSee('Items being returned')
+            ->assertSee('Exchange all returnable items')->assertSee('Include this item')->assertSee('placeholder="Qty"', false)
             ->assertDontSee('Choose an eligible replacement')
             ->assertViewHas('products', function ($products) use ($original, $replacement, $unavailable) {
                 $byId = $products->keyBy('id');
