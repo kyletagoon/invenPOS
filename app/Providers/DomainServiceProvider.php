@@ -11,6 +11,9 @@ use App\Contracts\PaymentReferenceRepository;
 use App\Contracts\StockAdjuster;
 use App\Contracts\StockRequestSubmitter;
 use App\Contracts\StockReviewer;
+use App\Discounts\DiscountFactory;
+use App\Discounts\FixedDiscountCreator;
+use App\Discounts\PercentDiscountCreator;
 use App\Exports\ExportRegistry;
 use App\Exports\SalesCsvExporter;
 use App\Repositories\EloquentPaymentReferenceRepository;
@@ -25,6 +28,10 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // New discount types provide a creator and register it at this boundary.
+        $this->app->tag([FixedDiscountCreator::class, PercentDiscountCreator::class], 'discount.creators');
+        $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory($app->tagged('discount.creators')));
+
         // Storage behind a contract (DIP)
         $this->app->bind(PaymentReferenceRepository::class, EloquentPaymentReferenceRepository::class);
 
