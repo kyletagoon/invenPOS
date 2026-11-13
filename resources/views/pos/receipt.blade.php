@@ -138,6 +138,7 @@
             <span>{{ ucfirst(str_replace('_', ' ', $p->m_payment)) }}:</span>
             <span>₱{{ number_format($p->amount + ($p->id === $lastCashId ? $change : 0), 2) }}</span>
         </div>
+        @if($p->reference_no)<div style="font-size:9px;overflow-wrap:anywhere">Ref: {{ $p->reference_no }}</div>@endif
     @empty
         <div>No payment due</div>
     @endforelse
@@ -167,6 +168,13 @@
     </div>
 </div>
 
+<div class="mt-3 d-print-none text-center">
+@foreach($sale->payments as $payment)
+    @if($payment->receipt_evidence_id)
+    <div><a href="{{ route('payment-evidence.show',$payment->receipt_evidence_id) }}" target="_blank" rel="noopener">View {{ ucfirst($payment->m_payment) }} payment receipt image</a><span class="small"> · Manually verified by cashier</span></div>
+    @endif
+@endforeach
+</div>
 <div class="d-flex gap-2 mt-4 justify-content-center d-print-none">
     <button class="btn btn-outline-secondary" onclick="window.print()">Print</button>
     @if ($isCopy)

@@ -129,7 +129,8 @@ class PosController extends Controller
 
     public function receipt(Request $request, Sale $sale)
     {
-        $sale->load('items', 'payments', 'cashier');
+        abort_unless($request->user()->hasRole('admin') || $sale->user_id === $request->user()->id, 403);
+        $sale->load('items', 'payments.receiptEvidence', 'cashier');
         $change = (float) $request->query('change', 0);
 
         return view('pos.receipt', compact('sale', 'change'));

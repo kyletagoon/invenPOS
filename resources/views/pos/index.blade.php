@@ -198,6 +198,7 @@
             </div>
 
             <div id="refBox" class="mt-3 d-none">
+                <div class="alert alert-warning small py-2" role="note"><strong>Manual verification required.</strong> Confirm the received funds in the store’s own wallet or bank account before proceeding. A typed reference number does not verify payment.</div>
                 <div id="qrBox" class="text-center mb-3 d-none">
                     <img id="qrImg" alt="Shop QR code" class="border rounded" style="max-width:220px;width:100%">
                     <div class="small text-muted mt-1">The customer scans this to pay the shop</div>
@@ -209,6 +210,11 @@
                 <label class="small fw-bold text-uppercase" id="refLabel">Reference number</label>
                 <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
                 <div class="small text-muted mt-1" id="refHelp"></div>
+                <div class="form-check mt-3 p-3 ps-5 border rounded bg-light">
+                    <div class="small mb-1">Payment amount to confirm: <strong id="receiptReviewAmount"></strong></div>
+                    <input id="receiptManuallyVerified" class="form-check-input" type="checkbox" disabled>
+                    <label class="form-check-label small fw-semibold" for="receiptManuallyVerified">I checked the received funds in the store’s own account, and the amount and full reference above are correct.</label>
+                </div>
             </div>
 
             <div id="bills" class="row g-2 mt-2"></div>
@@ -241,7 +247,7 @@ const VAT_INCLUSIVE = {{ config('vat.inclusive', true) ? 'true' : 'false' }};
 const MAX_PERCENT = 100;
 const METHODS = { cash: 'Cash', gcash: 'G-Cash', maya: 'Maya', bank_transfer: 'Bank transfer', card: 'Card', other: 'Other' };
 const BILLS = [10, 20, 50, 100, 200, 300, 400, 500, 1000];
-const REF_METHODS = ['gcash', 'maya', 'bank_transfer', 'other'];
+const REF_METHODS = ['gcash', 'maya', 'bank_transfer', 'card', 'other'];
 const PAY_QR = @json($payQr);
 
 const el = id => document.getElementById(id);
@@ -593,11 +599,12 @@ function renderPay() {
   const isRef = REF_METHODS.includes(pay.method);
   el('otherBox').classList.toggle('d-none', pay.method !== 'other');
   const pr = el('payRef');
-  pr.inputMode = isRef ? 'numeric' : 'text';
-  pr.maxLength = isRef ? 6 : 60;
-  pr.placeholder = isRef ? '000000' : 'Approval code (optional)';
-  el('refLabel').textContent = isRef ? 'Last 6 digits of the reference number' : 'Approval code';
-  el('refHelp').textContent = isRef ? "Open the payment receipt on the customer's phone and type the last 6 digits of the reference number." : '';
+  pr.inputMode = 'text';
+  pr.maxLength = 40;
+  pr.placeholder = 'Full reference from the payment receipt';
+  el('refLabel').textContent = 'Full payment reference number';
+  el('refHelp').textContent = isRef ? "Verify the incoming payment in the store’s account, then enter the full reference number. Send payment screenshots to the store’s Messenger; no upload is needed here." : '';
+  window.PaymentReceipt?.render();
 }
 
 function renderDiff() {
@@ -613,6 +620,7 @@ function renderDiff() {
 }
 
 function setPayMethod(m) {
+  window.PaymentReceipt?.reset();
   pay.method = m; pay.ref = ''; pay.other = '';
   el('payRef').value = ''; el('payOther').value = '';
   pay.amount = m === 'cash' ? '' : (dueNow() > 0 ? dueNow().toFixed(2) : '');
@@ -622,18 +630,19 @@ function setPayMethod(m) {
   if (m !== 'cash') setTimeout(() => el(m === 'other' ? 'payOther' : 'payRef').focus(), 60);
 }
 
-function addBill(b) { pay.amount = r2(b).toFixed(2); el('payAmount').value = pay.amount; payFail(''); renderDiff(); }
+function addBill(b) { pay.amount = r2(b).toFixed(2); el('payAmount').value = pay.amount; window.PaymentReceipt?.invalidate(); payFail(''); renderDiff(); }
 function removeLine(i) { pay.lines.splice(i, 1); renderPay(); renderDiff(); }
 
 el('bills').innerHTML = BILLS.map(b => `<div class="col-4"><button type="button" class="bill-btn w-100 shadow-sm" onclick="addBill(${b})">${b}</button></div>`).join('');
 
 el('payAmount').addEventListener('input', e => { pay.amount = e.target.value; payFail(''); renderDiff(); });
-el('payRef').addEventListener('input', e => { if (REF_METHODS.includes(pay.method)) e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); pay.ref = e.target.value; payFail(''); });
+el('payRef').addEventListener('input', e => { pay.ref = e.target.value; payFail(''); });
 el('payOther').addEventListener('input', e => { pay.other = e.target.value; payFail(''); });
-el('payClear').addEventListener('click', e => { e.preventDefault(); pay.amount = ''; el('payAmount').value = ''; renderDiff(); });
-el('payExact').addEventListener('click', () => { pay.amount = dueNow().toFixed(2); el('payAmount').value = pay.amount; payFail(''); renderDiff(); });
+el('payClear').addEventListener('click', e => { e.preventDefault(); pay.amount = ''; el('payAmount').value = ''; window.PaymentReceipt?.invalidate(); renderDiff(); });
+el('payExact').addEventListener('click', () => { pay.amount = dueNow().toFixed(2); el('payAmount').value = pay.amount; window.PaymentReceipt?.invalidate(); payFail(''); renderDiff(); });
 
 function openPay() {
+  window.PaymentReceipt?.reset();
   el('error').classList.add('d-none');
   if (!cart.length) return;
   pay = { lines: [], method: 'cash', amount: '', ref: '', other: '' };
@@ -651,10 +660,11 @@ function validateEntry() {
   if (pay.method === 'other' && !pay.other.trim()) return 'Please specify the payment type for "Other".';
   if (REF_METHODS.includes(pay.method)) {
     const ref = pay.ref.trim();
-    if (!/^\d{6}$/.test(ref)) return 'Enter the last 6 digits of the reference number.';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test(ref.replace(/\s+/g,''))) return 'Enter the full payment reference (6–40 letters, digits, or reference separators).';
     const type = pay.other.trim().toLowerCase();
-    if (pay.lines.some(l => l.method === pay.method && l.ref === ref && (l.other || '').toLowerCase() === type)) return 'That reference number is already added to this sale.';
+    if (pay.lines.some(l => l.method === pay.method && l.ref.replace(/[^a-z0-9]/gi,'').toUpperCase() === ref.replace(/[^a-z0-9]/gi,'').toUpperCase() && (l.other || '').toLowerCase() === type)) return 'That reference number is already added to this sale.';
   }
+  if (pay.method !== 'cash') { const error = window.PaymentReceipt ? window.PaymentReceipt.validate() : 'Payment verification is loading. Please wait.'; if (error) return error; }
   if (pay.method !== 'cash' && amt > dueNow() + 0.009) return 'Only cash can have change. Enter the exact amount.';
   return null;
 }
@@ -664,7 +674,8 @@ el('splitBtn').addEventListener('click', () => {
   if (err) return payFail(err);
   const amt = r2(parseFloat(pay.amount));
   if (amt >= dueNow() - 0.009) return payFail('This amount covers the total. Press PROCEED.');
-  pay.lines.push({ method: pay.method, amount: amt, ref: pay.ref.trim(), other: pay.other.trim() });
+  pay.lines.push({ method: pay.method, amount: amt, ref: pay.ref.trim(), other: pay.other.trim(), ...(window.PaymentReceipt?.details() || {}) });
+  window.PaymentReceipt?.reset();
   pay.amount = ''; pay.ref = ''; pay.other = '';
   el('payAmount').value = ''; el('payRef').value = ''; el('payOther').value = '';
   payFail(''); renderPay(); renderDiff();
@@ -679,7 +690,7 @@ el('proceed').addEventListener('click', async () => {
   if (amt > 0 || lines.length === 0) {
     const err = validateEntry();
     if (err) return payFail(err);
-    lines.push({ method: pay.method, amount: r2(amt), ref: pay.ref.trim(), other: pay.other.trim() });
+    lines.push({ method: pay.method, amount: r2(amt), ref: pay.ref.trim(), other: pay.other.trim(), ...(window.PaymentReceipt?.details() || {}) });
   }
 
   const paid = r2(lines.reduce((s, l) => s + l.amount, 0));
@@ -701,7 +712,7 @@ el('proceed').addEventListener('click', async () => {
     }),
     order_discount_type: odValue > 0 ? el('odType').value : null,
     order_discount_value: odValue,
-    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null })),
+    payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null, manually_verified:!!l.verified })),
   };
 
 
@@ -791,6 +802,7 @@ function addByScan(raw) {
 el('scanBtn').addEventListener('click', () => { InvenScan.open('Scan the item QR code', addByScan); });
 
 function clearSale() {
+  window.PaymentReceipt?.reset();
   cart = []; uuid = makeUuid();
   el('odType').value = 'fixed'; el('odValue').value = '';
   el('error').classList.add('d-none');
@@ -802,6 +814,15 @@ el('newSale').addEventListener('click', () => {
   else { clearSale(); }
 });
 
+window.POSReceiptBridge = {
+  method: () => pay.method, otherType: () => pay.other.trim(), pending: () => checkoutPending,
+  lines: () => pay.lines,
+  apply: ({reference,amount}) => {
+    if (reference) { el('payRef').value = reference; el('payRef').dispatchEvent(new Event('input', {bubbles:true})); }
+    if (amount) { el('payAmount').value = amount; el('payAmount').dispatchEvent(new Event('input', {bubbles:true})); }
+  }
+};
 renderChips(); renderGrid(); renderCart();
 </script>
+@vite('resources/js/payment-verification.js')
 @endsection
