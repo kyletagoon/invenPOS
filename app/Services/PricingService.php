@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Category;
 use App\Models\Event;
 use App\Models\Product;
+use App\Support\CategoryTree;
 use Illuminate\Support\Collection;
 
 class PricingService
@@ -11,12 +13,19 @@ class PricingService
     /** Events that are on and inside their dates today. */
     public function running(): Collection
     {
-        return Event::with(['categories', 'products'])
+        $events = Event::with(['categories', 'products'])
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
             ->orderBy('id')
             ->get();
+
+        if ($events->contains('scope', 'category_tree')) {
+            $tree = new CategoryTree(Category::all(['id', 'parent_id', 'category_name']));
+            $events->each(fn ($event) => $event->useCategoryTree($tree));
+        }
+
+        return $events;
     }
 
     /** What one piece costs the customer today. The lowest event price wins. */
@@ -25,8 +34,8 @@ class PricingService
         $events ??= $this->running();
 
         $regular = (float) $product->selling_price;
-        $best    = $regular;
-        $name    = null;
+        $best = $regular;
+        $name = null;
 
         foreach ($events as $event) {
             if (! $event->appliesTo($product)) {

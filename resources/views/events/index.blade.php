@@ -4,7 +4,7 @@
 @section('content')
 <div class="mb-3">
     <h2 class="mb-0">Events</h2>
-    <div class="text-muted">Store-wide price events, like "All items ₱99". Cashiers see the event price in POS automatically.</div>
+    <div class="text-muted">Price events for all items, whole categories or selected items. Cashiers see event prices in POS automatically.</div>
 </div>
 
 @if (session('status'))
@@ -42,41 +42,58 @@
 
         <div class="mb-3">
             <label class="form-label small mb-1 d-block">Which items</label>
-            <div class="btn-group" role="group">
+            <div class="btn-group flex-wrap" role="group">
                 <input type="radio" class="btn-check" name="scope" id="scAll" value="all" @checked(old('scope', 'all') === 'all')>
                 <label class="btn btn-outline-dark" for="scAll">All items</label>
-                <input type="radio" class="btn-check" name="scope" id="scCat" value="categories" @checked(old('scope') === 'categories')>
-                <label class="btn btn-outline-dark" for="scCat">Selected categories only</label>
-                <input type="radio" class="btn-check" name="scope" id="scSel" value="selected" @checked(old('scope') === 'selected')>
-                <label class="btn btn-outline-dark" for="scSel">Selected items and categories</label>
+                <input type="radio" class="btn-check" name="scope" id="scCat" value="category_tree" @checked(in_array(old('scope'), ['category_tree', 'categories']))>
+                <label class="btn btn-outline-dark" for="scCat">Categories and subcategories</label>
+                <input type="radio" class="btn-check" name="scope" id="scSel" value="items" @checked(in_array(old('scope'), ['items', 'selected']))>
+                <label class="btn btn-outline-dark" for="scSel">Specific items</label>
             </div>
+        </div>
+
+        <div id="eventFilters" class="mb-3 d-none">
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <label for="eventCategory" class="form-label small mb-1">1. Choose a category</label>
+                    <select id="eventCategory" name="filter_category" class="form-select">
+                        <option value="">Choose a category</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label for="eventSubcategory" class="form-label small mb-1">2. Choose a subcategory (optional)</label>
+                    <select id="eventSubcategory" name="filter_subcategory" class="form-select" disabled>
+                        <option value="">All subcategories and direct items</option>
+                    </select>
+                </div>
+            </div>
+            <div id="eventScopeHelp" class="small text-muted mt-2"></div>
         </div>
 
         <div id="catBox" class="mb-3 d-none">
-            <label class="form-label small mb-1">Categories</label>
-            <div class="row g-1">
-                @foreach ($categories as $c)
-                    <div class="col-6 col-md-3">
-                        <label class="d-flex gap-2 align-items-center border rounded px-2 py-2 bg-white" style="cursor:pointer">
-                            <input type="checkbox" class="form-check-input mt-0" name="categories[]" value="{{ $c->id }}" @checked(in_array($c->id, old('categories', [])))>
-                            <span class="small">{{ $c->category_name }}</span>
-                        </label>
-                    </div>
-                @endforeach
-            </div>
+            <button type="button" id="addEventCategory" class="btn btn-outline-dark btn-sm mb-2" disabled>Add category or subcategory</button>
+            <div id="eventCategorySelections" class="d-flex flex-wrap gap-2"></div>
+            <div id="eventCategoryEmpty" class="small text-muted">No categories added yet.</div>
         </div>
 
         <div id="prodBox" class="mb-3 d-none">
-            <label class="form-label small mb-1">Items</label>
-            <input type="text" id="prodSearch" class="form-control mb-2" placeholder="Search items by name or SKU" autocomplete="off">
+            <label for="prodSearch" class="form-label small mb-1">3. Select items for this event</label>
+            <input type="text" id="prodSearch" class="form-control mb-2" placeholder="Search this category by name or SKU" autocomplete="off" disabled>
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                <span id="eventVisibleCount" class="small text-muted" role="status"></span>
+                <button type="button" id="selectVisibleProducts" class="btn btn-outline-dark btn-sm" disabled>Select all shown</button>
+            </div>
             <div class="border rounded bg-white p-2" style="max-height:240px;overflow-y:auto">
                 @foreach ($products as $p)
-                    <label class="d-flex gap-2 align-items-center prod-row py-1" style="cursor:pointer" data-name="{{ strtolower($p->p_name . ' ' . $p->sku) }}">
+                    <label class="d-flex gap-2 align-items-center prod-row py-1 d-none" style="cursor:pointer" data-name="{{ $p->p_name . ' ' . $p->sku }}" data-category="{{ $p->category_id }}">
                         <input type="checkbox" class="form-check-input mt-0" name="products[]" value="{{ $p->id }}" @checked(in_array($p->id, old('products', [])))>
                         <span class="small">{{ $p->p_name }} <span class="text-muted">{{ $p->sku }}</span></span>
                     </label>
                 @endforeach
+                <div id="eventProductsEmpty" class="small text-muted">Choose a category to see its items.</div>
             </div>
+            <div class="small fw-semibold mt-2" id="eventSelectedCount" role="status">0 items selected</div>
+            <div id="eventSelectedProducts" class="d-flex flex-wrap gap-2 mt-1" style="max-height:160px;overflow-y:auto"></div>
         </div>
 
         <div class="row g-2 align-items-end">
@@ -112,8 +129,8 @@
                     @if ($ev->scope === 'all')
                         All items
                     @else
-                        @if ($ev->categories->isNotEmpty())<div>Categories: {{ $ev->categories->pluck('category_name')->implode(', ') }}</div>@endif
-                        @if ($ev->scope === 'selected' && $ev->products->isNotEmpty())<div>{{ $ev->products->count() }} selected {{ $ev->products->count() == 1 ? 'item' : 'items' }}</div>@endif
+                        @if ($ev->categories->isNotEmpty())<div>Categories: {{ $ev->categories->map(fn ($category) => $categoryTree->label($category->id))->implode(', ') }}{{ $ev->scope === 'category_tree' ? ' (including subcategories)' : '' }}</div>@endif
+                        @if (in_array($ev->scope, ['selected', 'items']) && $ev->products->isNotEmpty())<div>{{ $ev->products->count() }} selected {{ $ev->products->count() == 1 ? 'item' : 'items' }}</div><details><summary>View selected items</summary>@foreach ($ev->products as $item)<div>{{ $item->p_name }} <span class="text-muted">{{ $item->sku }}</span></div>@endforeach</details>@endif
                     @endif
                 </td>
                 <td class="small">
@@ -144,17 +161,19 @@
     </div>
 </div></div>
 
+@php
+    $selectionData = [
+        'categories' => $categories->map(fn ($category) => ['id' => $category->id, 'parent_id' => $category->parent_id, 'name' => $category->category_name])->values(),
+        'selectedCategories' => old('categories', []),
+        'filterCategory' => old('filter_category', ''),
+        'filterSubcategory' => old('filter_subcategory', ''),
+    ];
+@endphp
+<script type="application/json" id="eventSelectionData">@json($selectionData)</script>
+@vite('resources/js/event-selection.js')
 <script>
     (function () {
         const $ = id => document.getElementById(id);
-
-        function syncScope() {
-            const v = document.querySelector('input[name="scope"]:checked').value;
-            $('catBox').classList.toggle('d-none', v === 'all');
-            $('prodBox').classList.toggle('d-none', v !== 'selected');
-        }
-        document.querySelectorAll('input[name="scope"]').forEach(r => r.addEventListener('change', syncScope));
-        syncScope();
 
         function syncType() {
             const pct = $('priceType').value === 'percent_off';
@@ -165,10 +184,6 @@
         $('priceType').addEventListener('change', syncType);
         syncType();
 
-        $('prodSearch').addEventListener('input', e => {
-            const q = e.target.value.trim().toLowerCase();
-            document.querySelectorAll('.prod-row').forEach(r => r.classList.toggle('d-none', q && !r.dataset.name.includes(q)));
-        });
     })();
 </script>
 @endsection
