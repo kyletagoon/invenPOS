@@ -16,6 +16,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PaymentEvidenceController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -74,6 +75,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     Route::resource('products', ProductController::class)->except('show');
     Route::get('/products/{product}/label', [LabelController::class, 'show'])->name('products.label');
     Route::resource('categories', CategoryController::class)->except('show');
+
+    Route::post('/payment-evidence', [PaymentEvidenceController::class, 'store'])->middleware('throttle:30,1')->name('payment-evidence.store');
+    Route::get('/payment-evidence/{paymentEvidence}', [PaymentEvidenceController::class, 'show'])->name('payment-evidence.show');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
     Route::get('/pos/products', [PosController::class, 'search'])->name('pos.search');

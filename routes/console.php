@@ -8,3 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 Schedule::command('stock:low-digest')->dailyAt('08:00')->timezone('Asia/Manila');
+Schedule::command('payment-evidence:prune')->dailyAt('03:00')->timezone('Asia/Manila');

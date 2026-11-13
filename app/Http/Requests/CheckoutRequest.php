@@ -23,6 +23,7 @@ class CheckoutRequest extends FormRequest
                 $method = str_replace([' ', '-'], '_', strtolower(trim($p['method'])));
                 $p['method'] = ['g_cash' => 'gcash'][$method] ?? $method;
             }
+
             return $p;
         })->all();
 
@@ -32,19 +33,21 @@ class CheckoutRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'client_uuid'             => ['nullable', 'string', 'max:36'],
-            'items'                   => ['required', 'array', 'min:1'],
-            'items.*.product_id'      => ['required', 'exists:products,id'],
-            'items.*.quantity'        => ['required', 'integer', 'min:1'],
-            'items.*.discount_type'   => ['nullable', 'in:fixed,percent'],
-            'items.*.discount_value'  => ['nullable', 'numeric', 'min:0'],
-            'order_discount_type'     => ['nullable', 'in:fixed,percent'],
-            'order_discount_value'    => ['nullable', 'numeric', 'min:0'],
-            'payments'                => ['required', 'array', 'min:1'],
-            'payments.*.method'       => ['required', 'in:cash,gcash,maya,card,bank_transfer,other'],
-            'payments.*.amount'       => ['required', 'numeric', 'min:0.01'],
+            'client_uuid' => ['nullable', 'string', 'max:36'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
+            'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
+            'order_discount_type' => ['nullable', 'in:fixed,percent'],
+            'order_discount_value' => ['nullable', 'numeric', 'min:0'],
+            'payments' => ['required', 'array', 'min:1'],
+            'payments.*.method' => ['required', 'in:cash,gcash,maya,card,bank_transfer,other'],
+            'payments.*.amount' => ['required', 'numeric', 'min:0.01'],
             'payments.*.reference_no' => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:100'],
-            'payments.*.other_type'   => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:40'],
+            'payments.*.receipt_evidence_id' => ['nullable', 'uuid', 'exists:payment_evidence,id'],
+            'payments.*.manually_verified' => ['nullable', 'boolean'],
+            'payments.*.other_type' => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:40'],
         ];
     }
 
@@ -53,6 +56,16 @@ class CheckoutRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
+                foreach ((array) $this->input('payments', []) as $index => $payment) {
+                    if (($payment['method'] ?? 'cash') !== 'cash') {
+                        if (empty($payment['receipt_evidence_id'])) {
+                            $validator->errors()->add("payments.$index.receipt_evidence_id", 'Attach a receipt image for each electronic payment.');
+                        }
+                        if (! in_array($payment['manually_verified'] ?? false, [true, 1, '1'], true)) {
+                            $validator->errors()->add("payments.$index.manually_verified", 'Confirm received funds in the store account after reviewing the amount and full reference.');
+                        }
+                    }
+                }
                 $max = self::MAX_PERCENT;
 
                 foreach ((array) $this->input('items', []) as $item) {
@@ -74,8 +87,8 @@ class CheckoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'payments.*.reference_no.required_if' => 'Enter the last 6 digits of the reference number for "Other".',
-            'payments.*.other_type.required_if'   => 'Please specify the payment type for "Other".',
+            'payments.*.reference_no.required_if' => 'Enter the full reference number for "Other".',
+            'payments.*.other_type.required_if' => 'Please specify the payment type for "Other".',
         ];
     }
 }

@@ -3,22 +3,24 @@
 namespace App\Services;
 
 use App\Contracts\PaymentReferenceRepository;
+use App\Support\PaymentReference;
 use Illuminate\Validation\ValidationException;
 
 /** Rules for the payments of one sale. Knows nothing about carts, stock or the database. */
 class PaymentRules
 {
-    /** Payment methods that need the last 6 digits of the reference number. */
+    /** Electronic methods require the full reference, not a truncated suffix. */
     private const REFERENCE_METHODS = [
-        'gcash'         => 'G-Cash',
-        'maya'          => 'Maya',
+        'card' => 'Card',
+        'gcash' => 'G-Cash',
+        'maya' => 'Maya',
         'bank_transfer' => 'Bank transfer',
     ];
 
     public function __construct(private PaymentReferenceRepository $references) {}
 
     /**
-     * E-payments (including "Other") need the last 6 digits of the reference number, and the same
+     * E-payments (including "Other") need the full reference number, and the same
      * reference cannot be used on two sales. Returns the payments with clean references.
      */
     public function checkReferences(array $payments): array
@@ -36,28 +38,28 @@ class PaymentRules
             // "Other" is an e-payment we have no button for: it needs its type name too.
             $label = self::REFERENCE_METHODS[$method] ?? 'Other';
             if ($isOther) {
-                $type = trim(preg_replace('/\s+/', ' ', (string) ($p['other_type'] ?? '')));
+                $type = PaymentReference::otherType((string) ($p['other_type'] ?? ''));
                 if ($type === '') {
                     throw ValidationException::withMessages([
                         'payments' => 'Please specify the payment type for "Other".',
                     ]);
                 }
-                $type  = mb_convert_case($type, MB_CASE_TITLE);
+                $type = mb_convert_case($type, MB_CASE_TITLE);
                 $label = $type;
             }
 
-            $ref = preg_replace('/\s+/', '', (string) ($p['reference_no'] ?? ''));
+            $ref = PaymentReference::clean((string) ($p['reference_no'] ?? ''));
 
-            if (! preg_match('/^\d{6}$/', $ref)) {
+            if (! preg_match('/^[A-Z0-9][A-Z0-9._\/\-]{5,39}$/', $ref)) {
                 throw ValidationException::withMessages([
-                    'payments' => "Enter the last 6 digits of the {$label} reference number.",
+                    'payments' => "Enter the full {$label} reference (6–40 letters, digits, or reference separators).",
                 ]);
             }
 
-            // What is saved: "Maya QR · 123456" for Other, just the 6 digits for the rest.
+            // Preserve the full reference, with the payment type prefix for Other.
             $stored = $isOther ? "{$label} · {$ref}" : $ref;
 
-            $key = $method . ':' . $stored;
+            $key = PaymentReference::key($method, $stored);
             if (isset($seen[$key])) {
                 throw ValidationException::withMessages([
                     'payments' => "{$label} reference {$ref} is entered twice in this sale.",
@@ -73,7 +75,6 @@ class PaymentRules
             }
 
             $payments[$i]['reference_no'] = $stored;
-            unset($payments[$i]['other_type']);
         }
 
         return $payments;
