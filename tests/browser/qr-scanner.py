@@ -44,17 +44,18 @@ with sync_playwright() as p:
     track.getSettings=()=>({zoom:window.zoom});track.applyConstraints=async c=>{zoomCalls.push(c);if(c.advanced?.[0]?.zoom)window.zoom=c.advanced[0].zoom;};
     InvenScan.open('Test QR',text=>results.push(text));}''')
   page.wait_for_function("document.getElementById('scanMsg')?.textContent.includes('Hold steady')")
- # Small central QR (87 pixels in a 1920x1080 camera frame).
- open_scan();page.wait_for_timeout(2300)
+ # Small central QR (42 pixels in a 1920x1080 camera frame).
+ open_scan();assert page.locator('#scanCamera').count()==0
+ page.wait_for_timeout(2300)
  assert page.evaluate('zoomCalls.some(c=>c.advanced?.[0]?.focusMode==="continuous")')
  assert page.evaluate('zoomCalls.some(c=>c.advanced?.[0]?.zoom>1)'), 'autozoom not requested'
  page.locator('#scanZoom').fill('1.8');page.locator('#scanZoom').dispatch_event('input');assert not page.locator('#scanAutoZoom').is_checked()
- start=time.monotonic();draw(87,916,496)
+ start=time.monotonic();draw(42,939,519)
  page.wait_for_function("document.getElementById('scanMsg')?.textContent==='QR code found'")
  assert page.evaluate("() => {const c=document.getElementById('scanOverlay');return c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3 && v>0);}"), 'green outline missing'
  page.wait_for_function('results.length===1');print('small centered:',round((time.monotonic()-start)*1000),'ms')
  assert page.evaluate('results[0]')=='SCAN-SMALL-12345';page.wait_for_function("track.readyState==='ended'")
- page.wait_for_timeout(400);blank();open_scan();start=time.monotonic();draw(174,80,100)
+ page.wait_for_timeout(400);blank();open_scan();start=time.monotonic();draw(42,80,100)
  page.wait_for_function('results.length===2');print('off-center:',round((time.monotonic()-start)*1000),'ms')
  page.wait_for_timeout(400);blank();open_scan();start=time.monotonic();draw(174,80,100,True)
  page.wait_for_function('results.length===3');print('inverted off-center:',round((time.monotonic()-start)*1000),'ms')
@@ -66,53 +67,15 @@ with sync_playwright() as p:
  };}""")
  worker_count=len(workers);open_scan();page.evaluate('nativeHit=true')
  page.wait_for_function('results.length===4');assert len(workers)==worker_count
+ # A native detector that returns no hits must still try the real jsQR decoder.
+ page.wait_for_timeout(400);blank();page.evaluate('nativeHit=false')
+ open_scan();draw(42,1820,100)
+ page.wait_for_function('results.length===5');assert page.evaluate('results[4]')=='SCAN-SMALL-12345'
  # Browsers without Worker still decode via the bundled main-thread fallback.
  page.wait_for_timeout(400);blank()
  page.evaluate('() => {window.BarcodeDetector=undefined;window.savedWorker=window.Worker;window.Worker=undefined;}')
- open_scan();draw(174,873,453);page.wait_for_function('results.length===5')
+ open_scan();draw(174,873,453);page.wait_for_function('results.length===6')
  page.evaluate('() => {window.Worker=window.savedWorker;}')
- # Switching real video streams uses exact device IDs, stops the old camera,
- # remembers successful choices, and recovers from unplugged saved devices.
- page.wait_for_timeout(400);blank()
- page.evaluate("""() => {
-   window.cameraRequests=[];window.cameraTracks=[];window.focusRequests=[];
-   navigator.mediaDevices.enumerateDevices=async()=>[
-     {kind:'videoinput',deviceId:'fixed',label:'Built-in fixed focus'},
-     {kind:'videoinput',deviceId:'usb',label:'USB autofocus webcam'},
-     {kind:'audioinput',deviceId:'mic',label:'Microphone'}];
-   navigator.mediaDevices.getUserMedia=async constraints=>{
-     cameraRequests.push(constraints);const id=constraints.video.deviceId?.exact || 'fixed';
-     if(id==='unplugged')throw new DOMException('unplugged','OverconstrainedError');
-     const s=cameraCanvas.captureStream(30),t=s.getVideoTracks()[0];cameraTracks.push(t);
-     t.getCapabilities=()=>id==='usb'?{focusMode:['continuous']}:{};
-     t.getSettings=()=>({deviceId:id});
-     t.applyConstraints=async c=>focusRequests.push({id,constraints:c});return s;
-   };
-   InvenScan.open('Camera selection',t=>results.push(t));
- }""")
- page.wait_for_function("document.querySelectorAll('#scanCamera option').length===3")
- page.locator('#scanCamera').select_option('usb')
- page.wait_for_function("localStorage.getItem('invenpos.qr-camera')==='usb' && document.getElementById('scanMsg').textContent.includes('Hold steady')")
- assert page.evaluate("cameraRequests.at(-1).video.deviceId.exact==='usb'")
- assert page.evaluate("cameraTracks[0].readyState==='ended'")
- assert page.evaluate("focusRequests.some(r=>r.id==='usb' && r.constraints.advanced[0].focusMode==='continuous')")
- page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
- page.evaluate("InvenScan.open('Remembered camera',t=>results.push(t))")
- page.wait_for_function("document.getElementById('scanMsg')?.textContent.includes('Hold steady')")
- assert page.locator('#scanCamera').input_value()=='usb'
- assert page.evaluate("cameraRequests.at(-1).video.deviceId.exact==='usb'")
- page.locator('#scanCamera').select_option('fixed')
- page.wait_for_function("localStorage.getItem('invenpos.qr-camera')==='fixed' && document.getElementById('scanMsg').textContent.includes('Hold steady')")
- assert page.locator('#scanZoomTools').is_hidden()
- page.locator('#scanCamera').select_option('')
- page.wait_for_function("!localStorage.getItem('invenpos.qr-camera') && document.getElementById('scanMsg').textContent.includes('Hold steady')")
- page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
- page.evaluate("() => {localStorage.setItem('invenpos.qr-camera','unplugged');InvenScan.open('Unplugged camera',t=>results.push(t));}")
- page.wait_for_function("document.getElementById('scanMsg')?.textContent.includes('Hold steady')")
- assert page.locator('#scanCamera').input_value()==''
- assert page.evaluate("!localStorage.getItem('invenpos.qr-camera')")
- assert page.evaluate("!cameraRequests.at(-1).video.deviceId")
- page.locator('#scanModal .btn-close').click();page.wait_for_timeout(400)
  # Cancel while camera permission request is pending; late stream must be stopped.
  page.wait_for_timeout(400);blank()
  page.evaluate("() => {window.lateResolve=null;navigator.mediaDevices.getUserMedia=()=>new Promise(r=>lateResolve=r);InvenScan.open('Cancel test',t=>results.push(t));}")
@@ -127,9 +90,9 @@ with sync_playwright() as p:
  data=page.evaluate('''async svg=>{const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await im.decode();const c=document.createElement('canvas');c.width=c.height=400;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,400,400);ctx.drawImage(im,50,50,300,300);return c.toDataURL('image/png').split(',')[1];}''',svg)
  import base64
  page.locator('#scanFile').set_input_files({'name':'qr.png','mimeType':'image/png','buffer':base64.b64decode(data)})
- page.wait_for_function('results.length===6')
+ page.wait_for_function('results.length===7')
  assert all(v=='SCAN-SMALL-12345' for v in page.evaluate('results'))
  assert any('/js/qr-worker.js' in url for url in workers),workers
  assert not errors,errors
- print('PASS worker/native/main-thread paths, camera zoom constraints, highlight, cleanup, photo fallback, no page errors')
+ print('PASS tiny center/edge codes, native-miss fallback, worker/main-thread paths, no camera selector, highlight and cleanup')
  b.close()
