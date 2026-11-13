@@ -104,6 +104,12 @@
 
         <div class="border-bottom">
             <div class="fw-bold" style="margin-bottom: 4px;">GIVEN:</div>
+            @if($legacyDetails)
+                <div>Historical replacement list matched by time.</div>
+            @endif
+            @if($givenItems->isEmpty())
+                <div>Replacement details are unavailable for this older exchange.</div>
+            @endif
             @foreach($givenItems as $given)
                 <div class="flex">
                     <span style="word-break: break-word; padding-right: 5px;">{{ $given->product->p_name ?? 'Item' }}</span>

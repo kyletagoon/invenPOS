@@ -55,8 +55,9 @@ class ExchangeService
                 continue;
             }
             $lines[] = [
-                'item'        => $item,
-                'left'        => $left,
+                'item' => $item,
+                'left' => $left,
+                'credit_total' => (float) $item->line_total * $ratio,
                 'unit_credit' => round((float) $item->line_total * $ratio / $item->quantity, 4),
             ];
         }
@@ -64,16 +65,22 @@ class ExchangeService
         return $lines;
     }
 
-    public function process(User $user, Sale $original, array $returns, array $items, ?string $reason): void
+    public function process(User $user, Sale $original, array $returns, array $items, ?string $reason): Exchange
     {
-        DB::transaction(function () use ($user, $original, $returns, $items, $reason) {
+        return DB::transaction(function () use ($user, $original, $returns, $items, $reason) {
             $original = Sale::with('items')->lockForUpdate()->findOrFail($original->id);
 
             if ($msg = $this->blockReason($original, $user)) {
                 $this->fail($msg);
             }
 
-            $ratio     = $this->ratio($original);
+            // Lock all affected inventory in a stable order, and reuse the same instances
+            // when a returned product is also chosen as a replacement.
+            $productIds = $original->items->pluck('product_id')->merge(collect($items)->pluck('product_id'))
+                ->filter()->unique()->sort()->values();
+            $lockedProducts = Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            $ratio = $this->ratio($original);
             $available = collect($this->returnableLines($original))->keyBy(fn ($l) => $l['item']->id);
 
             // 1. Returned items
@@ -81,19 +88,25 @@ class ExchangeService
             $credit = 0.0;
             foreach ($returns as $saleItemId => $r) {
                 $qty = (int) ($r['quantity'] ?? 0);
-                if ($qty < 1) continue;
-                
+                if ($qty < 1) {
+                    continue;
+                }
+
                 $line = $available[(int) $saleItemId] ?? null;
-                if (! $line) $this->fail('One of the returned items is not part of this receipt.');
+                if (! $line) {
+                    $this->fail('One of the returned items is not part of this receipt.');
+                }
                 $item = $line['item'];
-                if ($qty > $line['left']) $this->fail("Only {$line['left']} of {$item->p_name} can still be returned.");
+                if ($qty > $line['left']) {
+                    $this->fail("Only {$line['left']} of {$item->p_name} can still be returned.");
+                }
 
                 $lineCredit = round((float) $item->line_total * $ratio * $qty / $item->quantity, 2);
                 $credit += $lineCredit;
 
                 $returnLines[] = [
-                    'item'      => $item,
-                    'quantity'  => $qty,
+                    'item' => $item,
+                    'quantity' => $qty,
                     'condition' => ($r['condition'] ?? 'good') === 'damaged' ? 'damaged' : 'good',
                 ];
             }
@@ -107,16 +120,29 @@ class ExchangeService
             $events = $this->pricing->running();
             $newLines = [];
             $taken = 0.0;
-            
+
+            $items = collect($items)->groupBy('product_id')->map(fn ($rows, $id) => [
+                'product_id' => $id,
+                'quantity' => $rows->sum('quantity'),
+            ]);
             foreach ($items as $row) {
-                $product = Product::lockForUpdate()->findOrFail($row['product_id']);
-                $qty     = (int) $row['quantity'];
+                $product = $lockedProducts->get($row['product_id']);
+                if (! $product) {
+                    $this->fail('A replacement product no longer exists.');
+                }
+                $qty = (int) $row['quantity'];
 
-                if ($qty < 1) $this->fail("Invalid quantity for {$product->p_name}.");
-                if (! $product->is_active) $this->fail("{$product->p_name} is not active.");
-                if ($qty > (int) $product->p_quantity) $this->fail("Not enough stock for {$product->p_name} (only {$product->p_quantity} left).");
+                if ($qty < 1) {
+                    $this->fail("Invalid quantity for {$product->p_name}.");
+                }
+                if (! $product->is_active) {
+                    $this->fail("{$product->p_name} is not active.");
+                }
+                if ($qty > (int) $product->p_quantity) {
+                    $this->fail("Not enough stock for {$product->p_name} (only {$product->p_quantity} left).");
+                }
 
-                $price     = (float) $this->pricing->effective($product, $events)['price'];
+                $price = (float) $this->pricing->effective($product, $events)['price'];
                 $lineTotal = round($price * $qty, 2);
                 $taken += $lineTotal;
                 $newLines[] = ['product' => $product, 'quantity' => $qty];
@@ -128,7 +154,7 @@ class ExchangeService
             }
 
             // 3. STRICT PRICE MATCH ENFORCEMENT
-            if (abs($taken - $credit) >= 0.01) {
+            if ((int) round($taken * 100) !== (int) round($credit * 100)) {
                 $this->fail('Exchanges are only allowed for the exact same price. Price difference detected.');
             }
 
@@ -136,38 +162,38 @@ class ExchangeService
             $exchange = Exchange::create([
                 'sale_id' => $original->id,
                 'user_id' => $user->id,
-                'reason'  => $reason ?: null,
+                'reason' => $reason ?: null,
             ]);
 
             foreach ($returnLines as $r) {
                 $item = $r['item'];
 
                 ExchangeItem::create([
-                    'exchange_id'    => $exchange->id,
-                    'sale_item_id'   => $item->id,
-                    'product_id'     => $item->product_id,
-                    'quantity'       => $r['quantity'],
+                    'exchange_id' => $exchange->id,
+                    'sale_item_id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'quantity' => $r['quantity'],
                     'item_condition' => $r['condition'],
                 ]);
 
                 if ($r['condition'] === 'good') {
-                    $product = Product::find($item->product_id);
+                    $product = $lockedProducts->get($item->product_id);
                     $product->update(['p_quantity' => $product->p_quantity + $r['quantity']]);
 
                     StockMovement::create([
-                        'product_id'      => $item->product_id,
-                        'user_id'         => $user->id,
-                        'movement_type'   => 'return',
+                        'product_id' => $item->product_id,
+                        'user_id' => $user->id,
+                        'movement_type' => 'return',
                         'quantity_change' => $r['quantity'],
-                        'reference'       => $original->receipt_no,
-                        'notes'           => 'Exchange Returned Item',
+                        'reference' => $original->receipt_no,
+                        'notes' => 'Exchange Returned Item',
                     ]);
                 } else {
                     DamagedItem::forceCreate([
-                        'product_id'    => $item->product_id,
-                        'user_id'       => $user->id,
-                        'quantity'      => $r['quantity'],
-                        'reason'        => 'Returned damaged in exchange ' . $original->receipt_no,
+                        'product_id' => $item->product_id,
+                        'user_id' => $user->id,
+                        'quantity' => $r['quantity'],
+                        'reason' => 'Returned damaged in exchange '.$original->receipt_no,
                         'received_date' => now()->toDateString(),
                     ]);
                 }
@@ -178,14 +204,17 @@ class ExchangeService
                 $product->update(['p_quantity' => $product->p_quantity - $n['quantity']]);
 
                 StockMovement::create([
-                    'product_id'      => $product->id,
-                    'user_id'         => $user->id,
-                    'movement_type'   => 'adjustment',
+                    'product_id' => $product->id,
+                    'user_id' => $user->id,
+                    'movement_type' => 'adjustment',
                     'quantity_change' => -$n['quantity'],
-                    'reference'       => $original->receipt_no,
-                    'notes'           => 'Exchange New Item Given',
+                    'reference' => $original->receipt_no,
+                    'exchange_id' => $exchange->id,
+                    'notes' => 'Exchange New Item Given',
                 ]);
             }
+
+            return $exchange;
         });
     }
 

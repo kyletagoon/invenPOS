@@ -3,6 +3,21 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+{{-- SESSION TIMEOUT & FETCH INTERCEPTOR --}}
+<script>
+    // --- 1. FETCH INTERCEPTOR (For AJAX / POS requests) ---
+    const originalFetch = window.fetch;
+    window.fetch = async function(...args) {
+        const response = await originalFetch.apply(this, args);
+        if (response.status === 419 || response.status === 401) {
+            window.invenSessionExpired = true;
+            window.location.replace("{{ route('login') }}");
+            return new Promise(() => {});
+        }
+        return response;
+    };
+
+</script>
     <title>@yield('title', 'InvenPOS') - InvenPOS</title>
     @auth
     <script>
@@ -359,57 +374,6 @@
     @include('partials.idle-logout')
 @endauth
 
-{{-- SESSION TIMEOUT & FETCH INTERCEPTOR --}}
-<script>
-    // --- 1. FETCH INTERCEPTOR (For AJAX / POS requests) ---
-    const originalFetch = window.fetch;
-    window.fetch = async function(...args) {
-        const response = await originalFetch.apply(this, args);
-        if (response.status === 419 || response.status === 401) {
-            window.location.href = "{{ route('login') }}";
-            return new Promise(() => {}); 
-        }
-        return response;
-    };
 
-    // --- 2. IDLE TIMER (For inactivity) ---
-    @auth
-        // Get Laravel's session lifetime (in minutes) and convert to milliseconds
-        const sessionLifetime = {{ config('session.lifetime', 120) }} * 60 * 1000;
-        let idleTimer;
-
-        function resetIdleTimer() {
-            clearTimeout(idleTimer);
-            
-            // When the timer runs out, send a POST request to logout
-            // This guarantees the server destroys the session, even if the bell is pinging.
-            idleTimer = setTimeout(() => {
-                // Create a hidden form to submit a POST request to the logout route
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = "{{ route('logout') }}";
-                
-                const csrfToken = document.createElement('input');
-                csrfToken.type = 'hidden';
-                csrfToken.name = '_token';
-                csrfToken.value = "{{ csrf_token() }}";
-                
-                form.appendChild(csrfToken);
-                document.body.appendChild(form);
-                form.submit();
-            }, sessionLifetime);
-        }
-
-        // Reset the timer every time the user moves the mouse, types, or taps the screen
-        window.addEventListener('mousemove', resetIdleTimer);
-        window.addEventListener('keydown', resetIdleTimer);
-        window.addEventListener('click', resetIdleTimer);
-        window.addEventListener('scroll', resetIdleTimer);
-        window.addEventListener('touchstart', resetIdleTimer);
-
-        // Start the timer as soon as the page loads
-        resetIdleTimer();
-    @endauth
-</script>
 </body>
 </html>

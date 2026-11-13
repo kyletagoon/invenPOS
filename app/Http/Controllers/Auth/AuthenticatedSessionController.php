@@ -42,6 +42,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return $request->boolean('session_expired') ? redirect()->route('login') : redirect('/');
     }
 }

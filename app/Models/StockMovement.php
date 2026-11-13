@@ -10,7 +10,7 @@ class StockMovement extends Model
     const UPDATED_AT = null;
 
     protected $fillable = [
-        'product_id', 'user_id', 'movement_type',
+        'exchange_id', 'product_id', 'user_id', 'movement_type',
         'quantity_change', 'reference', 'notes',
     ];
 

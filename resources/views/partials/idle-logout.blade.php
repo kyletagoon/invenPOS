@@ -1,6 +1,6 @@
 @php $idleMinutes = max(1, (int) config('session.lifetime', 10)); @endphp
 
-<form id="idleLogoutForm" method="POST" action="{{ route('logout') }}" class="d-none">@csrf</form>
+<form id="idleLogoutForm" method="POST" action="{{ route('logout') }}" class="d-none">@csrf<input type="hidden" name="session_expired" value="1"></form>
 
 <div class="modal fade" id="idleModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true" style="z-index:2000">
     <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -43,7 +43,7 @@
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click']
         .forEach(ev => window.addEventListener(ev, mark, { passive: true }));
 
-    function logout() { document.getElementById('idleLogoutForm').submit(); }
+    function logout() { window.invenSessionExpired = true; document.getElementById('idleLogoutForm').submit(); }
 
     function stay() {
         last = Date.now();

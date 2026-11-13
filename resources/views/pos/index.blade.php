@@ -251,6 +251,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let cart = [];
 let activeCat = null;
 let uuid = makeUuid();
+let checkoutPending = false;
+el('payModal').addEventListener('hide.bs.modal', e => { if (checkoutPending) e.preventDefault(); });
 let pay = { lines: [], method: 'cash', amount: '', ref: '', other: '' };
 let disc = { mode: 'item', index: null, type: 'fixed' };
 
@@ -325,7 +327,7 @@ function renderGrid() {
     <div class="col-6 col-md-4">
       <div class="product-card card h-100" onclick="addById(${p.id})">
         ${p.image_url
-          ? `<img src="${esc(p.image_url)}" class="card-img-top" style="height:110px;object-fit:cover" alt="">`
+          ? `<img loading="lazy" decoding="async" src="${esc(p.image_url)}" class="card-img-top" style="height:110px;object-fit:cover" alt="">`
           : `<div class="ph">${esc(p.p_name.charAt(0).toUpperCase())}</div>`}
         <div class="card-body p-2">
           <div class="fw-bold small text-truncate">${esc(p.p_name)}</div>
@@ -389,7 +391,7 @@ function renderCart() {
         <!-- CLEAN QTY CONTROLS -->
         <div class="input-group input-group-sm" style="width: 110px;">
             <button class="btn btn-outline-secondary px-2" onclick="changeQty(${i},-1)">−</button>
-            <input type="number" class="form-control qty-input p-1" value="${l.qty}" min="1" max="${l.stock}" onchange="setQty(${i}, this.value)">
+            <input type="number" class="form-control qty-input p-1" value="${l.qty}" min="1" max="${l.stock}" onfocus="this.dataset.previous = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.previous" onchange="setQty(${i}, this.value)" aria-label="Quantity">
             <button class="btn btn-outline-secondary px-2" onclick="changeQty(${i},1)">+</button>
         </div>
         
@@ -682,12 +684,13 @@ el('proceed').addEventListener('click', async () => {
   const paid = r2(lines.reduce((s, l) => s + l.amount, 0));
   if (paid + 0.009 < t.total) return payFail('Payment received is less than the amount payable.');
 
-  // ==========================================
-  // OPTIMISTIC UI: HIDE MODAL & CLEAR CART NOW
-  // ==========================================
+  if (el('proceed').disabled) return;
+  checkoutPending = true;
+  el('payModal').inert = true;
   el('proceed').disabled = true;
-  bootstrap.Modal.getOrCreateInstance(el('payModal')).hide();
-  
+  const proceedLabel = el('proceed').textContent;
+  el('proceed').textContent = 'Saving…';
+
   const odValue = parseFloat(el('odValue').value) || 0;
   const payload = {
     client_uuid: uuid,
@@ -700,7 +703,6 @@ el('proceed').addEventListener('click', async () => {
     payments: lines.map(l => ({ method: l.method, amount: l.amount, reference_no: l.ref || null, other_type: l.method === 'other' ? (l.other || null) : null })),
   };
 
-  clearSale(); // Clears the cart immediately
 
   // Now send the request in the background
   try {
@@ -711,18 +713,27 @@ el('proceed').addEventListener('click', async () => {
     });
     const data = await res.json();
     
-    if (res.ok) { 
+    if (res.ok) {
+        payload.items.forEach(item => {
+            const product = PRODUCTS.find(p => p.id === item.product_id);
+            if (product) product.p_quantity = Math.max(0, product.p_quantity - item.quantity);
+        });
+        clearSale();
+        renderGrid();
+        checkoutPending = false;
+        bootstrap.Modal.getOrCreateInstance(el('payModal')).hide();
         printSilently(data.receipt_url);
         appAlert('Sale complete! Receipt is printing.', 'Success');
     } else {
-        // If the server rejects it (e.g. stock ran out), we show the error.
-        // The cart is already cleared, so they will have to re-add the items.
-        appAlert(data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Error saving sale.'), 'Error');
+        payFail(data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Error saving sale.'));
     }
   } catch (err) {
-    appAlert('Network error. The sale might not have saved.', 'Error');
+    payFail('Could not confirm the sale. Your cart is still here. Retry without changing it to avoid a duplicate sale.');
   }
+  checkoutPending = false;
+  el('payModal').inert = false;
   el('proceed').disabled = false;
+  el('proceed').textContent = proceedLabel;
 });
 
 function printSilently(url) {
@@ -742,7 +753,8 @@ function printSilently(url) {
     };
 }
 
-el('search').addEventListener('input', renderGrid);
+let searchTimer;
+el('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderGrid, 100); });
 el('search').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
