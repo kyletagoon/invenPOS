@@ -36,7 +36,7 @@
                         </option>
                     @endforeach
                 </select>
-                <button type="button" class="btn btn-dark" onclick="scanProduct()" title="Scan Barcode/QR">
+                <button type="button" class="btn btn-dark" onclick="scanProduct()" aria-label="Scan product QR code" title="Scan product QR code">
                     @include('partials.qr-icon', ['size' => 20])
                 </button>
             </div>
