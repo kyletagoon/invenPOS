@@ -14,21 +14,20 @@
         @method('PUT')
 
         <div class="mb-3">
-            <label class="form-label">New password</label>
+            <label for="pw" class="form-label">New password</label>
             <input id="pw" type="password" name="password" autocomplete="new-password"
                    class="form-control @error('password') is-invalid @enderror" required autofocus>
             @error('password') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            <div class="form-text">
-                At least 8 characters with one uppercase letter, one lowercase letter,
-                one number and one special character (for example ! @ # $ %).
-            </div>
+
         </div>
 
         <div class="mb-3">
-            <label class="form-label">Confirm new password</label>
+            <label for="pw2" class="form-label">Confirm new password</label>
             <input id="pw2" type="password" name="password_confirmation" autocomplete="new-password"
                    class="form-control" required>
         </div>
+
+        <x-password-rules password-id="pw" confirmation-id="pw2" :rules="\App\Support\PasswordPolicy::initial()->appliedRules()" />
 
         <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="showPw"

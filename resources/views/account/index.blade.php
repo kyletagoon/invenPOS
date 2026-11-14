@@ -144,6 +144,7 @@
                                 <input id="newPass2" type="password" name="password_confirmation" autocomplete="new-password" class="form-control" required>
                             </div>
                         </div>
+                        <x-password-rules password-id="newPass" confirmation-id="newPass2" />
                         <button class="btn btn-dark">Change password</button>
                     </form>
                 </div>
