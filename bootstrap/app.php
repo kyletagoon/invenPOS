@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\PreventBackHistory;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
-            Route::middleware(['web', 'auth'])->group(base_path('routes/extra.php'));
+            Route::middleware(['web', 'auth', EnsurePasswordChanged::class])->group(base_path('routes/extra.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {

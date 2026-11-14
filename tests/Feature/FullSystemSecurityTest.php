@@ -75,6 +75,17 @@ class FullSystemSecurityTest extends TestCase
         $this->assertTrue(Hash::check('OriginalPass12!', $user->fresh()->password));
     }
 
+    public function test_initial_account_cannot_use_legacy_void_route_before_password_setup(): void
+    {
+        $user = $this->admin();
+        $user->forceFill(['must_change_password' => true])->save();
+        $sale = Sale::create(['receipt_no' => 'R-SETUP-GUARD', 'user_id' => $user->id,
+            'subtotal' => 100, 'total' => 100, 'status' => 'completed']);
+        $this->actingAs($user)->post('/sales/'.$sale->id.'/void', ['void_reason' => 'Test reason'])
+            ->assertRedirect(route('account.password.edit'));
+        $this->assertSame('completed', $sale->fresh()->status);
+    }
+
     public function test_workbooks_keep_user_text_literal_and_keep_real_total_formulas(): void
     {
         $this->saleWithFormulaLikeNames();
