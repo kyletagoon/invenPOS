@@ -60,18 +60,6 @@ class Event extends Model
         };
     }
 
-    /** The price after the event. It never goes above the normal price. */
-    public function priceFor(float $regular): float
-    {
-        $value = (float) $this->value;
-
-        $price = $this->price_type === 'percent_off'
-            ? round($regular * (1 - $value / 100), 2)
-            : $value;
-
-        return round(min($regular, max($price, 0)), 2);
-    }
-
     public function plainValue(): string
     {
         return rtrim(rtrim(number_format((float) $this->value, 2, '.', ''), '0'), '.');

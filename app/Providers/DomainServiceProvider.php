@@ -9,6 +9,7 @@ use App\Bell\MyRequestResultBellSource;
 use App\Bell\PendingApprovalBellSource;
 use App\Contracts\PaymentReferenceRepository;
 use App\Contracts\StockAdjuster;
+use App\Contracts\StockAlertDelivery;
 use App\Contracts\StockRequestSubmitter;
 use App\Contracts\StockReviewer;
 use App\Discounts\DiscountFactory;
@@ -16,6 +17,10 @@ use App\Discounts\FixedDiscountCreator;
 use App\Discounts\PercentDiscountCreator;
 use App\Exports\ExportRegistry;
 use App\Exports\SalesCsvExporter;
+use App\Notifications\Delivery\MailStockAlertDelivery;
+use App\Pricing\EventPriceCalculator;
+use App\Pricing\FixedEventPrice;
+use App\Pricing\PercentEventPrice;
 use App\Repositories\EloquentPaymentReferenceRepository;
 use App\Services\StockApprovalService;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +36,15 @@ class DomainServiceProvider extends ServiceProvider
         // New discount types provide a creator and register it at this boundary.
         $this->app->tag([FixedDiscountCreator::class, PercentDiscountCreator::class], 'discount.creators');
         $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory($app->tagged('discount.creators')));
+
+        // Event price algorithms extend through registered rules.
+        $this->app->tag([FixedEventPrice::class, PercentEventPrice::class], 'event.price-rules');
+        $this->app->bind(EventPriceCalculator::class, fn ($app) => new EventPriceCalculator(
+            $app->tagged('event.price-rules'), $app->make(FixedEventPrice::class),
+        ));
+
+        // Threshold policy depends on a delivery contract, not a mail implementation.
+        $this->app->bind(StockAlertDelivery::class, MailStockAlertDelivery::class);
 
         // Storage behind a contract (DIP)
         $this->app->bind(PaymentReferenceRepository::class, EloquentPaymentReferenceRepository::class);

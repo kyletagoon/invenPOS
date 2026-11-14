@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Models\Event;
 use App\Models\Product;
+use App\Pricing\EventPriceCalculator;
 use Illuminate\Support\Collection;
 
 class PricingService
 {
+    public function __construct(private EventPriceCalculator $prices) {}
+
     /** Events that are on and inside their dates today. */
     public function running(): Collection
     {
@@ -34,7 +37,7 @@ class PricingService
             if (! $event->appliesTo($product)) {
                 continue;
             }
-            $price = $event->priceFor($regular);
+            $price = $this->prices->price($event->price_type, $regular, (float) $event->value);
             if ($price < $best) {
                 $best = $price;
                 $name = $event->name;
