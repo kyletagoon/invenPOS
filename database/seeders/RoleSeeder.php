@@ -19,6 +19,7 @@ class RoleSeeder extends Seeder
             [
                 'name' => 'Administrator',
                 'password' => Hash::make('admin123'),
+                'must_change_password' => true,
             ]
         );
 
