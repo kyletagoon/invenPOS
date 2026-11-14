@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Adapters\BaconQrSvgAdapter;
 use App\Bell\BellService;
 use App\Bell\EventBellSource;
 use App\Bell\LowStockBellSource;
 use App\Bell\MyRequestResultBellSource;
 use App\Bell\PendingApprovalBellSource;
 use App\Contracts\PaymentReferenceRepository;
+use App\Contracts\QrSvgGenerator;
 use App\Contracts\StockAdjuster;
 use App\Contracts\StockAlertDelivery;
 use App\Contracts\StockRequestSubmitter;
@@ -33,6 +35,9 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Labels and receipts use the application contract, not the QR library.
+        $this->app->bind(QrSvgGenerator::class, BaconQrSvgAdapter::class);
+
         // New discount types provide a creator and register it at this boundary.
         $this->app->tag([FixedDiscountCreator::class, PercentDiscountCreator::class], 'discount.creators');
         $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory($app->tagged('discount.creators')));
