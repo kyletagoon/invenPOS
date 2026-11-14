@@ -20,10 +20,13 @@ use App\Discounts\PercentDiscountCreator;
 use App\Exports\ExportRegistry;
 use App\Exports\SalesCsvExporter;
 use App\Notifications\Delivery\MailStockAlertDelivery;
+use App\Observers\StockAlerts\EmailStockAlertObserver;
+use App\Observers\StockAlerts\LogStockAlertObserver;
 use App\Pricing\EventPriceCalculator;
 use App\Pricing\FixedEventPrice;
 use App\Pricing\PercentEventPrice;
 use App\Repositories\EloquentPaymentReferenceRepository;
+use App\Services\StockAlertService;
 use App\Services\StockApprovalService;
 use Illuminate\Support\ServiceProvider;
 
@@ -47,6 +50,10 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(EventPriceCalculator::class, fn ($app) => new EventPriceCalculator(
             $app->tagged('event.price-rules'), $app->make(FixedEventPrice::class),
         ));
+
+        // A threshold change fans out to independently registered observers.
+        $this->app->tag([EmailStockAlertObserver::class, LogStockAlertObserver::class], 'stock.alert-observers');
+        $this->app->bind(StockAlertService::class, fn ($app) => new StockAlertService($app->tagged('stock.alert-observers')));
 
         // Threshold policy depends on a delivery contract, not a mail implementation.
         $this->app->bind(StockAlertDelivery::class, MailStockAlertDelivery::class);
