@@ -68,6 +68,12 @@ with sync_playwright() as p:
  assert page.locator('#count').inner_text()=='0 items'
  # Forced expiry must be able to redirect without a draft warning.
  page.locator('.product-card').first.click();page.context.clear_cookies();page.evaluate("() => {window.invenSessionExpired=true;location.assign('/login');}");page.wait_for_url('**/login');assert native==['beforeunload']
+ # A real lost session may return a followed 302/login page with HTTP 200.
+ # Fetches without an Accept header must still redirect and bypass the draft warning.
+ page.locator('[name=username]').fill(username);page.locator('[name=password]').fill(password);page.locator('button[type=submit]').click();page.wait_for_url('**/dashboard')
+ page.goto(base + '/pos');ready();page.wait_for_load_state('networkidle');page.locator('.product-card').first.click()
+ page.context.clear_cookies();page.evaluate("void fetch('/products/lookup?id=1')")
+ page.wait_for_url('**/login');assert native==['beforeunload'],native
  assert not errors,errors
  print('PASS clean/dirty POS navigation, Keep editing, Discard and leave, exchange lookup, file-input clean state, form reset, restock close, normal save, pending and completed checkout, destructive confirmations, logout, native refresh, expiry bypass')
  b.close()

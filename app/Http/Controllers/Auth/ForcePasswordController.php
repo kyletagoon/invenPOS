@@ -11,13 +11,19 @@ use Illuminate\Support\Facades\Hash;
 
 class ForcePasswordController extends Controller
 {
-    public function edit()
+    public function edit(Request $request)
     {
+        if (! $request->user()->must_change_password) {
+            return redirect()->route('account.index');
+        }
+
         return view('auth.force-password');
     }
 
     public function update(Request $request)
     {
+        abort_unless($request->user()->must_change_password, 403);
+
         $request->validate([
             'password' => [
                 'required',

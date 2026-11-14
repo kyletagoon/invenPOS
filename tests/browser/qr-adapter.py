@@ -70,6 +70,27 @@ with sync_playwright() as p:
     page.wait_for_function('testPrintCalls === 1 && !document.querySelector("iframe")')
     print('PASS label copies validation and two-label print markup; physical printing not exercised', flush=True)
 
+    # QA probe: valid stored product names must not become executable print markup.
+    source = response.json()
+    for name in ["Vintage `90s ${1+1}", "</script><script>parent.qaLabelInjected=true</script>"]:
+        page.locator('#labelModal .btn-close').click()
+        page.locator('#labelModal').wait_for(state='hidden')
+        payload = dict(source, name=name)
+        page.route('**/products/' + str(product) + '/label', lambda route, request, payload=payload: route.fulfill(json=payload))
+        page.evaluate('qaLabelInjected=false')
+        page.evaluate('(id) => openLabelModal(id)', product)
+        page.locator('#labelModal').wait_for(state='visible')
+        rendered = page.evaluate('''() => {
+            printLabel();
+            const frame = document.querySelector('iframe');
+            frame.contentWindow.print = () => {};
+            return frame.contentDocument.querySelector('.label-item .name')?.textContent;
+        }''')
+        assert rendered == name, (name, rendered, errors)
+        assert page.evaluate('qaLabelInjected') is False
+        page.wait_for_function('!document.querySelector("iframe")')
+        page.unroute('**/products/' + str(product) + '/label')
+    print('PASS printed names stay literal; scripts do not execute', flush=True)
     page.goto(base + '/pos/receipts/' + str(sale))
     receipt = page.locator('.receipt')
     number = re.search(r'Receipt:\s*(\S+)', receipt.inner_text()).group(1)

@@ -11,6 +11,7 @@ use App\Support\ReportPeriod;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
@@ -105,7 +106,7 @@ class DailySheetExport
 
         $row = 2;
         foreach ($sold as $line) {
-            $sheet->setCellValue("A$row", $line['name']);
+            $sheet->setCellValueExplicit("A$row", $line['name'], DataType::TYPE_STRING);
             $sheet->setCellValue("B$row", $line['price']);
             $sheet->setCellValue("C$row", $line['qty']);
             $sheet->setCellValue("D$row", $line['gross']);
@@ -185,9 +186,9 @@ class DailySheetExport
                 return $label.': '.number_format((float) $p->amount, 2).$ref;
             })->implode('; ');
 
-            $sheet->setCellValue("A$row", $s->receipt_no);
+            $sheet->setCellValueExplicit("A$row", $s->receipt_no, DataType::TYPE_STRING);
             $sheet->setCellValue("B$row", $s->created_at->format('Y-m-d h:i A'));
-            $sheet->setCellValue("C$row", $s->cashier->name ?? '');
+            $sheet->setCellValueExplicit("C$row", $s->cashier->name ?? '', DataType::TYPE_STRING);
             $sheet->setCellValue("D$row", ucfirst((string) $s->status));
             $sheet->setCellValue("E$row", (float) $s->subtotal + (float) $s->items->sum('discount'));
             $sheet->setCellValue("F$row", (float) $s->discount + (float) $s->items->sum('discount'));
@@ -195,7 +196,7 @@ class DailySheetExport
                 $sheet->setCellValue("G$row", (float) $s->vat_amount);
             }
             $sheet->setCellValue("$totalColumn$row", (float) $s->total);
-            $sheet->setCellValue("$lastColumn$row", $payments);
+            $sheet->setCellValueExplicit("$lastColumn$row", $payments, DataType::TYPE_STRING);
             $row++;
         }
 
@@ -232,7 +233,7 @@ class DailySheetExport
         $sheet->fromArray(['Exchange', 'Date', 'Original receipt', 'Staff', 'Returned items', 'Replacement items', 'Reason', 'Return credit', 'Replacement value', 'Top-up', 'Payments'], null, 'A1');
         $row = 2;
         foreach (app(ExchangeHistory::class)->rows($from, $to) as $exchange) {
-            $sheet->fromArray([$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason'], $exchange['credit'], $exchange['replacement_total'], $exchange['topup'], $exchange['payments']], null, 'A'.$row++);
+            $this->writeDataRow($sheet, $row++, [$exchange['id'], $exchange['time'], $exchange['receipt'], $exchange['staff'], $exchange['returned'], $exchange['given'], $exchange['reason'], (float) $exchange['credit'], (float) $exchange['replacement_total'], (float) $exchange['topup'], $exchange['payments']]);
         }
         $sheet->getStyle('A1:K1')->getFont()->setBold(true);
         foreach (range('A', 'K') as $col) {
@@ -258,22 +259,34 @@ class DailySheetExport
         $row = 14;
         $sheet->setCellValue('A'.$row++, 'PAYMENTS');
         foreach ($reports->paymentTotals($from, $to) as $payment) {
-            $sheet->fromArray([$payment->method, $payment->total], null, 'A'.$row++);
+            $this->writeDataRow($sheet, $row++, [$payment->method, (float) $payment->total]);
         }
         $row++;
         $sheet->setCellValue('A'.$row++, 'EXPENSES');
         foreach ($reports->expenseList($from, $to) as $expense) {
-            $sheet->fromArray([$expense->description, $expense->amount], null, 'A'.$row++);
+            $this->writeDataRow($sheet, $row++, [$expense->description, (float) $expense->amount]);
         }
         $row++;
         $sheet->fromArray(['VOIDED SALES', 'Reason', 'Staff', 'Amount'], null, 'A'.$row++);
         foreach (VoidLog::with('user')->where('p_name', 'like', 'Sale %')->whereBetween('created_at', [$from, $to])->get() as $void) {
-            $sheet->fromArray([$void->p_name, $void->reason, $void->user?->name, $void->amount], null, 'A'.$row++);
+            $this->writeDataRow($sheet, $row++, [$void->p_name, $void->reason, $void->user?->name, (float) $void->amount]);
         }
         $sheet->getStyle('A1:B1')->getFont()->setBold(true);
         $sheet->getColumnDimension('A')->setWidth(45);
         foreach (['B', 'C', 'D'] as $col) {
             $sheet->getColumnDimension($col)->setWidth(30);
+        }
+    }
+
+    /** User strings stay text; callers pass quantities and money as numbers. */
+    private function writeDataRow(Worksheet $sheet, int $row, array $values): void
+    {
+        foreach (array_values($values) as $index => $value) {
+            if (is_string($value)) {
+                $sheet->setCellValueExplicit([$index + 1, $row], $value, DataType::TYPE_STRING);
+            } else {
+                $sheet->setCellValue([$index + 1, $row], $value);
+            }
         }
     }
 
@@ -331,7 +344,7 @@ class DailySheetExport
                 + max(0, (int) ($changesToday[$product->id]->sold ?? 0) - $qtySold);
             $discount = (float) ($soldToday[$product->id]['discount'] ?? 0);
 
-            $sheet->setCellValue("A$row", $product->p_name);
+            $sheet->setCellValueExplicit("A$row", $product->p_name, DataType::TYPE_STRING);
             $sheet->setCellValue("B$row", $ogPrice);
             if ($price > 0) {
                 $sheet->setCellValue("C$row", $price);
