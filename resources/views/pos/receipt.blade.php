@@ -1,3 +1,4 @@
+@inject('qr', 'App\Contracts\QrSvgGenerator')
 @extends('layouts.bootstrap')
 @section('title', 'Receipt ' . $sale->receipt_no)
 
@@ -148,7 +149,7 @@
 
     <div class="sep"></div>
     <div class="center">
-        {!! \App\Services\QrCode::svg($sale->receipt_no, 130) !!}<br>
+        {!! $qr->svg($sale->receipt_no, 130) !!}<br>
         <small>Scan for exchange</small>
     </div>
 
