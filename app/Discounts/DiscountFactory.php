@@ -4,12 +4,18 @@ namespace App\Discounts;
 
 class DiscountFactory
 {
+    /** @param iterable<DiscountCreator> $creators */
+    public function __construct(private iterable $creators) {}
+
     public function make(?string $type, float $value = 0): DiscountRule
     {
-        return match ($type) {
-            'fixed'   => new FixedDiscount($value),
-            'percent' => new PercentDiscount($value),
-            default   => new NoDiscount(),
-        };
+        foreach ($this->creators as $creator) {
+            if ($creator->type() === $type) {
+                return $creator->create($value);
+            }
+        }
+
+        // Preserve the safe existing behavior for absent/unsupported types.
+        return new NoDiscount;
     }
 }
