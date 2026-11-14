@@ -376,14 +376,6 @@
         const copiesInput = document.getElementById('labelCopies');
         if (!copiesInput.reportValidity()) return;
         const copies = Number(copiesInput.value);
-        const labelHtml = `
-            <div class="label-item">
-                <div class="name" style="display: ${document.getElementById('toggleName').checked ? 'block' : 'none'}">${currentLabelData.name}</div>
-                <div class="svg-wrap">${currentLabelData.svg}</div>
-                <div class="price" style="display: ${document.getElementById('togglePrice').checked ? 'block' : 'none'}">₱${currentLabelData.price}</div>
-                <div class="sku" style="display: ${document.getElementById('toggleSku').checked ? 'block' : 'none'}">${currentLabelData.sku}</div>
-            </div>
-        `;
         const iframe = document.createElement('iframe');
         iframe.style.position = 'absolute';
         iframe.style.width = '0px';
@@ -409,16 +401,38 @@
             </head>
             <body>
                 <div class="label-grid" id="grid"></div>
-                <script>
-                    const count = ${copies};
-                    const html = \`${labelHtml}\`;
-                    const grid = document.getElementById('grid');
-                    for(let i=0; i<count; i++) { grid.innerHTML += html; }
-                <\/script>
+
             </body>
             </html>
         `);
         doc.close();
+
+        // Product text must never become HTML or executable JavaScript in the print frame.
+        const label = doc.createElement('div');
+        label.className = 'label-item';
+        function textLine(className, text, visible) {
+            const line = doc.createElement('div');
+            line.className = className;
+            line.textContent = text ?? '';
+            line.style.display = visible ? 'block' : 'none';
+            return line;
+        }
+        label.appendChild(textLine('name', currentLabelData.name, document.getElementById('toggleName').checked));
+        const svgWrap = doc.createElement('div');
+        svgWrap.className = 'svg-wrap';
+        const qr = new DOMParser().parseFromString(currentLabelData.svg, 'image/svg+xml').documentElement;
+        if (qr.localName !== 'svg') {
+            iframe.remove();
+            window.appAlert('Unable to prepare the QR label. Reopen the label window and try again.');
+            return;
+        }
+        svgWrap.appendChild(doc.importNode(qr, true));
+        label.appendChild(svgWrap);
+        label.appendChild(textLine('price', '₱' + currentLabelData.price, document.getElementById('togglePrice').checked));
+        label.appendChild(textLine('sku', currentLabelData.sku, document.getElementById('toggleSku').checked));
+        const grid = doc.getElementById('grid');
+        for (let i = 0; i < copies; i++) grid.appendChild(label.cloneNode(true));
+
         setTimeout(() => {
             iframe.contentWindow.focus();
             iframe.contentWindow.print();
