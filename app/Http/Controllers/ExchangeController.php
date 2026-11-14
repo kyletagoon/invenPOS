@@ -33,7 +33,7 @@ class ExchangeController extends Controller
         }
 
         if ($receipt !== '') {
-            $sale = Sale::with('items', 'cashier')->where('receipt_no', $receipt)->first();
+            $sale = Sale::with('items.product:id,image_path', 'cashier')->where('receipt_no', $receipt)->first();
 
             if (! $sale) {
                 $error = 'No receipt found with that number.';
