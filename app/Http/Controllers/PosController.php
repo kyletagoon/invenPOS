@@ -10,35 +10,38 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\VoidLog;
 use App\Services\CheckoutService;
+use App\Services\PricingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
-    public function index()
+    public function index(PricingService $pricing)
     {
         $products = Product::where('is_active', true)
             ->with('category')
             ->orderBy('p_name')
-            ->get()
-            ->map(function ($p) {
-                return [
-                    'id' => $p->id,
-                    'p_name' => $p->p_name,
-                    'sku' => $p->sku,
-                    'barcode' => $p->barcode,
-                    'category_id' => $p->category_id,
-                    'category_name' => $p->category?->category_name ?? 'Uncategorized',
-                    'selling_price' => (float) $p->selling_price,
-                    'p_quantity' => (int) $p->p_quantity,
-                    'image_url' => $p->image_url,
-                ];
-            })->values();
+            ->get();
+
+        $eventPrices = $pricing->priceMap($products);
+        $products = $products->map(function ($p) {
+            return [
+                'id' => $p->id,
+                'p_name' => $p->p_name,
+                'sku' => $p->sku,
+                'barcode' => $p->barcode,
+                'category_id' => $p->category_id,
+                'category_name' => $p->category?->category_name ?? 'Uncategorized',
+                'selling_price' => (float) $p->selling_price,
+                'p_quantity' => (int) $p->p_quantity,
+                'image_url' => $p->image_url,
+            ];
+        })->values();
 
         $categories = Category::orderBy('category_name')->get(['id', 'category_name']);
 
-        return view('pos.index', compact('products', 'categories'));
+        return view('pos.index', compact('products', 'categories', 'eventPrices'));
     }
 
     public function search(Request $request)

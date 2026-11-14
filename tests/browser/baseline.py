@@ -16,6 +16,8 @@ with sync_playwright() as p:
         executable_path=os.environ.get('CHROMIUM_BIN') or shutil.which('chromium'),
         headless=True, args=['--no-sandbox'])
     page = browser.new_page(ignore_https_errors=True)
+    # Main pages must render and work even if the external Bootstrap CDN is unavailable.
+    page.route('https://cdn.jsdelivr.net/npm/bootstrap@*/**', lambda route: route.abort())
     page.set_default_timeout(20000)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))

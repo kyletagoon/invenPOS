@@ -48,7 +48,7 @@ class PricingService
     }
 
     /** product id => event price and name, for every product that has an event price now. Used by POS. */
-    public function priceMap(): array
+    public function priceMap(?iterable $products = null): array
     {
         $events = $this->running();
         if ($events->isEmpty()) {
@@ -56,7 +56,7 @@ class PricingService
         }
 
         $map = [];
-        foreach (Product::all() as $product) {
+        foreach ($products ?? Product::all() as $product) {
             $e = $this->effective($product, $events);
             if ($e['event']) {
                 $map[$product->id] = ['price' => $e['price'], 'event' => $e['event']];
