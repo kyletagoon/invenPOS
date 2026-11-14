@@ -15,6 +15,20 @@ if (dataNode) {
         if (text != null) node.textContent = text;
         return node;
     }
+    const thumbnailPlaceholder = () => element('span', 'exchange-thumbnail-placeholder', 'No image');
+    function handleThumbnailError(image) {
+        const fallback = () => image.replaceWith(thumbnailPlaceholder());
+        image.addEventListener('error', fallback, {once: true});
+        if (image.complete && image.naturalWidth === 0) fallback();
+    }
+    document.querySelectorAll('[data-return-thumbnail] img').forEach(handleThumbnailError);
+    function fillThumbnail(container, product) {
+        if (!product?.image) { container.append(thumbnailPlaceholder()); return; }
+        const image = element('img', '');
+        image.alt = product.name; image.loading = 'lazy'; image.decoding = 'async';
+        image.addEventListener('error', () => image.replaceWith(thumbnailPlaceholder()), {once: true});
+        image.src = product.image; container.append(image);
+    }
     function basket() {
         let valid = true, credit = 0, count = 0, replacement = 0;
         const stock = {}, originals = new Set();
@@ -87,6 +101,7 @@ if (dataNode) {
         row.querySelector('.replacement-qty').value = qty;
         row.querySelector('.replacement-name').textContent = product?.name || 'Unavailable replacement — remove this item';
         row.querySelector('.replacement-sku').textContent = product ? `${product.sku || ''} · ${money(product.price)} each` : '';
+        fillThumbnail(row.querySelector('.replacement-thumbnail'), product);
         $('replacementCart').append(row);
     }
     function note(message, error = false) {

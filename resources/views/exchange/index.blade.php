@@ -23,6 +23,9 @@
     .exchange-grid-scroll {max-height:65vh;overflow-y:auto;padding:3px;}
     .exchange-line.active-return {border:2px solid var(--bs-primary);}
     .exchange-product-name {overflow-wrap:anywhere;}
+    .exchange-thumbnail {width:64px;height:64px;flex:0 0 64px;overflow:hidden;border-radius:6px;background:var(--bs-tertiary-bg);}
+    .exchange-thumbnail img {width:100%;height:100%;object-fit:contain;}
+    .exchange-thumbnail-placeholder {height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.7rem;color:var(--bs-secondary-color);}
 </style>
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
     @csrf
@@ -59,7 +62,16 @@
             @foreach($lines as $line)
             @php $item = $line['item']; @endphp
             <section class="card mb-3 exchange-line" data-line="{{ $item->id }}" data-product="{{ $item->product_id }}" data-paid="{{ $line['paid_cents'] }}" data-credit="{{ $line['line_credit_cents'] }}" data-original-qty="{{ $item->quantity }}" data-previous="{{ $line['already_returned'] }}" data-name="{{ $item->p_name }}">
-                <div class="card-header"><strong>{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
+                <div class="card-header d-flex align-items-center gap-2">
+                    <div class="exchange-thumbnail" data-return-thumbnail>
+                        @if($item->product?->image_url)
+                            <img src="{{ $item->product->image_url }}" alt="{{ $item->p_name }}" loading="lazy" decoding="async">
+                        @else
+                            <span class="exchange-thumbnail-placeholder">No image</span>
+                        @endif
+                    </div>
+                    <div class="flex-grow-1" style="min-width:0"><strong class="exchange-product-name">{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
+                </div>
                 <div class="card-body">
                     <div class="form-check mb-2">
                         <input id="include-{{ $item->id }}" class="form-check-input select-return" type="checkbox">
@@ -127,7 +139,8 @@
         <div class="replacement-row border rounded p-2 mb-2">
             <input type="hidden" class="replacement-product" data-field="product_id">
             <div class="d-flex justify-content-between gap-2 align-items-start">
-                <div class="small"><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
+                <div class="replacement-thumbnail exchange-thumbnail"></div>
+                <div class="small flex-grow-1" style="min-width:0"><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
                 <button type="button" class="btn btn-outline-danger btn-sm remove-replacement">Remove</button>
             </div>
             <label class="d-flex align-items-center gap-2 small mt-2">Replacement quantity
