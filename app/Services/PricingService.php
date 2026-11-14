@@ -12,9 +12,10 @@ class PricingService
     public function __construct(private EventPriceCalculator $prices) {}
 
     /** Events that are on and inside their dates today. */
-    public function running(): Collection
+    public function running(bool $withRelations = true): Collection
     {
-        $events = Event::with(['categories', 'products'])
+        $events = Event::query()
+            ->when($withRelations, fn ($query) => $query->with(['categories', 'products']))
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))

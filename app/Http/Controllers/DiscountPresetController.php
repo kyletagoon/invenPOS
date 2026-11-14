@@ -12,15 +12,15 @@ class DiscountPresetController extends Controller
     public function index(): View
     {
         return view('discounts.index', [
-            'presets' => DiscountPreset::orderBy('id')->get(),
+            'presets' => DiscountPreset::orderByDesc('id')->paginate(15),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'name'  => ['required', 'string', 'max:60'],
-            'type'  => ['required', 'in:fixed,percent'],
+            'name' => ['required', 'string', 'max:60'],
+            'type' => ['required', 'in:fixed,percent'],
             'value' => ['required', 'numeric', 'gt:0', 'max:999999'],
         ]);
 

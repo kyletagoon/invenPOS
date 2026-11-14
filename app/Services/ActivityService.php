@@ -97,16 +97,17 @@ class ActivityService
         return $out;
     }
 
-    public function feed(?User $user, Carbon $from, Carbon $to): Collection
+    public function feed(?User $user, Carbon $from, Carbon $to, ?int $limit = null): Collection
     {
         $ids = $user ? [$user->id] : User::pluck('id')->all();
 
         $users = User::whereIn('id', $ids)->get()->keyBy('id');
 
-        return $this->events($ids, $from, $to)
+        $feed = $this->events($ids, $from, $to, $limit)
             ->map(fn (array $e) => $e + ['user_model' => $users->get($e['user_id'])])
-            ->sortByDesc('time')
-            ->values();
+            ->sortByDesc('time');
+
+        return ($limit === null ? $feed : $feed->take($limit))->values();
     }
 
     public function teamFeed(Collection $users, Carbon $from, Carbon $to, int $limit = 10): Collection

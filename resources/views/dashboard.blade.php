@@ -255,7 +255,7 @@
 </script>
 
 @if ($isAdmin)
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ asset('vendor/chartjs/4.4.3/chart.umd.js') }}"></script>
 <script>
     new Chart(document.getElementById('weekChart'), {
         type: 'line',

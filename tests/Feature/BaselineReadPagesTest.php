@@ -59,7 +59,9 @@ class BaselineReadPagesTest extends TestCase
             $queries++;
             $databaseMs += $query->time;
         });
-        foreach (['/dashboard', '/pos', '/products', '/exchange', '/receipts', '/activity', '/reports', '/notifications'] as $path) {
+        foreach (['/dashboard', '/pos', '/products', '/exchange', '/receipts', '/activity', '/reports', '/notifications',
+            '/categories', '/low-stock', '/stock-requests', '/damaged', '/expenses', '/discounts', '/events',
+            '/admin/users', '/account', '/products/create', '/categories/create', '/admin/users/create'] as $path) {
             $samples = [];
             for ($sample = 0; $sample < 3; $sample++) {
                 $queries = 0;
