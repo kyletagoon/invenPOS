@@ -2,7 +2,7 @@
 
 namespace App\Discounts;
 
-class FixedDiscountCreator implements DiscountCreator
+class FixedDiscountCreator extends DiscountCreator
 {
     public function type(): string
     {

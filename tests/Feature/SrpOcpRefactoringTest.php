@@ -48,7 +48,7 @@ class SrpOcpRefactoringTest extends TestCase
 
     public function test_new_creator_can_be_registered_without_changing_discount_dispatch(): void
     {
-        $this->app->instance('test.extra-discount-creator', new class implements DiscountCreator
+        $this->app->instance('test.extra-discount-creator', new class extends DiscountCreator
         {
             public function type(): string
             {

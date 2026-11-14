@@ -2,10 +2,16 @@
 
 namespace App\Discounts;
 
-/** Creates a configured discount rule for one registered type. */
-interface DiscountCreator
+/** Creator: the shared calculation delegates product creation to subclasses. */
+abstract class DiscountCreator
 {
-    public function type(): string;
+    abstract public function type(): string;
 
-    public function create(float $value): DiscountRule;
+    /** Factory Method: subclasses select the concrete DiscountRule product. */
+    abstract public function create(float $value): DiscountRule;
+
+    final public function discountFor(float $value, float $amount): float
+    {
+        return $this->create($value)->calculate($amount);
+    }
 }

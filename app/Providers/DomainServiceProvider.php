@@ -14,6 +14,7 @@ use App\Contracts\StockRequestSubmitter;
 use App\Contracts\StockReviewer;
 use App\Discounts\DiscountFactory;
 use App\Discounts\FixedDiscountCreator;
+use App\Discounts\NoDiscountCreator;
 use App\Discounts\PercentDiscountCreator;
 use App\Exports\ExportRegistry;
 use App\Exports\SalesCsvExporter;
@@ -35,7 +36,9 @@ class DomainServiceProvider extends ServiceProvider
     {
         // New discount types provide a creator and register it at this boundary.
         $this->app->tag([FixedDiscountCreator::class, PercentDiscountCreator::class], 'discount.creators');
-        $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory($app->tagged('discount.creators')));
+        $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory(
+            $app->tagged('discount.creators'), $app->make(NoDiscountCreator::class),
+        ));
 
         // Event price algorithms extend through registered rules.
         $this->app->tag([FixedEventPrice::class, PercentEventPrice::class], 'event.price-rules');
