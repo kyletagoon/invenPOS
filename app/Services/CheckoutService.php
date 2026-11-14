@@ -39,9 +39,9 @@ class CheckoutService
                 $lines = $this->buildLines($data['items'] ?? []);
                 $subtotal = round(array_sum(array_column($lines, 'line_total')), 2);
 
-                $orderDiscount = $this->discounts
-                    ->make($data['order_discount_type'] ?? null, (float) ($data['order_discount_value'] ?? 0))
-                    ->calculate($subtotal);
+                $orderDiscount = $this->discounts->discountFor(
+                    $data['order_discount_type'] ?? null, (float) ($data['order_discount_value'] ?? 0), $subtotal,
+                );
 
                 $base = round($subtotal - $orderDiscount, 2);
 
@@ -108,9 +108,9 @@ class CheckoutService
             }
 
             $gross = round($price * $qty, 2);
-            $unitDiscount = $this->discounts
-                ->make($item['discount_type'] ?? null, (float) ($item['discount_value'] ?? 0))
-                ->calculate($price);
+            $unitDiscount = $this->discounts->discountFor(
+                $item['discount_type'] ?? null, (float) ($item['discount_value'] ?? 0), $price,
+            );
             $discount = round($unitDiscount * $qty, 2);
 
             $lines[] = [

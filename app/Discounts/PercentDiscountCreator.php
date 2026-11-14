@@ -2,7 +2,7 @@
 
 namespace App\Discounts;
 
-class PercentDiscountCreator implements DiscountCreator
+class PercentDiscountCreator extends DiscountCreator
 {
     public function type(): string
     {

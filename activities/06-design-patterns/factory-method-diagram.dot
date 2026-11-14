@@ -1,0 +1,31 @@
+digraph FactoryMethod {
+ rankdir=TB; nodesep=.35; ranksep=.5;
+ node[shape=record,fontname="Arial",fontsize=11,margin=".12,.08"];
+ edge[fontname="Arial",fontsize=10];
+ Checkout[label="{Client: CheckoutService|item and order discount requests}"];
+ Registry[label="{Registry client: DiscountFactory|+ discountFor(type, value, amount): float\l+ make(type, value): DiscountRule\l}"];
+ Creator[label="{Abstract Creator: DiscountCreator|+ type(): string\l+ create(value): DiscountRule [abstract]\l+ discountFor(value, amount): float [final]\l}"];
+ FixedC[label="{Concrete Creator: FixedDiscountCreator|+ create(value): DiscountRule}"];
+ PercentC[label="{Concrete Creator: PercentDiscountCreator|+ create(value): DiscountRule}"];
+ NoneC[label="{Concrete Creator: NoDiscountCreator|+ create(value): DiscountRule}"];
+ Product[label="{Product interface: DiscountRule|+ calculate(amount): float}"];
+ Bounded[label="{Abstract BoundedDiscount|+ calculate(amount): float [final]\l# rawAmount(amount): float [abstract]\l}"];
+ FixedP[label="{Concrete Product: FixedDiscount|# rawAmount(amount): float}"];
+ PercentP[label="{Concrete Product: PercentDiscount|# rawAmount(amount): float}"];
+ NoneP[label="{Concrete Product: NoDiscount|# rawAmount(amount): float}"];
+ Checkout -> Registry[label="uses"];
+ Registry -> Creator[label="selects / calls shared operation"];
+ Creator -> Product[label="factory method returns"];
+ Creator -> FixedC[dir=back,arrowtail=empty,label="extends"];
+ Creator -> PercentC[dir=back,arrowtail=empty,label="extends"];
+ Creator -> NoneC[dir=back,arrowtail=empty,label="extends"];
+ FixedC -> FixedP[label="creates"];
+ PercentC -> PercentP[label="creates"];
+ NoneC -> NoneP[label="creates"];
+ {rank=same; FixedC; PercentC; NoneC;}
+ {rank=same; FixedP; PercentP; NoneP;}
+ FixedP -> Bounded[arrowhead=empty,label="extends"];
+ PercentP -> Bounded[arrowhead=empty,label="extends"];
+ NoneP -> Bounded[arrowhead=empty,label="extends"];
+ Bounded -> Product[style=dashed,arrowhead=empty,label="implements"];
+}
