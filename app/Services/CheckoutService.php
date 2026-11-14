@@ -54,7 +54,8 @@ class CheckoutService
                 );
 
                 $sale = Sale::create([
-                    'receipt_no' => 'TMP-'.Str::uuid(),
+                    // The receipt column allows 30 characters, including the temporary prefix.
+                    'receipt_no' => 'TMP-'.Str::ulid(),
                     'client_uuid' => $data['client_uuid'] ?? null,
                     'user_id' => $cashier->id,
                     'subtotal' => $subtotal,
@@ -88,11 +89,19 @@ class CheckoutService
             throw ValidationException::withMessages(['items' => 'The cart is empty.']);
         }
 
+        $productIds = array_map(fn ($item) => (int) $item['product_id'], $items);
+        if (count(array_unique($productIds)) !== count($productIds)) {
+            throw ValidationException::withMessages(['items' => 'A product can appear only once in the cart. Update its quantity instead.']);
+        }
+
         $events = $this->pricing->running();
         $lines = [];
 
         foreach ($items as $item) {
             $product = Product::lockForUpdate()->findOrFail($item['product_id']);
+            if (! $product->is_active) {
+                throw ValidationException::withMessages(['items' => "{$product->p_name} is no longer available for sale. Remove it from the cart."]);
+            }
             $qty = (int) $item['quantity'];
 
             $name = $product->p_name;

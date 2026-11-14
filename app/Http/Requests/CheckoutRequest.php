@@ -35,7 +35,7 @@ class CheckoutRequest extends FormRequest
         return [
             'client_uuid' => ['nullable', 'string', 'max:36'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'distinct', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
             'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
