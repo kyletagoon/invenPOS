@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PasswordPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 
 class ForcePasswordController extends Controller
 {
@@ -22,13 +22,13 @@ class ForcePasswordController extends Controller
             'password' => [
                 'required',
                 'confirmed',
-                Password::min(8)->mixedCase()->numbers()->symbols(),
+                PasswordPolicy::initial(),
             ],
         ], [
-            'password.min'      => 'The password must be at least 8 characters.',
-            'password.mixed'    => 'The password must have at least one uppercase and one lowercase letter.',
-            'password.numbers'  => 'The password must have at least one number.',
-            'password.symbols'  => 'The password must have at least one special character (for example ! @ # $ %).',
+            'password.min' => 'The password must be at least 8 characters.',
+            'password.mixed' => 'The password must have at least one uppercase and one lowercase letter.',
+            'password.numbers' => 'The password must have at least one number.',
+            'password.symbols' => 'The password must have at least one special character (for example ! @ # $ %).',
         ]);
 
         $user = User::findOrFail(Auth::id());
