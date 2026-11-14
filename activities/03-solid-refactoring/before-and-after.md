@@ -1,13 +1,13 @@
 # Refactoring Your Final Project Code with SOLID Principles
 
-Project title: **InvenPOS**  
-Group leader / project manager: ____________________  
-Group members: ____________________  
+Project title: **InvenPOS**\
+Group leader / project manager: ____________________\
+Group members: ____________________\
 Date: ____________________
 
-Activity: **Lab — Refactoring Your Final Project Code with SOLID Principles**  
-Branch: `activity/solid-refactoring`  
-Before: `c55b6f1` (the preceding SRP/OCP activity)  
+Activity: **Lab — Refactoring Your Final Project Code with SOLID Principles**\
+Branch: `activity/solid-refactoring`\
+Before: `c55b6f1` (the preceding SRP/OCP activity)\
 Implementation: `897f1b3`
 
 ## Step 1: Audit three project modules
@@ -38,7 +38,7 @@ Code blocks marked “excerpt” are exact portions of the real files, not stand
 
 ```php
         $isAdmin = $user->hasRole('admin');
-        
+
         $notifications = collect();
 
         // ---------------------------------------------------------
@@ -408,7 +408,7 @@ Coupling is reduced because pricing depends on rule contracts and stock-alert po
 
 ## Verification results
 
-- Full activity-branch PHPUnit suite: **133 tests, 1,022 assertions passed** (106 preceding tests plus 27 new cases).
+- Full activity-branch PHPUnit suite: **135 tests, 1,070 assertions passed** (108 preceding tests, including the merged baseline fixture, plus 27 new cases).
 - Added checks: admin/employee notification isolation and JSON fields; seen-state ownership and database-feed cap; existing event-price bounds, rounding and legacy fallbacks; new-rule registration through the real pricing service; shared discount substitution boundaries; deferred stock-alert delivery, rollback cancellation, console/inactive skipping, failure isolation, and active-admin recipients.
 - Browser smoke checks: seven HTML routes and notification JSON endpoint passed with no page JavaScript errors.
 - Changed-file Laravel Pint, Blade compilation, production build and application-source diff checks passed.
@@ -418,4 +418,4 @@ Coupling is reduced because pricing depends on rule contracts and stock-alert po
 
 Submit this document with your actual group names/date. It contains the required violation analysis table, real before/after snippets, refactoring explanations, LSP/ISP verification, and architectural-impact reflection. Full sources are linked to fixed commits above; full original files are in the `before` folder.
 
-This activity has its own branch, implementation commit, evidence commit, and PR. Its base is the preceding `activity/srp-ocp` branch because that activity has not yet been merged into main. Review/merge the preceding activity before merging this dependent change. Adapter, Observer and the three-pattern assignment still require their separate implementations and evidence.
+This activity has its own branch, implementation commit, evidence commit, and PR. The earlier checklist, QA baseline and SRP/OCP PRs have now been merged. This branch incorporates that main revision (`eb4a555`), so the SOLID PR targets main directly and contains only this activity’s changes. Adapter, Observer and the three-pattern assignment still require their separate implementations and evidence.
