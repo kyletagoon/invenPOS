@@ -2,13 +2,48 @@
 
 namespace App\Services;
 
-use App\Contracts\StockAlertDelivery;
+use App\Contracts\StockAlertObserver;
+use App\Contracts\StockAlertSubject;
+use App\Events\StockThresholdReached;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
+use SplObjectStorage;
 
-class StockAlertService
+class StockAlertService implements StockAlertSubject
 {
-    public function __construct(private StockAlertDelivery $delivery) {}
+    /** @var SplObjectStorage<StockAlertObserver, null> */
+    private SplObjectStorage $observers;
+
+    /** @param iterable<StockAlertObserver> $observers */
+    public function __construct(iterable $observers = [])
+    {
+        $this->observers = new SplObjectStorage;
+        foreach ($observers as $observer) {
+            $this->attach($observer);
+        }
+    }
+
+    public function attach(StockAlertObserver $observer): void
+    {
+        $this->observers->attach($observer);
+    }
+
+    public function detach(StockAlertObserver $observer): void
+    {
+        $this->observers->detach($observer);
+    }
+
+    public function notify(StockThresholdReached $event): void
+    {
+        // Subscription changes during a notification apply to the next event.
+        foreach (clone $this->observers as $observer) {
+            try {
+                $observer->update($event);
+            } catch (\Throwable $e) {
+                report($e); // One failed observer must not block the others or undo stock.
+            }
+        }
+    }
 
     /**
      * Called when a product's quantity changed from $old to $new.
@@ -44,15 +79,11 @@ class StockAlertService
             'url' => $product->image_url,
         ];
 
-        // Wait until the sale is saved (and not rolled back), then send after the page has loaded.
-        DB::afterCommit(function () use ($kind, $item) {
-            app()->terminating(function () use ($kind, $item) {
-                try {
-                    $this->delivery->send($kind, $item);
-                } catch (\Throwable $e) {
-                    report($e); // a failed email must never affect the sale
-                }
-            });
+        $event = new StockThresholdReached((int) $product->id, $kind, $old, $new, $item);
+
+        // Notify only after commit and response termination, preserving the email timing.
+        DB::afterCommit(function () use ($event) {
+            app()->terminating(fn () => $this->notify($event));
         });
     }
 

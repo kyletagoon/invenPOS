@@ -274,6 +274,10 @@
                         <label class="form-check-label small" for="toggleSku">SKU</label>
                     </div>
                 </div>
+                <div class="mx-auto" style="max-width:180px">
+                    <label for="labelCopies" class="form-label small">Number of labels</label>
+                    <input id="labelCopies" type="number" class="form-control" value="1" min="1" step="1" required>
+                </div>
             </div>
             <div class="modal-footer border-0 pt-0">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -369,7 +373,9 @@
 
     function printLabel() {
         if (!currentLabelData) return;
-        const copies = parseInt(document.getElementById('labelCopies').value) || 1;
+        const copiesInput = document.getElementById('labelCopies');
+        if (!copiesInput.reportValidity()) return;
+        const copies = Number(copiesInput.value);
         const labelHtml = `
             <div class="label-item">
                 <div class="name" style="display: ${document.getElementById('toggleName').checked ? 'block' : 'none'}">${currentLabelData.name}</div>

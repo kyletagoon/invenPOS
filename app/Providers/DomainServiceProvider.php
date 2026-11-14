@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Adapters\BaconQrSvgAdapter;
 use App\Bell\BellService;
 use App\Bell\EventBellSource;
 use App\Bell\LowStockBellSource;
 use App\Bell\MyRequestResultBellSource;
 use App\Bell\PendingApprovalBellSource;
 use App\Contracts\PaymentReferenceRepository;
+use App\Contracts\QrSvgGenerator;
 use App\Contracts\StockAdjuster;
 use App\Contracts\StockAlertDelivery;
 use App\Contracts\StockRequestSubmitter;
@@ -19,10 +21,13 @@ use App\Discounts\PercentDiscountCreator;
 use App\Exports\ExportRegistry;
 use App\Exports\SalesCsvExporter;
 use App\Notifications\Delivery\MailStockAlertDelivery;
+use App\Observers\StockAlerts\EmailStockAlertObserver;
+use App\Observers\StockAlerts\LogStockAlertObserver;
 use App\Pricing\EventPriceCalculator;
 use App\Pricing\FixedEventPrice;
 use App\Pricing\PercentEventPrice;
 use App\Repositories\EloquentPaymentReferenceRepository;
+use App\Services\StockAlertService;
 use App\Services\StockApprovalService;
 use Illuminate\Support\ServiceProvider;
 
@@ -34,6 +39,9 @@ class DomainServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Labels and receipts use the application contract, not the QR library.
+        $this->app->bind(QrSvgGenerator::class, BaconQrSvgAdapter::class);
+
         // New discount types provide a creator and register it at this boundary.
         $this->app->tag([FixedDiscountCreator::class, PercentDiscountCreator::class], 'discount.creators');
         $this->app->bind(DiscountFactory::class, fn ($app) => new DiscountFactory(
@@ -45,6 +53,10 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(EventPriceCalculator::class, fn ($app) => new EventPriceCalculator(
             $app->tagged('event.price-rules'), $app->make(FixedEventPrice::class),
         ));
+
+        // A threshold change fans out to independently registered observers.
+        $this->app->tag([EmailStockAlertObserver::class, LogStockAlertObserver::class], 'stock.alert-observers');
+        $this->app->bind(StockAlertService::class, fn ($app) => new StockAlertService($app->tagged('stock.alert-observers')));
 
         // Threshold policy depends on a delivery contract, not a mail implementation.
         $this->app->bind(StockAlertDelivery::class, MailStockAlertDelivery::class);
