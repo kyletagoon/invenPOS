@@ -16,7 +16,7 @@
             <label class="form-label small mb-1 text-muted">Search Receipt</label>
             <div class="input-group">
                 <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt no." autocomplete="off" onkeydown="if(event.key === 'Enter') this.form.submit()">
-                <button type="button" id="rcScan" class="btn btn-dark" aria-label="Scan receipt">
+                <button type="button" id="rcScan" class="btn btn-dark" aria-label="Scan receipt QR code" title="Scan receipt QR code">
                     @include('partials.qr-icon')
                 </button>
             </div>

@@ -10,7 +10,7 @@
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex gap-2 mb-4" id="lookupForm">
     <input class="form-control" style="max-width:360px" name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt number (R-000012 or 12)" aria-label="Receipt number" required>
-    <button type="button" class="btn btn-dark" id="scanReceipt">Scan</button>
+    <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
 @if($sale)
@@ -36,7 +36,7 @@
                 <div id="replacementContext" class="small text-muted mb-3" role="status"></div>
                 <div class="input-group mb-2">
                     <input id="replacementSearch" class="form-control" placeholder="Search items by name or SKU" aria-label="Search replacement items" autocomplete="off">
-                    <button type="button" id="scanReplacement" class="btn btn-dark" aria-label="Scan replacement QR code">@include('partials.qr-icon', ['size' => 22]) Scan</button>
+                    <button type="button" id="scanReplacement" class="btn btn-dark d-inline-flex align-items-center gap-2" aria-label="Scan replacement QR code" title="Scan replacement QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
                 </div>
                 <label class="visually-hidden" for="replacementCategory">Replacement category</label>
                 <select id="replacementCategory" class="form-select mb-2"><option value="">All categories</option></select>
