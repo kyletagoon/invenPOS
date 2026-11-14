@@ -60,7 +60,7 @@ class NotificationFeedService
         // ---------------------------------------------------------
         // 3. STOCK REQUESTS (Dynamic query)
         // ---------------------------------------------------------
-        $requestsQuery = StockRequest::query();
+        $requestsQuery = StockRequest::with('product:id,p_name');
         if ($isAdmin) {
             $requestsQuery->where('status', 'pending');
         } else {

@@ -229,7 +229,7 @@
 const CSRF = '{{ csrf_token() }}';
 const CHECKOUT_URL = '{{ route('pos.checkout') }}';
 const PRODUCTS = @json($products);
-const EVENT_PRICES = @json(app(\App\Services\PricingService::class)->priceMap());
+const EVENT_PRICES = @json($eventPrices);
 PRODUCTS.forEach(p => {
   const e = EVENT_PRICES[p.id];
   if (e) { p.regular_price = p.selling_price; p.selling_price = e.price; p.event = e.name; }

@@ -19,15 +19,15 @@ class EventBellSource implements BellSource
             $list = [];
 
             /** @var Event $e */
-            foreach ($this->pricing->running() as $e) {
+            foreach ($this->pricing->running(withRelations: false) as $e) {
                 $list[] = [
-                    'type'  => 'event',
-                    'title' => 'Event running: ' . $e->name,
-                    'body'  => $this->describe($e),
-                    'time'  => $e->starts_on
+                    'type' => 'event',
+                    'title' => 'Event running: '.$e->name,
+                    'body' => $this->describe($e),
+                    'time' => $e->starts_on
                         ? Carbon::parse($e->starts_on)->startOfDay()
                         : ($e->created_at ?? now()->subDay()),
-                    'url'   => route('pos.index'),
+                    'url' => route('pos.index'),
                 ];
             }
 
@@ -39,17 +39,17 @@ class EventBellSource implements BellSource
     private function describe(Event $e): string
     {
         $what = $e->price_type === 'fixed_price'
-            ? 'Price ₱' . number_format((float) $e->value, 2)
-            : rtrim(rtrim(number_format((float) $e->value, 2), '0'), '.') . '% off';
+            ? 'Price ₱'.number_format((float) $e->value, 2)
+            : rtrim(rtrim(number_format((float) $e->value, 2), '0'), '.').'% off';
 
         $where = match ($e->scope) {
             'categories' => 'on selected categories',
-            'selected'   => 'on selected items',
-            default      => 'on all items',
+            'selected' => 'on selected items',
+            default => 'on all items',
         };
 
-        $until = $e->ends_on ? ' · until ' . Carbon::parse($e->ends_on)->format('M j') : '';
+        $until = $e->ends_on ? ' · until '.Carbon::parse($e->ends_on)->format('M j') : '';
 
-        return $what . ' ' . $where . $until;
+        return $what.' '.$where.$until;
     }
 }

@@ -18,7 +18,7 @@ class EventController extends Controller
         $categories = Category::orderBy('category_name')->get();
 
         return view('events.index', [
-            'events' => Event::with(['categories', 'products'])->orderByDesc('id')->get(),
+            'events' => Event::with(['categories', 'products'])->orderByDesc('id')->paginate(15),
             'categories' => $categories,
             'products' => Product::where('is_active', true)->orderBy('p_name')->get(['id', 'p_name', 'sku', 'category_id']),
         ]);

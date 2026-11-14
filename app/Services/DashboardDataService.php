@@ -57,7 +57,7 @@ class DashboardDataService
         } else {
             $data += [
                 'mine' => $this->activity->summary($user, $from, $to),
-                'myFeed' => $this->activity->feed($user, $from, $to)->take(8),
+                'myFeed' => $this->activity->feed($user, $from, $to, 8),
                 'myRemitted' => (float) Remittance::where('user_id', $user->id)->whereBetween('remitted_at', [$from, $to])->sum('amount'),
                 'myPending' => StockRequest::where('requested_by', $user->id)->where('status', 'pending')->count(),
             ];

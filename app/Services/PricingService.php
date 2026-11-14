@@ -12,9 +12,10 @@ class PricingService
     public function __construct(private EventPriceCalculator $prices) {}
 
     /** Events that are on and inside their dates today. */
-    public function running(): Collection
+    public function running(bool $withRelations = true): Collection
     {
-        $events = Event::with(['categories', 'products'])
+        $events = Event::query()
+            ->when($withRelations, fn ($query) => $query->with(['categories', 'products']))
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
@@ -48,7 +49,7 @@ class PricingService
     }
 
     /** product id => event price and name, for every product that has an event price now. Used by POS. */
-    public function priceMap(): array
+    public function priceMap(?iterable $products = null): array
     {
         $events = $this->running();
         if ($events->isEmpty()) {
@@ -56,7 +57,7 @@ class PricingService
         }
 
         $map = [];
-        foreach (Product::all() as $product) {
+        foreach ($products ?? Product::all() as $product) {
             $e = $this->effective($product, $events);
             if ($e['event']) {
                 $map[$product->id] = ['price' => $e['price'], 'event' => $e['event']];

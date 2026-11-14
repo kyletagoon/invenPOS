@@ -1,5 +1,5 @@
 @php
-    $runningEvents = app(\App\Services\PricingService::class)->running();
+    $runningEvents = app(\App\Services\PricingService::class)->running(withRelations: false);
 
     $describe = function ($e) {
         $what = $e->price_type === 'fixed_price'

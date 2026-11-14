@@ -67,6 +67,7 @@ with sync_playwright() as p:
  page.goto(base + '/pos');ready();page.locator('.product-card').first.click();page.reload();page.wait_for_selector('#count');assert native==['beforeunload'],native
  assert page.locator('#count').inner_text()=='0 items'
  # Forced expiry must be able to redirect without a draft warning.
+ page.wait_for_load_state('networkidle')
  page.locator('.product-card').first.click();page.context.clear_cookies();page.evaluate("() => {window.invenSessionExpired=true;location.assign('/login');}");page.wait_for_url('**/login');assert native==['beforeunload']
  # A real lost session may return a followed 302/login page with HTTP 200.
  # Fetches without an Accept header must still redirect and bypass the draft warning.

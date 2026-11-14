@@ -46,7 +46,7 @@
     <table class="table align-middle mb-0">
         <thead><tr><th>Name</th><th>Discount</th><th>Shown in POS</th><th></th></tr></thead>
         <tbody>
-        @forelse ($presets->sortByDesc('id') as $p)
+        @forelse ($presets as $p)
             <tr>
                 <td class="fw-semibold">{{ $p->name }}</td>
                 <td>
@@ -73,5 +73,6 @@
         </tbody>
     </table>
     </div>
+    <div class="mt-3">{{ $presets->links() }}</div>
 </div></div>
 @endsection
