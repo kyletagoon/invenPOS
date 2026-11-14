@@ -1,0 +1,23 @@
+digraph Observer {
+ rankdir=TB; nodesep=.35; ranksep=.45;
+ node[shape=record,fontname="Arial",fontsize=12,margin=".12,.08"];
+ edge[fontname="Arial",fontsize=10];
+ Subject[label="{Subject interface: StockAlertSubject|+ attach(observer): void\l+ detach(observer): void\l+ notify(event): void\l}"];
+ Concrete[label="{Concrete Subject: StockAlertService|- observers: SplObjectStorage\l|+ check(product, old, new): void\l+ attach / detach / notify\l}"];
+ Observer[label="{Observer interface: StockAlertObserver|+ update(StockThresholdReached): void}"];
+ Email[label="{Concrete Observer: EmailStockAlertObserver|+ update(event): void\lUses StockAlertDelivery\l}"];
+ Log[label="{Concrete Observer: LogStockAlertObserver|+ update(event): void\lUses LoggerInterface\l}"];
+ Event[label="{Readonly event: StockThresholdReached|productId, kind\loldQuantity, newQuantity\litem snapshot\l}"];
+ Bridge[label="{Client: ProductStockObserver|+ updated(product): void}"];
+ Wiring[label="{Client: DomainServiceProvider|Constructs subject with tagged observers}"];
+ Concrete -> Subject[style=dashed,arrowhead=empty,label="implements"];
+ Bridge -> Concrete[label="calls check"];
+ Wiring -> Concrete[label="registers observers"];
+ Concrete -> Observer[arrowtail=odiamond,dir=both,label="holds list / calls update"];
+ Concrete -> Event[label="captures before deferred notification"];
+ Observer -> Email[style=invis];
+ Observer -> Log[style=invis];
+ Email -> Observer[style=dashed,arrowhead=empty,label="implements",constraint=false];
+ Log -> Observer[style=dashed,arrowhead=empty,label="implements",constraint=false];
+ {rank=same; Email; Log;}
+}
