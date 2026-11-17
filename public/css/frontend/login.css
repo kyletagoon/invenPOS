@@ -36,7 +36,8 @@
 .sc-login-skip:focus { top: 16px; }
 /* Login composition: balanced panels, a clear reading order, and consistent spacing. */
 .sc-login-page .sc-login-story { display: grid; grid-template-rows: auto 1fr auto; }
-.sc-login-page .sc-login-story .sc-brand { width: 180px; align-self: start; justify-self: start; }
+.sc-login-page .sc-login-story .sc-brand,
+.sc-welcome-page .sc-login-story .sc-brand { width: 92px; align-self: start; justify-self: start; }
 .sc-login-page .sc-login-intro { align-self: center; margin: 48px 0; }
 .sc-login-page .sc-login-intro h2 { font-size: clamp(36px, 5vw, 73px); margin-top: 20px; }
 .sc-login-page .sc-login-main { padding: 64px 40px; }
@@ -60,7 +61,6 @@
     .sc-login-main { padding: 48px 24px; align-items: start; }
     .sc-access-heading h1 { font-size: 36px; }
     .sc-login-page .sc-login-story { display: flex; }
-    .sc-login-page .sc-login-story .sc-brand { width: 136px; align-self: center; }
     .sc-login-page .sc-login-main { padding: 40px 24px; }
     .sc-login-page .sc-login-form { margin-bottom: 0; }
 }
