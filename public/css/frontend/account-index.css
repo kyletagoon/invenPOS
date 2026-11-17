@@ -1,0 +1,5 @@
+.av-swatch { width: 34px; height: 34px; cursor: pointer; border: 3px solid transparent;
+                 box-shadow: 0 0 0 1px rgba(128,128,128,.45); transition: transform .12s; }
+    .av-swatch:hover { transform: scale(1.08); }
+    .av-color:checked + .av-swatch { border-color: var(--bs-body-bg); box-shadow: 0 0 0 3px var(--bs-primary); }
+    .av-color:focus-visible + .av-swatch { box-shadow: 0 0 0 3px var(--bs-primary); }

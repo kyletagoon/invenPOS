@@ -45,7 +45,7 @@
                     @endif
                 </td>
                 @if ($isAdmin)
-                    <td class="text-end" style="min-width:300px">
+                    <td class="text-end view-min-width-300px" >
                         @if ($r->status === 'pending')
                             <form method="POST" action="{{ route('stock-requests.approve', $r) }}" class="d-inline">
                                 @csrf @method('PATCH')
@@ -53,7 +53,7 @@
                             </form>
                             <form data-unsaved="stock request rejection" method="POST" action="{{ route('stock-requests.reject', $r) }}" class="d-inline-flex gap-1">
                                 @csrf @method('PATCH')
-                                <input name="review_note" class="form-control form-control-sm" style="width:130px" placeholder="Note (optional)">
+                                <input name="review_note" class="form-control form-control-sm view-width-130px"  placeholder="Note (optional)">
                                 <button class="btn btn-sm btn-outline-danger">Reject</button>
                             </form>
                         @endif

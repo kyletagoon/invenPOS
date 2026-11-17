@@ -2,7 +2,7 @@
 @section('title', $category->exists ? 'Edit category' : 'Add category')
 
 @section('content')
-<div class="mx-auto" style="max-width:480px">
+<div class="mx-auto view-max-width-480px" >
     <h2>{{ $category->exists ? 'Edit category' : 'Add category' }}</h2>
 
     <form data-unsaved="category details" method="POST"

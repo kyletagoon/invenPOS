@@ -1,0 +1,11 @@
+.kpi .lbl { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6c757d; }
+    .kpi .val { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+    .kpi .sub { font-size: .82rem; color: #8a8f94; }
+    .nav-tabs .nav-link { color: #555; }
+    .nav-tabs .nav-link.active { font-weight: 600; color: #212529; }
+    .brk > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: .5rem 0; border-top: 1px solid #eee; }
+    .brk > div:first-child { border-top: 0; }
+    .brk > div.total { border-top: 2px solid #212529; margin-top: .25rem; padding-top: .75rem; font-size: 1.15rem; font-weight: 700; }
+    .brk .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    table.dc th, table.dc td { white-space: nowrap; }
+    table.dc td.note { white-space: normal; min-width: 160px; }

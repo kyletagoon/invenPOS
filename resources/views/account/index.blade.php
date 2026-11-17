@@ -12,7 +12,7 @@
     $initial = mb_strtoupper(mb_substr($user->name ?: $user->username, 0, 1));
 @endphp
 
-<div class="container py-4" style="max-width: 980px;">
+<div class="container py-4 view-max-width-980px" >
     <div class="mb-4">
         <div class="text-uppercase small text-body-secondary">Account</div>
         <h1 class="h3 mb-0">Account settings</h1>
@@ -35,10 +35,10 @@
                         {{-- Live preview --}}
                         <div class="text-center mb-4">
                             <div id="avPreview"
-                                 class="rounded-circle d-inline-flex align-items-center justify-content-center overflow-hidden text-white fw-semibold shadow-sm"
-                                 style="width:110px;height:110px;font-size:46px;background:{{ $color }};">
+                                 class="rounded-circle d-inline-flex align-items-center justify-content-center overflow-hidden text-white fw-semibold shadow-sm sc-avatar-preview"
+                                 style="--avatar-color:{{ $color }}">
                                 <span id="avInitial">{{ $initial }}</span>
-                                <img id="avImg" alt="" class="d-none" style="width:100%;height:100%;object-fit:cover;">
+                                <img id="avImg" alt="" class="d-none view-width-100-height-100-object-fit-cover" >
                             </div>
                             <div class="mt-2 fw-semibold">{{ $user->name }}</div>
                             <div class="small text-body-secondary">&#64;{{ $user->username }}</div>
@@ -59,7 +59,7 @@
                                 @foreach ($colors as $c)
                                     <label class="m-0" title="{{ $c }}">
                                         <input type="radio" class="btn-check av-color" name="avatar_color" value="{{ $c }}" @checked($color === $c)>
-                                        <span class="av-swatch d-block rounded-circle" style="background:{{ $c }};"></span>
+                                        <span class="av-swatch d-block rounded-circle" style="--avatar-color:{{ $c }}"></span>
                                     </label>
                                 @endforeach
                             </div>
@@ -164,60 +164,13 @@
     </div>
 </div>
 
-<style>
-    .av-swatch { width: 34px; height: 34px; cursor: pointer; border: 3px solid transparent;
-                 box-shadow: 0 0 0 1px rgba(128,128,128,.45); transition: transform .12s; }
-    .av-swatch:hover { transform: scale(1.08); }
-    .av-color:checked + .av-swatch { border-color: var(--bs-body-bg); box-shadow: 0 0 0 3px var(--bs-primary); }
-    .av-color:focus-visible + .av-swatch { box-shadow: 0 0 0 3px var(--bs-primary); }
-</style>
+<link rel="stylesheet" href="{{ asset('css/frontend/account-index.css') }}">
 
-<script>
-(function () {
-    var preview = document.getElementById('avPreview');
-    var initial = document.getElementById('avInitial');
-    var img     = document.getElementById('avImg');
-    var colorBox = document.getElementById('colorBox');
-    var photoBox = document.getElementById('photoBox');
-    var photoInput = document.getElementById('photoInput');
-    var remove = document.getElementById('removePhoto');
-    var currentPhoto = @json($photo);
-    var chosenPhoto = null; // a photo picked but not saved yet
-
-    function style() { return document.querySelector('input[name="avatar_style"]:checked').value; }
-    function color() { return document.querySelector('input[name="avatar_color"]:checked').value; }
-
-    function render() {
-        var s = style();
-        colorBox.classList.toggle('d-none', s !== 'initials');
-        photoBox.classList.toggle('d-none', s !== 'photo');
-
-        var src = chosenPhoto || ((remove && remove.checked) ? null : currentPhoto);
-        if (s === 'photo' && src) {
-            img.src = src;
-            img.classList.remove('d-none');
-            initial.classList.add('d-none');
-        } else {
-            img.classList.add('d-none');
-            initial.classList.remove('d-none');
-        }
-        preview.style.background = color();
-    }
-
-    document.querySelectorAll('input[name="avatar_style"], .av-color').forEach(function (el) {
-        el.addEventListener('change', render);
-    });
-    if (remove) remove.addEventListener('change', render);
-
-    photoInput.addEventListener('change', function () {
-        var f = photoInput.files && photoInput.files[0];
-        if (!f) { chosenPhoto = null; render(); return; }
-        var reader = new FileReader();
-        reader.onload = function (e) { chosenPhoto = e.target.result; render(); };
-        reader.readAsDataURL(f);
-    });
-
-    render();
-})();
-</script>
+@php
+$frontend_account = [
+    'currentPhoto' => $photo
+];
+@endphp
+<script type="application/json">@json($frontend_account)</script>
+<script src="{{ asset('js/frontend/account.js') }}"></script>
 @endsection

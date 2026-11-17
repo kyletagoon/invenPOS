@@ -5,40 +5,32 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 {{-- SESSION TIMEOUT & FETCH INTERCEPTOR --}}
-<script>
-    // --- 1. FETCH INTERCEPTOR (For AJAX / POS requests) ---
-    const originalFetch = window.fetch;
-    const loginDestination = new URL(@json(route('login')), window.location.href);
-    window.fetch = async function(...args) {
-        const response = await originalFetch.apply(this, args);
-        const finalUrl = response.redirected && response.url ? new URL(response.url) : null;
-        const redirectedToLogin = finalUrl && finalUrl.origin === loginDestination.origin && finalUrl.pathname === loginDestination.pathname;
-        if (response.status === 419 || response.status === 401 || redirectedToLogin) {
-            window.invenSessionExpired = true;
-            window.location.replace(loginDestination.href);
-            return new Promise(() => {});
-        }
-        return response;
-    };
-
-</script>
+@php
+$frontend_session = [
+    'loginUrl' => route('login')
+];
+@endphp
+<script type="application/json">@json($frontend_session)</script>
+<script src="{{ asset('js/frontend/session.js') }}"></script>
     @vite('resources/js/unsaved-changes.js')
     <title>@yield('title', 'InvenPOS') - InvenPOS</title>
     @auth
-    <script>
-        try {
-            var t = localStorage.getItem('invenpos_theme_{{ auth()->id() }}');
-            if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-bs-theme', t);
-        } catch (e) {}
-    </script>
+    @php
+$frontend_theme_init = [
+    'storageKey' => 'invenpos_theme_'.auth()->id()
+];
+@endphp
+<script type="application/json">@json($frontend_theme_init)</script>
+<script src="{{ asset('js/frontend/theme-init.js') }}"></script>
     @endauth
     <link href="{{ asset('vendor/bootstrap/5.3.3/bootstrap.min.css') }}" rel="stylesheet">
      @auth @include('partials.back-guard') @endauth
     <link rel="stylesheet" href="{{ asset('css/dark-fix.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/frontend/theme.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/frontend/view-utilities.css') }}">
 </head>
-<body class="bg-body-tertiary">
+<body class="sc-app" data-page="{{ request()->route()?->getName() }}">
 @php
-    // FIXED: Define the variable if it wasn't passed by the controller
     $lowStockCount = $lowStockCount ?? 0;
 
     $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
@@ -47,75 +39,32 @@
     $scanJs = public_path('js/invenscan.js');
     $scanVersion = file_exists($scanJs) ? filemtime($scanJs) : 1;
 
-    $navOn = fn (...$names) => request()->routeIs(...$names) ? 'active' : '';
-    $invAlerts = $lowStockCount + $pendingRequests;
 @endphp
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4" data-bs-theme="dark">
-    <div class="container">
-        <a class="navbar-brand" href="{{ route('dashboard') }}">InvenPOS</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-            <div class="navbar-nav me-auto">
-                <a class="nav-link {{ $navOn('dashboard') }}" href="{{ route('dashboard') }}">Dashboard</a>
-                <a class="nav-link {{ $navOn('pos.*') }}" href="{{ route('pos.index') }}">POS</a>
-                <a class="nav-link {{ $navOn('exchange.*') }}" href="{{ route('exchange.index') }}">Exchange</a>
-                <a class="nav-link {{ $navOn('receipts.*') }}" href="{{ route('receipts.index') }}">Receipts</a>
-
-                <div class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {{ $navOn('products.*', 'categories.*', 'low-stock.*', 'stock-requests.*', 'damaged.*') }}" href="#" data-bs-toggle="dropdown">
-                        Inventory @if ($invAlerts > 0)<span class="badge bg-danger">{{ $invAlerts }}</span>@endif
-                    </a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{{ route('products.index') }}">Products</a></li>
-                        <li><a class="dropdown-item" href="{{ route('categories.index') }}">Categories</a></li>
-                        <li><a class="dropdown-item" href="{{ route('low-stock.index') }}">
-                            Low stock @if ($lowStockCount > 0)<span class="badge bg-danger">{{ $lowStockCount }}</span>@endif
-                        </a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{{ route('stock-requests.index') }}">
-                            {{ $isAdminUser ? 'Stock approvals' : 'My stock requests' }}
-                            @if ($pendingRequests > 0)<span class="badge bg-warning text-dark">{{ $pendingRequests }}</span>@endif
-                        </a></li>
-                        <li><a class="dropdown-item" href="{{ route('damaged.index') }}">Damaged products</a></li>
-                    </ul>
-                </div>
-
-                <a class="nav-link {{ $navOn('activity.*') }}" href="{{ route('activity.index') }}">{{ $isAdminUser ? 'Activity' : 'My activity' }}</a>
-
-                @role('admin')
-                    <a class="nav-link {{ $navOn('reports.*') }}" href="{{ route('reports.index') }}">Reports</a>
-
-                    <div class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {{ $navOn('discounts.*', 'events.*', 'expenses.*', 'admin.*') }}" href="#" data-bs-toggle="dropdown">Manage</a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="{{ route('discounts.index') }}">Discount shortcuts</a></li>
-                            <li><a class="dropdown-item" href="{{ route('events.index') }}">Events</a></li>
-                            <li><a class="dropdown-item" href="{{ route('expenses.index') }}">Expenses</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="{{ route('admin.users.index') }}">Employees</a></li>
-                        </ul>
-                    </div>
-                @endrole
-            </div>
-
+<a class="sc-skip-link" href="#main-content">Skip to content</a>
+@auth @include('partials.frontend.sidebar') @endauth
+<div class="sc-workspace">
+<header class="sc-topbar d-print-none">
+    <div class="d-flex align-items-center gap-3">
+        @auth
+        <button type="button" class="btn btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Open navigation">☰</button>
+        @endauth
+        <div><div class="sc-eyebrow">Style Scout PH · InvenPOS</div><div class="sc-topbar-title">@yield('title', 'InvenPOS')</div></div>
+    </div>
+    <div class="sc-topbar-actions">
             @if ($showBell)
-            <button type="button" class="btn btn-outline-light btn-sm me-3" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm sc-remit" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button>
 
             <div class="dropdown me-3" id="bellWrap">
-                <button type="button" id="bellBtn" class="btn btn-dark position-relative rounded-circle p-0 d-flex align-items-center justify-content-center"
-                        style="width:40px;height:40px" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Notifications">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-                        <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zm.995-14.901a1 1 0 1 0-1.99 0A5.002 5.002 0 0 0 3 6c0 1.098-.5 6-2 7h14c-1.5-1-2-5.902-2-7 0-2.42-1.72-4.44-4.005-4.901z"/>
-                    </svg>
+                <button type="button" id="bellBtn" class="sc-bell position-relative"
+                        aria-label="Notifications" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Notifications">
+                    <img src="{{ asset('images/ui/bell.svg') }}" alt="">
                     <span id="bellBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
                 </button>
-                <div class="dropdown-menu dropdown-menu-end p-0 shadow" style="width:380px;max-width:92vw" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+                <div class="dropdown-menu dropdown-menu-end p-0 shadow sc-notification-menu" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
                     <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
                         <strong class="fs-6">Notifications</strong>
                     </div>
-                    <div id="bellList" style="max-height:420px;overflow-y:auto"></div>
+                    <div id="bellList" class="sc-notification-list"></div>
                     <a class="dropdown-item text-center text-primary py-2 border-top fw-semibold" href="{{ route('low-stock.index') }}">See all low stock</a>
                 </div>
             </div>
@@ -123,11 +72,11 @@
 
             @auth
             <div class="dropdown">
-                <button type="button" class="btn p-0 border-0 d-flex align-items-center gap-2 text-white" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
+                <button type="button" class="btn p-0 border-0 d-flex align-items-center gap-2 sc-account-button" data-bs-toggle="dropdown" aria-expanded="false" title="Account">
                     @include('partials.avatar', ['user' => auth()->user(), 'size' => 36])
-                    <span class="d-none d-lg-inline small">{{ auth()->user()->name }}</span>
+                    <span class="d-none d-sm-inline small sc-account-copy">{{ auth()->user()->name }}<small>{{ $isAdminUser ? 'Admin' : 'Staff' }}</small></span><img src="{{ asset('images/ui/down.svg') }}" alt="">
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:230px" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+                <ul class="dropdown-menu dropdown-menu-end shadow view-min-width-230px"  data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
                     <li class="px-3 py-2">
                         <div class="fw-semibold">{{ auth()->user()->name }}</div>
                         <div class="small text-muted">{{ '@' . auth()->user()->username }}</div>
@@ -135,6 +84,9 @@
                     <li><hr class="dropdown-divider"></li>
                     @if (! auth()->user()->must_change_password)
                         <li><a class="dropdown-item" href="{{ route('account.index') }}">Account settings</a></li>
+                        @if ($showBell)
+                            <li class="d-sm-none"><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button></li>
+                        @endif
                     @endif
                     <li><button type="button" class="dropdown-item" data-theme-toggle>Switch mode</button></li>
                     <li><hr class="dropdown-divider"></li>
@@ -147,12 +99,11 @@
                 </ul>
             </div>
             @endauth
-        </div>
     </div>
-</nav>
+</header>
 
 @include('partials.unsaved-warning')
-<main class="container pb-5">
+<main class="sc-main container-fluid" id="main-content" tabindex="-1">
     @if (session('cash_status'))
         <div class="alert alert-success alert-dismissible fade show">
             {{ session('cash_status') }}
@@ -162,6 +113,7 @@
     @includeWhen(auth()->check() && request()->routeIs('dashboard', 'pos.index', 'exchange.*'), 'partials.event-banner')
     @yield('content')
 </main>
+</div>
 
 @auth
 <div class="modal fade" id="scanModal" tabindex="-1" aria-hidden="true">
@@ -172,7 +124,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div id="scanLive" style="width:100%"></div>
+                <div id="scanLive"  class="view-width-100"></div>
                 <div id="scanTmp" class="d-none"></div>
                 <div id="scanErr" class="text-danger small mt-2"></div>
             </div>
@@ -198,101 +150,18 @@
 
 <script src="{{ asset('vendor/bootstrap/5.3.3/bootstrap.bundle.min.js') }}"></script>
 
-<script>
-(function () {
-    const box = document.getElementById('confirmModal');
-    const modal = bootstrap.Modal.getOrCreateInstance(box);
-    const title = document.getElementById('cfmTitle');
-    const text = document.getElementById('cfmText');
-    const ok = document.getElementById('cfmOk');
-    const cancel = document.getElementById('cfmCancel');
-    let action = null;
-
-    function open(message, o) {
-        title.textContent = o.title || 'Please confirm';
-        text.textContent = message;
-        ok.textContent = o.ok || 'Yes';
-        ok.className = 'btn px-4 ' + (o.btnClass || 'btn-danger');
-        cancel.textContent = o.cancel || 'Cancel';
-        cancel.className = 'btn btn-outline-secondary px-4';
-        cancel.onclick = typeof o.onCancel === 'function' ? o.onCancel : null;
-        cancel.classList.toggle('d-none', !!o.noCancel);
-        modal.show();
-    }
-
-    window.appConfirm = function (message, onOk, o) {
-        action = onOk || null;
-        open(message, o || {});
-    };
-
-    window.appAlert = function (message, heading) {
-        action = null;
-        open(message, { title: heading || 'Notice', ok: 'OK', btnClass: 'btn-dark', noCancel: true });
-    };
-
-    ok.addEventListener('click', function () {
-        const run = action;
-        action = null;
-        modal.hide();
-        if (run) run();
-    });
-
-    document.addEventListener('submit', function (e) {
-        const f = e.target;
-        const msg = f.dataset ? f.dataset.confirm : null;
-        if (!msg) return;
-        e.preventDefault();
-        window.appConfirm(msg, function () { if (window.UnsavedChanges) window.UnsavedChanges.commitForm(f); else f.submit(); }, {
-            ok: f.dataset.confirmOk,
-            btnClass: f.dataset.confirmClass,
-        });
-    }, true);
-})();
-</script>
+<script src="{{ asset('js/frontend/confirm.js') }}"></script>
 
 @auth
-<script>
-(function () {
-    const root = document.documentElement;
-    const buttons = document.querySelectorAll('[data-theme-toggle]');
-    const KEY = 'invenpos_theme_{{ auth()->id() }}';
-
-    function current() { return root.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light'; }
-    function label() {
-        const dark = current() === 'dark';
-        buttons.forEach(b => { b.textContent = dark ? 'Switch to light mode' : 'Switch to dark mode'; });
-        document.querySelectorAll('.dropdown-menu[data-bs-theme]').forEach(m => m.setAttribute('data-bs-theme', current()));
-    }
-    function apply(t) { root.setAttribute('data-bs-theme', t); label(); }
-    function remember(t) { try { localStorage.setItem(KEY, t); } catch (e) {} }
-
-    buttons.forEach(b => b.addEventListener('click', function () {
-        const next = current() === 'dark' ? 'light' : 'dark';
-        apply(next);
-        remember(next);
-        fetch('{{ route('account.theme') }}', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-            body: JSON.stringify({ theme: next }),
-        }).catch(function () {});
-    }));
-
-    window.addEventListener('storage', function (e) {
-        if (e.key === KEY && (e.newValue === 'dark' || e.newValue === 'light')) apply(e.newValue);
-    });
-    function check() {
-        try {
-            const t = localStorage.getItem(KEY);
-            if ((t === 'dark' || t === 'light') && t !== current()) apply(t);
-        } catch (e) {}
-    }
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
-    window.addEventListener('focus', check);
-    window.addEventListener('pageshow', check);
-    try { if (!localStorage.getItem(KEY)) remember(current()); } catch (e) {}
-    label();
-})();
-</script>
+@php
+$frontend_theme = [
+    'storageKey' => 'invenpos_theme_'.auth()->id(),
+    'themeUrl' => route('account.theme'),
+    'csrf' => csrf_token()
+];
+@endphp
+<script type="application/json">@json($frontend_theme)</script>
+<script src="{{ asset('js/frontend/theme.js') }}"></script>
 @endauth
 
 @auth
@@ -304,79 +173,15 @@
 @endif
 
 @if ($showBell)
-<script>
-(function () {
-    const URL_LIST = '{{ route('notifications.index') }}';
-    const URL_SEEN = '{{ route('notifications.seen') }}';
-    const CSRF = '{{ csrf_token() }}';
-    const wrap = document.getElementById('bellWrap');
-    const badge = document.getElementById('bellBadge');
-    const list = document.getElementById('bellList');
-
-    const ICONS = {
-        low:      { color: '#dc3545', glyph: '!' },
-        pending:  { color: '#f0ad00', glyph: '…' },
-        approved: { color: '#198754', glyph: '✓' },
-        rejected: { color: '#6c757d', glyph: '✕' },
-        event:    { color: '#6f42c1', glyph: '★' },
-        damaged:  { color: '#fd7e14', glyph: '⚠' },
-    };
-    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-    let data = { unread: 0, items: [] };
-
-    function setBadge(n) {
-        badge.textContent = n > 9 ? '9+' : n;
-        badge.classList.toggle('d-none', n < 1);
-    }
-
-    function render() {
-        if (!data.items.length) {
-            list.innerHTML = '<div class="text-center text-muted py-4">No notifications.</div>';
-            return;
-        }
-        list.innerHTML = data.items.map(i => {
-            const ic = ICONS[i.type] || ICONS.low;
-            
-            return `
-            <a href="${esc(i.url)}" class="dropdown-item py-3 border-bottom" style="display: grid; grid-template-columns: auto 1fr auto; gap: 15px; align-items: center; white-space: normal;">
-                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
-                      style="width: 38px; height: 38px; border: 2px solid ${ic.color}; color: ${ic.color}; font-size: 1.2rem; line-height: 1;">
-                    ${ic.glyph}
-                </div>
-                <div>
-                    <div class="fw-semibold ${i.unread ? 'text-dark' : 'text-secondary'}">${esc(i.title)}</div>
-                    <div class="text-muted mt-1" style="font-size: 0.8rem; line-height: 1.3;">${esc(i.body)}</div>
-                    <div class="text-muted mt-1" style="font-size: 0.7rem;">${esc(i.ago)}</div>
-                </div>
-                ${i.unread ? '<span class="rounded-circle bg-primary flex-shrink-0" style="width: 8px; height: 8px;"></span>' : '<span></span>'}
-            </a>`;
-        }).join('');
-    }
-
-    async function load() {
-        try {
-            const res = await fetch(URL_LIST, { headers: { Accept: 'application/json' } });
-            if (!res.ok) return;
-            data = await res.json();
-            setBadge(data.unread);
-            render();
-        } catch (e) {}
-    }
-
-    wrap.addEventListener('show.bs.dropdown', async () => {
-        render(); 
-        try {
-            await fetch(URL_SEEN, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
-            setBadge(0);
-        } catch (e) {}
-    });
-    wrap.addEventListener('hidden.bs.dropdown', load);
-
-    load();
-    setInterval(() => { if (!document.hidden) load(); }, 15000);
-})();
-</script>
+@php
+$frontend_notifications = [
+    'listUrl' => route('notifications.index'),
+    'seenUrl' => route('notifications.seen'),
+    'csrf' => csrf_token()
+];
+@endphp
+<script type="application/json">@json($frontend_notifications)</script>
+<script src="{{ asset('js/frontend/notifications.js') }}"></script>
 @endif
 
 @auth
@@ -384,5 +189,6 @@
 @endauth
 
 
+<script src="{{ asset('js/frontend/ui-actions.js') }}" defer></script>
 </body>
 </html>

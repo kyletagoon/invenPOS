@@ -27,7 +27,7 @@
             </div>
             <div class="modal-body">
                 @if ($expectedOpen !== null)
-                    <div class="rounded p-3 mb-3" style="background:#f4f1ea">
+                    <div class="rounded p-3 mb-3 view-background-f4f1ea" >
                         <div class="small text-muted">Expected cash in the drawer (yesterday's cash on hand)</div>
                         <div class="fs-4 fw-bold">₱{{ number_format($expectedOpen, 2) }}</div>
                     </div>
@@ -91,21 +91,10 @@
     </div>
 </div>
 
-<script>
-(function () {
-    const opening = document.getElementById('openingModal');
-    if (opening) {
-        opening.addEventListener('shown.bs.modal', () => {
-            const i = document.getElementById('openingAmount');
-            i.focus(); i.select();
-        });
-        new bootstrap.Modal(opening, { backdrop: 'static', keyboard: false }).show();
-    }
-
-    const remit = document.getElementById('remitModal');
-    remit.addEventListener('shown.bs.modal', () => document.getElementById('remitAmount').focus());
-    @if ($remitErr->any() && ! $needsOpening)
-        new bootstrap.Modal(remit).show();
-    @endif
-})();
-</script>
+@php
+$frontend_cash_drawer = [
+    'showRemitErrors' => (bool) ($remitErr->any() && ! $needsOpening)
+];
+@endphp
+<script type="application/json">@json($frontend_cash_drawer)</script>
+<script src="{{ asset('js/frontend/cash-drawer.js') }}"></script>

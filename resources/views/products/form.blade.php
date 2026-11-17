@@ -2,7 +2,7 @@
 @section('title', $product->exists ? 'Edit Product' : 'Add Product')
 
 @section('content')
-<div class="mx-auto" style="max-width:640px">
+<div class="mx-auto view-max-width-640px" >
     <h2>{{ $product->exists ? 'Edit Product' : 'Add Product' }}</h2>
 
     @if ($errors->any())
@@ -104,7 +104,7 @@
             <label class="form-label">Photo</label>
             <input type="file" name="image" accept="image/*" class="form-control">
             @if ($product->image_url)
-                <img src="{{ $product->image_url }}" class="mt-2 rounded" style="height:80px" alt="">
+                <img src="{{ $product->image_url }}" class="mt-2 rounded view-height-80px"  alt="">
             @endif
         </div>
 

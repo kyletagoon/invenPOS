@@ -2,24 +2,7 @@
 @section('title', 'Dashboard')
 
 @section('content')
-<style>
-    a.stat { display: block; text-decoration: none; color: inherit; }
-    a.stat .card { border: none; border-left: 4px solid var(--c, #B5483F); transition: box-shadow .15s, transform .15s; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
-    a.stat:hover .card { box-shadow: 0 4px 14px rgba(0,0,0,.12); transform: translateY(-2px); }
-    
-    .stat .ico { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-                 font-size: 0.8rem; font-weight: 700; color: #fff; background: var(--c, #B5483F); }
-                 
-    .stat .lbl { font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bs-secondary-color); }
-    .stat .val { font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 2px; }
-    .stat .sub { font-size: .75rem; color: var(--bs-secondary-color); margin-top: 4px; }
-    
-    /* Fixes the hover issue in Dark Mode */
-    a.lowrow { text-decoration: none; color: inherit; }
-    a.lowrow:hover { background: var(--bs-tertiary-bg); border-radius: 4px; }
-    
-    .stack .card { height: auto !important; }
-</style>
+<link rel="stylesheet" href="{{ asset('css/frontend/dashboard.css') }}">
 
 @php
     use Illuminate\Support\Str;
@@ -32,9 +15,9 @@
 {{-- Header --}}
 <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
     <div>
-        <div class="text-muted">{{ now('Asia/Manila')->format('l, F j, Y') }}</div>
-        <h2 class="mb-0">{{ $greet }}</h2>
-        <div class="text-muted">{{ auth()->user()->name }}</div>
+        <div class="sc-eyebrow">{{ now('Asia/Manila')->format('l, F j') }}</div>
+        <h2 class="mb-1">Welcome back, {{ auth()->user()->name }}.</h2>
+        <div class="text-muted">{{ $isAdmin ? "Here’s what’s happening at Style Scout today." : "Your sales, inventory, and checkout in one place." }}</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('pos.index') }}" class="btn btn-danger">New sale</a>
@@ -47,58 +30,71 @@
 </div>
 
 {{-- Number cards (all clickable) --}}
-<div class="row g-3 mb-4">
+<div class="sc-dashboard-stats {{ $isAdmin ? 'sc-dashboard-stats-admin' : 'sc-dashboard-stats-staff' }}">
 @if ($isAdmin)
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('receipts.index') }}" style="--c:#B5483F"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-sales" href="{{ route('receipts.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Sales today</span><span class="ico">₱</span></div>
         <div class="val">₱{{ number_format($today['total'], 2) }}</div>
         <div class="sub">{{ $today['transactions'] }} {{ Str::plural('transaction', $today['transactions']) }}</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('reports.index', ['from' => today()->format('Y-m-d'), 'to' => today()->format('Y-m-d')]) }}#cash" style="--c:#0f766e"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat view-c-0f766e" href="{{ route('reports.index', ['from' => today()->format('Y-m-d'), 'to' => today()->format('Y-m-d')]) }}#cash" ><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Cash on hand</span><span class="ico">◎</span></div>
         <div class="val">₱{{ number_format($cashToday['on_hand'], 2) }}</div>
         <div class="sub">Opened with ₱{{ number_format($cashToday['opening'], 2) }}</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('products.index') }}" style="--c:#198754"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-stock" href="{{ route('products.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Stock on hand</span><span class="ico">▤</span></div>
         <div class="val">{{ number_format($stockUnits) }}</div>
         <div class="sub">{{ Str::plural('Piece', $stockUnits) }} in total</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('low-stock.index') }}" style="--c:#f0ad00"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-warning" href="{{ route('low-stock.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Low stock</span><span class="ico">!</span></div>
         <div class="val">{{ $lowStockTotal }}</div>
         <div class="sub">{{ Str::plural('Product', $lowStockTotal) }} to restock</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('stock-requests.index') }}" style="--c:#6f42c1"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-damage" href="{{ route('damaged.index') }}"><div class="card h-100"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Damaged products</span><span class="ico">!</span></div>
+        <div class="val">Review</div>
+        <div class="sub">Record and review damage</div>
+    </div></div></a></div>
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-requests" href="{{ route('stock-requests.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Pending approvals</span><span class="ico">✓</span></div>
         <div class="val">{{ $pendingApprovals }}</div>
         <div class="sub">Stock {{ Str::plural('request', $pendingApprovals) }} waiting</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat" href="{{ route('expenses.index') }}" style="--c:#6c757d"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-expenses" href="{{ route('expenses.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Expenses today</span><span class="ico">−</span></div>
         <div class="val">₱{{ number_format($expensesToday, 2) }}</div>
         <div class="sub">Recorded today</div>
     </div></div></a></div>
 @else
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('receipts.index') }}" style="--c:#B5483F"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-sales" href="{{ route('receipts.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">My sales</span><span class="ico">₱</span></div>
         <div class="val">₱{{ number_format($mine['sales_total'], 2) }}</div>
         <div class="sub">{{ $mine['sales_count'] }} {{ Str::plural('sale', $mine['sales_count']) }} today</div>
     </div></div></a></div>
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('activity.index') }}" style="--c:#2f6fb3"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-pieces" href="{{ route('activity.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Pieces sold</span><span class="ico">#</span></div>
         <div class="val">{{ $mine['pieces_sold'] }}</div>
         <div class="sub">Sold today</div>
     </div></div></a></div>
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('stock-requests.index') }}" style="--c:#6f42c1"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-requests" href="{{ route('stock-requests.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">My requests</span><span class="ico">…</span></div>
         <div class="val">{{ $myPending }}</div>
         <div class="sub">Waiting for admin approval</div>
     </div></div></a></div>
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('low-stock.index') }}" style="--c:#f0ad00"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-warning" href="{{ route('low-stock.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Low stock</span><span class="ico">!</span></div>
         <div class="val">{{ $lowStockTotal }}</div>
         <div class="sub">{{ Str::plural('Product', $lowStockTotal) }} to restock</div>
+    </div></div></a></div>
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-stock" href="{{ route('products.index') }}"><div class="card h-100"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Stock on hand</span><span class="ico">▤</span></div>
+        <div class="val">{{ number_format($stockUnits) }}</div><div class="sub">Pieces in inventory</div>
+    </div></div></a></div>
+    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('pos.index') }}"><div class="card h-100"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">POS / Checkout</span><span class="ico">+</span></div>
+        <div class="val">Open</div><div class="sub">Start a new sale</div>
     </div></div></a></div>
 @endif
 </div>
@@ -129,7 +125,7 @@
                     <h5>Sales overview</h5>
                     <strong>₱{{ number_format($week['sum'], 2) }} <small class="text-muted">last 7 days</small></strong>
                 </div>
-                <canvas id="weekChart" height="110"></canvas>
+                <canvas id="weekChart" height="110" role="img" aria-label="Sales totals for the last seven days"></canvas>
             </div></div>
         </div>
         <div class="col-lg-4">{!! $lowPanel !!}</div>
@@ -147,7 +143,7 @@
                     <thead><tr><th>Name</th><th class="text-end">Sales</th><th class="text-end">Total</th><th class="text-end">Requests</th><th class="text-end">Voids</th><th class="text-end">Remitted</th></tr></thead>
                     <tbody>
                     @foreach ($team as $row)
-                        <tr style="cursor:pointer" onclick="window.location='{{ route('activity.index', ['user_id' => $row['user']->id]) }}'">
+                        <tr>
                             <td><a href="{{ route('activity.index', ['user_id' => $row['user']->id]) }}" class="text-decoration-none">{{ $row['user']->name }}</a></td>
                             <td class="text-end">{{ $row['s']['sales_count'] }}</td>
                             <td class="text-end">₱{{ number_format($row['s']['sales_total'], 2) }}</td>
@@ -230,47 +226,26 @@
     </div>
 @endif
 
-<script>
-    document.getElementById('dashScan').addEventListener('click', () => {
-        InvenScan.open('Scan a QR code', code => {
-            code = String(code || '').trim();
-
-            if (/^R-\d{6,}$/i.test(code)) {
-                window.appConfirm('Open receipt ' + code + ' or start an exchange?', () => {
-                    window.location = @json(route('receipts.index')) + '?period=all_time&q=' + encodeURIComponent(code);
-                }, {
-                    title: 'Receipt scanned', ok: 'View Receipt', btnClass: 'btn-primary', cancel: 'Process Exchange',
-                    onCancel: () => { window.location = @json(route('exchange.index')) + '?receipt=' + encodeURIComponent(code); }
-                });
-                return;
-            }
-            fetch(@json(route('products.lookup')) + '?q=' + encodeURIComponent(code), {headers: {Accept: 'application/json'}})
-                .then(async response => {
-                    const product = await response.json();
-                    if (!response.ok || product.error) throw new Error(product.error || 'Product not found.');
-                    window.location = @json(route('products.index')) + '?restock=' + product.id + '&q=' + encodeURIComponent(product.sku);
-                }).catch(error => appAlert(error.message, 'Scan failed'));
-        });
-    });
-</script>
+@php
+$frontend_dashboard = [
+    'receiptsUrl' => route('receipts.index'),
+    'exchangeUrl' => route('exchange.index'),
+    'lookupUrl' => route('products.lookup'),
+    'productsUrl' => route('products.index')
+];
+@endphp
+<script type="application/json">@json($frontend_dashboard)</script>
+<script src="{{ asset('js/frontend/dashboard.js') }}"></script>
 
 @if ($isAdmin)
 <script src="{{ asset('vendor/chartjs/4.4.3/chart.umd.js') }}"></script>
-<script>
-    new Chart(document.getElementById('weekChart'), {
-        type: 'line',
-        data: {
-            labels: @json($week['labels']),
-            datasets: [{
-                data: @json($week['totals']),
-                borderColor: '#B5483F',
-                backgroundColor: 'rgba(181,72,63,0.15)',
-                fill: true,
-                tension: 0.3,
-            }],
-        },
-        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
-    });
-</script>
+@php
+$frontend_dashboard_chart = [
+    'labels' => $week['labels'],
+    'totals' => $week['totals']
+];
+@endphp
+<script type="application/json">@json($frontend_dashboard_chart)</script>
+<script src="{{ asset('js/frontend/dashboard-chart.js') }}"></script>
 @endif
 @endsection

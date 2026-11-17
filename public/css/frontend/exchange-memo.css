@@ -1,0 +1,70 @@
+/* --- ON SCREEN STYLES --- */
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .memo-card {
+            background: white;
+            width: 100%;
+            max-width: 320px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        .memo-card { overflow-wrap:anywhere; }
+        .flex span:last-child { white-space:nowrap; }
+        .text-center { text-align: center; }
+        .fw-bold { font-weight: bold; }
+        .border-bottom { border-bottom: 1px dashed #555; padding-bottom: 8px; margin-bottom: 8px; }
+        .flex { display: flex; justify-content: space-between; margin-bottom: 4px; gap: 8px; }
+        .title { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+        .print-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+            background-color: #198754;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            border: none;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            /* Let the browser handle the page size, but set margins to 0 */
+            @page { margin: 0; }
+
+            body {
+                background: white;
+                padding: 0;
+                margin: 0;
+                display: flex;
+                justify-content: center; /* Centers the receipt on the paper */
+            }
+
+            .memo-card {
+                box-shadow: none;
+                border-radius: 0;
+                width: 48mm; /* Strict width for thermal printer */
+                padding: 2mm 1.5mm;
+                font-size: 10px;
+                margin: 0; /* No extra margins */
+                max-width: none;
+            }
+
+            .print-btn {
+                display: none;
+            }
+        }
