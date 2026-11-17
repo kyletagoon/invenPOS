@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/frontend/login.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/view-utilities.css') }}">
 </head>
-<body class="sc-login">
+<body class="sc-login{{ request()->routeIs('login') ? ' sc-login-page' : '' }}">
     <a class="sc-login-skip" href="#access-form">Skip to sign in</a>
     <div class="sc-login-layout">
         <aside class="sc-login-story" aria-label="Style Scout PH">

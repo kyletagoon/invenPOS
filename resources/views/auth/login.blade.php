@@ -2,7 +2,7 @@
     <div class="sc-access-heading">
         <p class="sc-login-eyebrow">Employee access</p>
         <h1>Welcome back</h1>
-        <p>Sign in with the username and PIN or password provided by your administrator.</p>
+        <p>Enter the username and PIN or password provided by your administrator.</p>
     </div>
     <x-auth-session-status class="mb-4" :status="session('status')" />
     @if(session('error'))
@@ -26,6 +26,7 @@
         </div>
         <label class="sc-remember" for="remember_me"><input id="remember_me" type="checkbox" name="remember"> Remember me</label>
         <button type="submit" class="sc-login-submit">Log in</button>
+        <p class="sc-login-account">Need an account? Ask your administrator.</p>
         <p class="sc-login-help">Forgot your PIN or password? Ask your store administrator to reset it.</p>
     </form>
     @vite('resources/js/login.js')

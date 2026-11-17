@@ -34,6 +34,23 @@
 .sc-login :focus-visible { outline: 3px solid #a94740; outline-offset: 3px; }
 .sc-login-skip { position: fixed; top: -80px; left: 16px; z-index: 2; padding: 12px; background: #fff; color: #292323; border-radius: 6px; }
 .sc-login-skip:focus { top: 16px; }
+/* Login composition: balanced panels, a clear reading order, and consistent spacing. */
+.sc-login-page .sc-login-story { display: grid; grid-template-rows: auto 1fr auto; }
+.sc-login-page .sc-login-story .sc-brand { width: 180px; align-self: start; justify-self: start; }
+.sc-login-page .sc-login-intro { align-self: center; margin: 48px 0; }
+.sc-login-page .sc-login-intro h2 { font-size: clamp(36px, 5vw, 73px); margin-top: 20px; }
+.sc-login-page .sc-login-main { padding: 64px 40px; }
+.sc-login-page .sc-login-form { max-width: 340px; margin-bottom: 8vh; }
+.sc-login-page .sc-access-heading { margin-bottom: 24px; }
+.sc-login-page .sc-access-heading .sc-login-eyebrow { margin-bottom: 16px; font-size: 11px; }
+.sc-login-page .sc-access-heading h1 { margin-bottom: 16px; }
+.sc-login-page .sc-access-heading > p:last-child { text-align: left; max-width: 288px; }
+.sc-login-page .sc-login-field { margin-bottom: 16px; }
+.sc-login-page .sc-login-field input { border-radius: 6px; }
+.sc-login-page .sc-remember { margin-bottom: 18px; }
+.sc-login-page .sc-login-submit { display: block; width: calc(100% - 24px); margin-inline: auto; border-radius: 7px; }
+.sc-login-account { margin: 16px 0 0; text-align: center; color: #514641; font-size: 13px; line-height: 1.6; }
+.sc-login-page .sc-login-help { margin: 24px auto 0; max-width: 312px; }
 @media (min-width: 1200px) { .sc-login-story { padding-top: 9vh; padding-bottom: 9vh; } }
 @media (max-width: 767.98px) {
     .sc-login-layout { grid-template-columns: 1fr; }
@@ -42,4 +59,8 @@
     .sc-login-intro, .sc-login-footer { display: none; }
     .sc-login-main { padding: 48px 24px; align-items: start; }
     .sc-access-heading h1 { font-size: 36px; }
+    .sc-login-page .sc-login-story { display: flex; }
+    .sc-login-page .sc-login-story .sc-brand { width: 136px; align-self: center; }
+    .sc-login-page .sc-login-main { padding: 40px 24px; }
+    .sc-login-page .sc-login-form { margin-bottom: 0; }
 }
