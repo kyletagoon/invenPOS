@@ -33,7 +33,7 @@
         @if ($logo && file_exists(public_path($logo)))
             <img src="{{ asset($logo) }}" alt="{{ config('store.name') }}" class="view-max-height-50px-max-width-100"><br>
         @else
-            <div class="sc-receipt-logo"><x-frontend.brand :show-product-name="false" /></div>
+            <div class="sc-receipt-logo"><x-frontend.brand /></div>
         @endif
         <strong  class="view-font-size-14px">{{ config('store.name') }}</strong><br>
         {{ config('store.address') }}<br>

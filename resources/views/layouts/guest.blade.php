@@ -12,8 +12,8 @@
 <body class="sc-login">
     <a class="sc-login-skip" href="#access-form">Skip to sign in</a>
     <div class="sc-login-layout">
-        <aside class="sc-login-story" aria-label="Style Scout InvenPOS">
-            <a href="{{ route('login') }}" class="sc-brand" aria-label="Style Scout PH InvenPOS home"><x-frontend.brand /></a>
+        <aside class="sc-login-story" aria-label="Style Scout PH">
+            <a href="{{ route('login') }}" class="sc-brand" aria-label="Style Scout PH home"><x-frontend.brand /></a>
             <div class="sc-login-intro">
                 <p class="sc-login-eyebrow">Retail management, refined</p>
                 <h2>Run your store<br>with clarity.</h2>
