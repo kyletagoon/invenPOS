@@ -3,6 +3,7 @@
 .sc-login { margin: 0; color: #292323; background: #fff; font-family: 'Inter', Arial, sans-serif; }
 .sc-login-layout { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; }
 .sc-login-story { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(32px, 5.4vw, 78px); color: #fff; background: linear-gradient(125deg, #211e1d, #2d2523 45%, #211d1c); }
+.sc-login-story .sc-brand { width: 240px; }
 .sc-login-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 600; color: #756c66; margin: 0 0 18px; }
 .sc-login-story .sc-login-eyebrow { color: #d2c6bf; }
 .sc-login-intro { margin: 64px 0; }
@@ -37,6 +38,7 @@
 @media (max-width: 767.98px) {
     .sc-login-layout { grid-template-columns: 1fr; }
     .sc-login-story { padding: 24px; }
+    .sc-login-story .sc-brand { width: 160px; }
     .sc-login-intro, .sc-login-footer { display: none; }
     .sc-login-main { padding: 48px 24px; align-items: start; }
     .sc-access-heading h1 { font-size: 36px; }
