@@ -1,4 +1,5 @@
 @import url('./fonts.css');
+@import url('./brand.css');
 
 /* Style Scout foundations: shared by all application screens. */
 :root {
@@ -82,11 +83,6 @@ body.sc-app { background: var(--sc-paper) !important; color: var(--sc-text); fon
 .sc-eyebrow { font-size: .6875rem; text-transform: uppercase; letter-spacing: .14em; font-weight: 600; color: var(--sc-muted); margin-bottom: 6px; }
 .sc-sidebar { --bs-offcanvas-width: 270px; background: var(--sc-ink) !important; color: #fff; display: flex; flex-direction: column; border-right: 1px solid #433d3d !important; }
 .sc-sidebar-top { display: flex; align-items: center; justify-content: space-between; padding: 24px 22px 20px; flex-shrink: 0; }
-.sc-brand { display: inline-flex; gap: 11px; align-items: center; text-decoration: none; color: #fff; }
-.sc-brand:hover { color: #fff; }
-.sc-brand-mark { display: inline-grid; place-items: center; width: 34px; height: 30px; border: 1px solid currentColor; font-size: 26px; line-height: 1; flex-shrink: 0; font-weight: 400; }
-.sc-brand-text { font-size: 15px; letter-spacing: .12em; white-space: nowrap; font-weight: 400; }
-.sc-brand-text small { display: block; font-size: 8px; letter-spacing: .25em; line-height: 1.6; }
 .sc-navigation { flex: 1; overflow-y: auto; padding: 8px 12px 20px; scrollbar-width: thin; scrollbar-color: #65534d transparent; }
 .sc-nav-link { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; border-radius: 8px; background: transparent; color: #c8c0bc; text-decoration: none; text-align: left; font-size: .9375rem; line-height: 1.5; min-height: 44px; margin-bottom: 3px; }
 .sc-nav-link > img { flex: 0 0 auto; }

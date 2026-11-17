@@ -1,11 +1,8 @@
 @import url('./fonts.css');
+@import url('./brand.css');
 .sc-login { margin: 0; color: #292323; background: #fff; font-family: 'Inter', Arial, sans-serif; }
 .sc-login-layout { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; }
 .sc-login-story { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(32px, 5.4vw, 78px); color: #fff; background: linear-gradient(125deg, #211e1d, #2d2523 45%, #211d1c); }
-.sc-brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: #fff; align-self: flex-start; }
-.sc-brand-mark { display: inline-grid; place-items: center; width: 34px; height: 30px; border: 1px solid currentColor; font-size: 26px; line-height: 1; }
-.sc-brand-text { font-size: 16px; letter-spacing: .12em; white-space: nowrap; }
-.sc-brand-text small { display: block; font-size: 8px; letter-spacing: .25em; }
 .sc-login-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .13em; font-weight: 600; color: #756c66; margin: 0 0 18px; }
 .sc-login-story .sc-login-eyebrow { color: #d2c6bf; }
 .sc-login-intro { margin: 64px 0; }

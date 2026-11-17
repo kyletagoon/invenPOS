@@ -13,6 +13,7 @@
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/unsaved-changes.js'])
+        <link rel="stylesheet" href="{{ asset('css/frontend/brand.css') }}">
     </head>
     <body class="font-sans antialiased">
         @include('partials.unsaved-warning')
