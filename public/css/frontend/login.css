@@ -52,6 +52,10 @@
 .sc-login-page .sc-login-submit { display: block; width: calc(100% - 24px); margin-inline: auto; border-radius: 7px; }
 .sc-login-account { margin: 16px 0 0; text-align: center; color: #514641; font-size: 13px; line-height: 1.6; }
 .sc-login-page .sc-login-help { margin: 24px auto 0; max-width: 312px; }
+@media (min-width: 768px) {
+    .sc-login-page .sc-login-intro,
+    .sc-welcome-page .sc-login-intro { transform: translateY(-32px); }
+}
 @media (min-width: 1200px) { .sc-login-story { padding-top: 9vh; padding-bottom: 9vh; } }
 @media (max-width: 767.98px) {
     .sc-login-layout { grid-template-columns: 1fr; }
