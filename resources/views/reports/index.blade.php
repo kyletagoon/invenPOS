@@ -336,24 +336,58 @@
 
 @include('reports._exchanges')
 
-{{-- Count window: asks for the counted cash before exporting --}}
+@error('actual_stock')
+    <div class="alert alert-danger">{{ $message }}</div>
+@enderror
+@error('actual_stock.*')
+    <div class="alert alert-danger">Enter a whole number of zero or more for every product.</div>
+@enderror
 @php
     $expectedDrawer = round($cash['opening'] + $cash['sales'] - $cash['expenses'], 2);
 @endphp
 <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable {{ $countStock ? 'modal-lg' : '' }}">
+        <form method="POST" action="{{ route('reports.daily-sheet.counted') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
+            @csrf
             <input type="hidden" name="period" value="{{ $period }}">
             <input type="hidden" name="from" value="{{ $from->format('Y-m-d') }}">
             <input type="hidden" name="to" value="{{ $to->format('Y-m-d') }}">
             <div class="modal-header border-0 pb-0">
                 <div>
-                    <h5 class="modal-title mb-0">Count the cash on hand</h5>
+                    <h5 class="modal-title mb-0" id="exportCountTitle">{{ $countStock ? 'Count actual stock' : 'Count the cash on hand' }}</h5>
                     <div class="small text-muted">For {{ $cash['date']->format('M d, Y') }} (last day of the report)</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
+            @if ($countStock)
+                <div class="modal-body" id="exportStockStep">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th scope="col">Product</th><th scope="col">Total Stock</th><th scope="col">Actual Stock</th></tr></thead>
+                            <tbody>
+                                @forelse ($stockProducts as $product)
+                                    <tr>
+                                        <th scope="row">{{ $product->p_name }}</th>
+                                        <td>{{ $product->ending_stock }}</td>
+                                        <td>
+                                            <input type="number" class="form-control" name="actual_stock[{{ $product->id }}]"
+                                                   aria-label="Actual stock for {{ $product->p_name }}" min="0" max="2147483647"
+                                                   step="1" inputmode="numeric" required>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="3">No products to count.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0" id="exportStockActions">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="exportStockContinue">Continue</button>
+                </div>
+            @endif
+            <div class="modal-body {{ $countStock ? 'd-none' : '' }}" id="exportCashStep">
                 <div class="border rounded p-3 mb-3 bg-light">
                     <div class="d-flex justify-content-between">
                         <span>Opening balance</span><span>₱{{ number_format($cash['opening'], 2) }}</span>
@@ -370,19 +404,29 @@
                     <div class="small text-muted mt-1">Before remittance.</div>
                 </div>
 
-                <label class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
+                <label for="exCounted" class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
                 <div class="input-group input-group-lg">
                     <span class="input-group-text">₱</span>
-                    <input type="number" name="counted" id="exCounted" min="0" step="0.01" class="form-control text-center" placeholder="0.00" required>
+                    <input type="number" name="counted" id="exCounted" min="0" max="99999999" step="0.01" class="form-control text-center" placeholder="0.00" required @if ($countStock) disabled @endif>
                 </div>
                 <div id="exResult" class="mt-3 text-center view-min-height-3rem" ></div>
             </div>
-            <div class="modal-footer border-0 pt-0 d-flex">
-                <a class="small me-auto" href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <div class="alert alert-danger mx-3 mb-2 d-none" id="exportError" role="alert"></div>
+            <div class="modal-footer border-0 pt-0 {{ $countStock ? 'd-none' : '' }}" id="exportCashActions">
+                @if ($countStock)
+                    <button type="button" class="btn btn-outline-secondary" id="exportStockBack">Back</button>
+                @else
+                    <a class="small me-auto" id="exportSkipCount" href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                @endif
                 <button type="submit" class="btn btn-success px-4">Export</button>
             </div>
         </form>
+    </div>
+</div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast text-bg-success border-0" id="exportSuccess" role="status" aria-live="polite" aria-atomic="true">
+        <div class="toast-body">Report exported successfully.</div>
     </div>
 </div>
 @php

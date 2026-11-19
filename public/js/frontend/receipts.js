@@ -13,20 +13,3 @@ document.getElementById('rcScan').addEventListener('click', () => {
         document.getElementById('voidForm').action = `/pos/void/${saleId}`;
         bootstrap.Modal.getOrCreateInstance(document.getElementById('voidModal')).show();
     }
-
-    function printSilently(url) {
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'absolute';
-        iframe.style.width = '0px';
-        iframe.style.height = '0px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        document.body.appendChild(iframe);
-        iframe.onload = function() {
-            setTimeout(() => {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-                setTimeout(() => document.body.removeChild(iframe), 2000);
-            }, 500);
-        };
-    }

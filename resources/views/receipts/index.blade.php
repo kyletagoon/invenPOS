@@ -111,7 +111,7 @@
             </td>
             <td class="text-end">
                 <div class="d-flex justify-content-end gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" data-action="print-silently" data-url="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">Print</button>
+                    <a class="btn btn-sm btn-outline-secondary py-1 px-2" href="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">View Receipt</a>
                     
                     @if($isAdmin && $s->status === 'completed')
                         <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" data-action="void-sale" data-sale-id="{{ $s->id }}" data-receipt="{{ $s->receipt_no }}">Void</button>
