@@ -19,7 +19,7 @@
         'stock' => ['Stock', 'primary'],
         'damaged' => ['Damaged', 'warning'], 
         'expense' => ['Expense', 'secondary'],
-        'exchange' => ['Exchange', 'info'], // ADDED
+        'exchange' => ['Exchange', 'exchange'],
     ];
 @endphp
 
@@ -109,7 +109,7 @@
                         <span>{{ $e['title'] }}</span>
                         
                         @if(!empty($e['url']) && $e['type'] === 'exchange')
-                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-info py-0 px-2 view-font-size-0-75rem" >
+                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-exchange d-inline-flex align-items-center justify-content-center px-2 view-font-size-0-75rem" >
                                  View Exchange
                             </a>
                         @endif
