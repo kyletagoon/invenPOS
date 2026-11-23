@@ -233,7 +233,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">Add Stock</button>
+                <button type="submit" class="btn btn-primary">{{ auth()->user()->hasRole('admin') ? 'Add Stock' : 'Request Stock' }}</button>
             </div>
         </form>
     </div>

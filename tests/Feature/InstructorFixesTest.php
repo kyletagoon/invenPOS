@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
+use App\Models\StockRequest;
 use App\Models\User;
 use App\Services\ActivityService;
 use App\Services\DailySheetExport;
@@ -136,11 +137,45 @@ class InstructorFixesTest extends TestCase
         $this->assertSame(10, $p->fresh()->p_quantity);
     }
 
+    public function test_staff_restock_changes_quantity_only_after_admin_approval(): void
+    {
+        $staff = $this->user('cashier');
+        $admin = $this->user();
+        $product = $this->product();
+        $note = str_repeat('a', 255);
+
+        $this->actingAs($staff)->post(route('products.add-stock', $product), [
+            'quantity' => 3, 'notes' => $note,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $pending = StockRequest::sole();
+        $this->assertSame(StockRequest::PENDING, $pending->status);
+        $this->assertEquals($staff->id, $pending->requested_by);
+        $this->assertSame($note, $pending->reason);
+        $this->assertSame(10, $product->fresh()->p_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->patch(route('stock-requests.approve', $pending))->assertForbidden();
+
+        $this->actingAs($admin)->get(route('stock-requests.index'))->assertOk()->assertSee($product->p_name);
+        $this->patch(route('stock-requests.approve', $pending))->assertSessionHas('status');
+        $this->patch(route('stock-requests.approve', $pending))->assertSessionHas('error');
+
+        $this->assertSame(StockRequest::APPROVED, $pending->fresh()->status);
+        $this->assertSame(13, $product->fresh()->p_quantity);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame(255, mb_strlen(StockMovement::sole()->notes));
+    }
+
     public function test_employee_forms_save_but_cannot_override_admin_prices(): void
     {
         $u = $this->user('cashier');
         $p = $this->product();
         $this->actingAs($u)->post('/products', ['p_name' => 'New', 'selling_price' => 100, 'p_quantity' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
+        $created = Product::where('p_name', 'New')->sole();
+        $this->assertSame(0, $created->p_quantity);
+        $this->assertDatabaseHas('stock_requests', [
+            'product_id' => $created->id, 'requested_by' => $u->id, 'quantity_change' => 1, 'status' => StockRequest::PENDING,
+        ]);
         $this->put('/products/'.$p->id, ['p_name' => $p->p_name, 'cost_price' => 1, 'selling_price' => 1, 'reorder_level' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('100.00', $p->fresh()->selling_price);
         $this->assertSame('20.00', $p->fresh()->cost_price);
