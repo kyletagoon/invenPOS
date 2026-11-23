@@ -21,19 +21,13 @@
 @endphp
 
 <div class="receipt bg-white" style="--receipt-width: {{ $width }}mm">
-    @if ($isCopy)
-        <div class="center">
-            <strong>*** REPRINT / COPY ***</strong><br>
-            <small>Printed {{ now()->format('d/m/Y h:i a') }}</small>
-        </div>
-        <div class="sep"></div>
-    @endif
-
     <div class="center">
         @if ($logo && file_exists(public_path($logo)))
             <img src="{{ asset($logo) }}" alt="{{ config('store.name') }}" class="view-max-height-50px-max-width-100"><br>
         @else
-            <div class="sc-receipt-logo"><x-frontend.brand /></div>
+            <div class="sc-receipt-logo d-print-none"><x-frontend.brand /></div>
+            <img src="{{ asset('images/branding/style-scout-ph-receipt.png') }}"
+                 alt="Style Scout PH" width="64" height="35" class="d-none d-print-block mx-auto mb-2">
         @endif
         <strong  class="view-font-size-14px">{{ config('store.name') }}</strong><br>
         {{ config('store.address') }}<br>
@@ -100,21 +94,11 @@
 
     <div class="sep"></div>
     <div class="center">
-        {!! $qr->svg($sale->receipt_no, 130) !!}<br>
+        {!! $qr->svg($sale->receipt_no, 90) !!}<br>
         <small>Scan for exchange</small>
     </div>
 
     <div class="sep"></div>
-    <div  class="view-font-size-8px">
-        <strong>EXCHANGE POLICY</strong><br>
-        - Exchange for the same or higher total replacement value. No refunds or unused credit.<br>
-        - Return credit is based on the original amount paid after discounts. Current prices apply to all replacements.<br>
-        - Different items and quantities are allowed. Pay any difference in value.<br>
-        - Quantities cannot exceed the original purchase less previous exchanges.<br>
-        - Within {{ config('store.exchange_hours', 24) }} hours.<br>
-        - Keep this receipt.
-    </div>
-
     <div class="center mt-2 view-font-size-9px" >
         {{ config('store.footer') }}
     </div>
