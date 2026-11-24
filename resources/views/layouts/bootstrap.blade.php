@@ -36,18 +36,19 @@ $frontend_theme_init = [
     $isAdminUser = auth()->check() && auth()->user()->hasRole('admin');
     $pendingRequests = $isAdminUser ? \App\Models\StockRequest::where('status', 'pending')->count() : 0;
     $showBell = auth()->check() && ! auth()->user()->must_change_password;
+    $showSidebar = auth()->check() && ! request()->routeIs('account.password.edit');
     $scanJs = public_path('js/invenscan.js');
     $scanVersion = file_exists($scanJs) ? filemtime($scanJs) : 1;
 
 @endphp
 <a class="sc-skip-link" href="#main-content">Skip to content</a>
-@auth @include('partials.frontend.sidebar') @endauth
+@if ($showSidebar) @include('partials.frontend.sidebar') @endif
 <div class="sc-workspace">
 <header class="sc-topbar d-print-none">
     <div class="d-flex align-items-center gap-3">
-        @auth
+        @if ($showSidebar)
         <button type="button" class="btn btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Open navigation">☰</button>
-        @endauth
+        @endif
         <div><div class="sc-eyebrow">Style Scout PH · InvenPOS</div><div class="sc-topbar-title">@yield('title', 'InvenPOS')</div></div>
     </div>
     <div class="sc-topbar-actions">
