@@ -189,7 +189,7 @@
             </div>
 
             <div id="bills" class="row g-2 mt-2"></div>
-            <button type="button" id="payExact" class="btn bill-btn w-100 mt-2 shadow-sm">EXACT AMOUNT</button>
+            <button type="button" id="payExact" class="btn bill-btn w-100 mt-4 shadow-sm">EXACT AMOUNT</button>
 
             <div class="d-flex justify-content-between align-items-center mt-4 p-3 bg-light rounded">
                 <span class="fs-5 fw-bold" id="payLabel">Remaining</span><strong class="fs-3 fw-bold" id="payDiff">₱0.00</strong>
