@@ -68,6 +68,10 @@ body.sc-app { background: var(--sc-paper) !important; color: var(--sc-text); fon
 .sc-app .btn-outline-primary { --bs-btn-color: var(--bs-link-color); --bs-btn-border-color: var(--sc-accent); --bs-btn-hover-bg: var(--sc-accent); --bs-btn-hover-border-color: var(--sc-accent); }
 .sc-app .btn-outline-dark, .sc-app .btn-outline-secondary { --bs-btn-color: var(--sc-text); --bs-btn-border-color: var(--sc-line); --bs-btn-hover-bg: var(--sc-ink); --bs-btn-hover-border-color: var(--sc-ink); }
 .sc-app .form-control, .sc-app .form-select, .sc-app .input-group-text { border-color: var(--sc-line); border-radius: 8px; min-height: 42px; font-size: .875rem; }
+/* Give editable fields a visible boundary on light cards. */
+[data-bs-theme='light'] .sc-app .form-control:not(:focus):not(:disabled):not([readonly]):not(.is-invalid):not(.is-valid),
+[data-bs-theme='light'] .sc-app .form-select:not(:focus):not(:disabled):not(.is-invalid):not(.is-valid),
+[data-bs-theme='light'] .sc-app .input-group-text { border-color: #8f827a; }
 .sc-app .input-group > .form-control { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .sc-app .form-label { font-size: .8125rem; font-weight: 600; margin-bottom: 6px; }
 .sc-app .form-control:focus, .sc-app .form-select:focus { border-color: var(--sc-accent); box-shadow: 0 0 0 3px #a9474020; }
