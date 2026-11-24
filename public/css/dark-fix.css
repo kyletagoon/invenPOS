@@ -71,3 +71,6 @@
 }
 [data-bs-theme="dark"] .modal-content { border: 1px solid var(--bs-border-color); }
 [data-bs-theme="dark"] .modal-content .text-muted { color: var(--bs-secondary-color) !important; }
+
+/* The expected-cash panel now uses a class rather than an inline background. */
+[data-bs-theme="dark"] .view-background-f4f1ea { background: var(--bs-tertiary-bg); color: var(--bs-body-color); }

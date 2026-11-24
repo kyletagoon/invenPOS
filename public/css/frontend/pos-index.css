@@ -29,10 +29,11 @@
 .sc-product-stock { color: var(--sc-muted); font-size: .6875rem; }
 .sc-product-price { font-size: .8125rem; font-weight: 600; }
 .sc-product-price s { color: var(--sc-muted); font-weight: 400; }
-.sc-product-add { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; color: var(--sc-accent); border: 1px solid var(--sc-line); border-radius: 50%; font-size: 23px; font-weight: 400; line-height: 1; }
+.sc-product-add { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; color: var(--sc-accent-text); border: 1px solid var(--sc-line); border-radius: 50%; font-size: 23px; font-weight: 400; line-height: 1; }
 .sc-pos-grid { min-height: 180px; }
 .sc-app #chips { gap: 8px !important; }
 .sc-app #chips .btn { min-height: 34px; padding: 6px 14px; font-size: .6875rem; font-weight: 500; }
-.sc-app #chips .btn-danger { background: var(--sc-accent-soft); color: var(--sc-accent); border-color: var(--sc-accent); }
+.sc-app #chips .btn-danger { background: var(--sc-accent-soft); color: var(--sc-accent-text); border-color: var(--sc-accent-text); }
+[data-bs-theme='dark'] .sc-app #payDue { color: var(--sc-accent-text); }
 .sc-app #charge { min-height: 54px; margin-top: 22px !important; }
 .sc-app #total { font-size: 2rem !important; }

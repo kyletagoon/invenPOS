@@ -1,4 +1,4 @@
-.kpi .lbl { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6c757d; }
+.kpi .lbl { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--sc-muted); }
     .kpi .val { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
     .kpi .sub { font-size: .82rem; color: #8a8f94; }
     .nav-tabs .nav-link { color: #555; }

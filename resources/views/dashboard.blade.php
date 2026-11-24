@@ -245,6 +245,7 @@ $frontend_dashboard_chart = [
     'totals' => $week['totals']
 ];
 @endphp
+<script src="{{ asset('js/frontend/chart-theme.js') }}"></script>
 <script type="application/json">@json($frontend_dashboard_chart)</script>
 <script src="{{ asset('js/frontend/dashboard-chart.js') }}"></script>
 @endif

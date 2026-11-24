@@ -400,6 +400,7 @@ $frontend_reports_chart = [
     'totals' => $daily->sortBy('day')->pluck('total')
 ];
 @endphp
+<script src="{{ asset('js/frontend/chart-theme.js') }}"></script>
 <script type="application/json">@json($frontend_reports_chart)</script>
 <script src="{{ asset('js/frontend/reports-chart.js') }}"></script>
 @endsection

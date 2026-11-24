@@ -1,6 +1,6 @@
 const frontend_reports_chart = JSON.parse(document.currentScript.previousElementSibling.textContent);
 
-    new Chart(document.getElementById('rangeChart'), {
+    const reportsChart = new Chart(document.getElementById('rangeChart'), {
         type: 'line',
         data: {
             // FIX APPLIED HERE: Sorting by date so it reads Left (oldest) to Right (newest)
@@ -15,6 +15,7 @@ const frontend_reports_chart = JSON.parse(document.currentScript.previousElement
         },
         options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
     });
+    window.applyFrontendChartTheme(reportsChart);
 
     window.addEventListener('DOMContentLoaded', () => {
         const KEY = 'reportsTab';

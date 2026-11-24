@@ -1,6 +1,6 @@
 const frontend_dashboard_chart = JSON.parse(document.currentScript.previousElementSibling.textContent);
 
-    new Chart(document.getElementById('weekChart'), {
+    const dashboardChart = new Chart(document.getElementById('weekChart'), {
         type: 'line',
         data: {
             labels: frontend_dashboard_chart.labels,
@@ -14,3 +14,4 @@ const frontend_dashboard_chart = JSON.parse(document.currentScript.previousEleme
         },
         options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
     });
+    window.applyFrontendChartTheme(dashboardChart);
