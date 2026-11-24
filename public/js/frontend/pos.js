@@ -328,13 +328,17 @@ el('reviewGo').addEventListener('click', () => {
 
 function dueNow() { return r2(Math.max(0, totals().total - pay.lines.reduce((s, l) => s + l.amount, 0))); }
 function payFail(msg) { el('payError').textContent = msg; }
+function paymentNotice(msg) { el('paySplitStatus').textContent = msg; }
 
 function renderPay() {
   el('payDue').textContent = '₱' + dueNow().toFixed(2);
+  el('payOrderTotal').textContent = '₱' + totals().total.toFixed(2);
+  el('payAddedTotal').textContent = '₱' + pay.lines.reduce((sum, line) => sum + line.amount, 0).toFixed(2);
   el('payLines').innerHTML = pay.lines.map((l, i) => `
-    <div class="d-flex justify-content-between small border-bottom py-1">
-      <span>${METHODS[l.method]}${l.method === 'other' && l.other ? ': ' + esc(l.other) : ''}${l.ref ? ' (' + esc(l.ref) + ')' : ''}</span>
-      <span>₱${l.amount.toFixed(2)} <a href="#" class="text-danger ms-2 fw-bold" onclick="removeLine(${i});return false">X</a></span>
+    <div class="sc-payment-line">
+      <div class="sc-payment-copy"><strong>${METHODS[l.method]}${l.method === 'other' && l.other ? ': ' + esc(l.other) : ''}</strong>${l.ref ? `<small class="text-muted">Reference: ${esc(l.ref)}</small>` : ''}</div>
+      <strong class="sc-payment-amount">₱${l.amount.toFixed(2)}</strong>
+      <button type="button" class="btn btn-sm btn-outline-danger sc-payment-remove" aria-label="Remove ${METHODS[l.method]} payment of ₱${l.amount.toFixed(2)}" onclick="removeLine(${i})">Remove</button>
     </div>`).join('');
 
   el('methodBar').innerHTML = Object.entries(METHODS).map(([v, label]) =>
@@ -384,7 +388,11 @@ function setPayMethod(m) {
 }
 
 function addBill(b) { pay.amount = r2(b).toFixed(2); el('payAmount').value = pay.amount; window.PaymentReceipt?.invalidate(); payFail(''); renderDiff(); }
-function removeLine(i) { pay.lines.splice(i, 1); renderPay(); renderDiff(); }
+function removeLine(i) {
+  pay.lines.splice(i, 1); renderPay(); renderDiff();
+  paymentNotice('Payment removed. Remaining balance: ₱' + dueNow().toFixed(2) + '.');
+  el('payAmount').focus();
+}
 
 el('bills').innerHTML = BILLS.map(b => `<div class="col-4"><button type="button" class="bill-btn w-100 shadow-sm" onclick="addBill(${b})">${b}</button></div>`).join('');
 
@@ -399,6 +407,7 @@ function openPay() {
   el('error').classList.add('d-none');
   if (!cart.length) return;
   pay = { lines: [], method: 'cash', amount: '', ref: '', other: '' };
+  paymentNotice('');
   el('payAmount').value = ''; el('payRef').value = ''; el('payOther').value = '';
   payFail(''); renderPay(); renderDiff();
   bootstrap.Modal.getOrCreateInstance(el('payModal')).show();
@@ -432,6 +441,7 @@ el('splitBtn').addEventListener('click', () => {
   pay.amount = ''; pay.ref = ''; pay.other = '';
   el('payAmount').value = ''; el('payRef').value = ''; el('payOther').value = '';
   payFail(''); renderPay(); renderDiff();
+  paymentNotice('₱' + amt.toFixed(2) + ' ' + METHODS[pay.method] + ' payment added. Select a payment method for the remaining ₱' + dueNow().toFixed(2) + '.');
 });
 
 el('proceed').addEventListener('click', async () => {

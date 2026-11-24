@@ -154,11 +154,17 @@
         </div>
         <div class="modal-body">
             <div class="text-center mb-3">
-                <div class="small fw-bold text-muted text-uppercase">Amount Payable</div>
+                <div class="small fw-bold text-muted text-uppercase">Remaining balance</div>
                 <div class="display-4 fw-bold view-color-b5483f"  id="payDue">₱0.00</div>
             </div>
 
+            <dl class="sc-payment-summary">
+                <div><dt>Order total</dt><dd id="payOrderTotal">₱0.00</dd></div>
+                <div><dt>Payments added</dt><dd id="payAddedTotal">₱0.00</dd></div>
+            </dl>
+
             <div id="payLines" class="mb-3"></div>
+            <p id="paySplitStatus" class="sc-payment-status" role="status" aria-live="polite" aria-atomic="true"></p>
             <div id="methodBar" class="d-flex flex-wrap gap-2 mb-3"></div>
 
             <label for="payAmount" class="small fw-bold text-uppercase">Amount received</label>
