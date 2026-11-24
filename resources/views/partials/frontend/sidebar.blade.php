@@ -26,7 +26,6 @@
                 <x-frontend.nav-link :href="route('events.index')" :active="request()->routeIs('events.*')" icon="menu-events">Store events</x-frontend.nav-link>
             @endrole
             <x-frontend.nav-link :href="route('activity.index')" :active="request()->routeIs('activity.*')" icon="menu-activity">{{ $isAdminUser ? 'Activity' : 'My activity' }}</x-frontend.nav-link>
-            <x-frontend.nav-link :href="route('account.index')" :active="request()->routeIs('account.*')" icon="menu-account">Account settings</x-frontend.nav-link>
         @endif
     </nav>
     <div class="sc-sidebar-footer">
