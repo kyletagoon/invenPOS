@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DamagedItem;
 use App\Models\Exchange;
 use App\Models\Expense;
+use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockMovement;
@@ -125,7 +126,7 @@ class ActivityService
     {
         $range = [$from, $to];
         $events = collect();
-        $cap = fn ($q) => $limit ? $q->latest('created_at')->limit($limit) : $q;
+        $cap = fn ($q, $time = 'created_at') => $limit ? $q->latest($time)->limit($limit) : $q;
 
         $sales = $cap(
             Sale::whereIn('user_id', $ids)->where('status', Sale::STATUS_COMPLETED)->whereBetween('created_at', $range)->with('items')
@@ -269,6 +270,19 @@ class ActivityService
                 'title' => 'Recorded expense: '.$e->description,
                 'detail' => $e->expense_category ?: '',
                 'amount' => (float) $e->amount,
+                'url' => null,
+            ]);
+        }
+
+        $remittances = $cap(Remittance::whereIn('user_id', $ids)->whereBetween('remitted_at', $range), 'remitted_at')->get();
+        foreach ($remittances as $remittance) {
+            $events->push([
+                'user_id' => $remittance->user_id,
+                'time' => $remittance->remitted_at,
+                'type' => 'remittance',
+                'title' => 'Remitted cash',
+                'detail' => $remittance->note ?? '',
+                'amount' => (float) $remittance->amount,
                 'url' => null,
             ]);
         }

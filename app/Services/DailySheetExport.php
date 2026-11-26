@@ -434,17 +434,17 @@ class DailySheetExport
         } elseif ($previousTitle) {
             $sheet->setCellValue("B$rOpening", "='".$previousTitle."'!B".$rNext);
         } else {
-            $sheet->setCellValue("B$rOpening", 0);
+            $sheet->setCellValue("B$rOpening", $fig['opening']);
         }
 
-        $sheet->setCellValue("B$rTotal", "=B$r+B$rGcash+B$rExpense-B$rOpening");
-        $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
+        $sheet->setCellValue("B$rTotal", "=B$r+B$rRemit+B$rGcash+B$rExpense-B$rOpening");
+        $sheet->setCellValue("B$rNext", "=B$r");
 
-        $expected = round($fig['opening'] + $fig['sales'] - $fig['expenses'], 2);
+        $expected = $fig['on_hand'];
 
         if ($counted !== null) {
             $sheet->setCellValue("B$r", round($counted, 2));
-        } elseif ($fig['has_row']) {
+        } else {
             $sheet->setCellValue("B$r", $expected);
         }
         if ($remits->isNotEmpty()) {

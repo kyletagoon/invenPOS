@@ -337,9 +337,6 @@
 @include('reports._exchanges')
 
 {{-- Count window: asks for the counted cash before exporting --}}
-@php
-    $expectedDrawer = round($cash['opening'] + $cash['sales'] - $cash['expenses'], 2);
-@endphp
 <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
@@ -364,10 +361,12 @@
                     <div class="d-flex justify-content-between text-danger">
                         <span>Expenses</span><span>− ₱{{ number_format($cash['expenses'], 2) }}</span>
                     </div>
-                    <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">
-                        <span>Should be in the drawer</span><span>₱{{ number_format($expectedDrawer, 2) }}</span>
+                    <div class="d-flex justify-content-between text-danger">
+                        <span>Remitted</span><span>− ₱{{ number_format($cash['remitted'], 2) }}</span>
                     </div>
-                    <div class="small text-muted mt-1">Before remittance.</div>
+                    <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">
+                        <span>Should be in the drawer</span><span>₱{{ number_format($cash['on_hand'], 2) }}</span>
+                    </div>
                 </div>
 
                 <label class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
@@ -387,7 +386,7 @@
 </div>
 @php
 $frontend_reports = [
-    'expectedDrawer' => $expectedDrawer
+    'expectedDrawer' => $cash['on_hand']
 ];
 @endphp
 <script type="application/json">@json($frontend_reports)</script>

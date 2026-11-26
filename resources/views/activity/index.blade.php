@@ -19,6 +19,7 @@
         'stock' => ['Stock', 'primary'],
         'damaged' => ['Damaged', 'warning'], 
         'expense' => ['Expense', 'secondary'],
+        'remittance' => ['Remittance', 'secondary'],
         'exchange' => ['Exchange', 'info'], // ADDED
     ];
 @endphp

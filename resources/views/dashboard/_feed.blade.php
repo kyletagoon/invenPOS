@@ -5,6 +5,7 @@
         'stock'   => ['Stock', 'primary'],
         'damaged' => ['Damaged', 'warning'],
         'expense' => ['Expense', 'secondary'],
+        'remittance' => ['Remittance', 'secondary'],
     ];
 @endphp
 
@@ -23,6 +24,9 @@
                     <strong>{{ $e['who'] }}</strong> &middot; 
                 @endif
                 {{ $e['title'] }}
+                @if ($e['type'] === 'remittance')
+                    ₱{{ number_format($e['amount'], 2) }}
+                @endif
             </span>
             @if ($e['detail'])
                 <span class="d-block text-muted view-font-size-0-75rem" >{{ $e['detail'] }}</span>
