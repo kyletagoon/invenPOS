@@ -1,5 +1,11 @@
 @page { margin: 0; }
 
+    .receipt {
+        color-scheme: light;
+        color: #000;
+        background-color: #fff;
+    }
+
     @media print {
         nav, .d-print-none { display: none !important; }
 

@@ -20,7 +20,7 @@
     $subtotalShown = $isExchange ? round((float) $sale->subtotal + $credit, 2) : (float) $sale->subtotal;
 @endphp
 
-<div class="receipt bg-white" style="--receipt-width: {{ $width }}mm">
+<div class="receipt" style="--receipt-width: {{ $width }}mm">
     <div class="center">
         @if ($logo && file_exists(public_path($logo)))
             <img src="{{ asset($logo) }}" alt="{{ config('store.name') }}" class="view-max-height-50px-max-width-100"><br>
