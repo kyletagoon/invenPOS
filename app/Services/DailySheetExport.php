@@ -28,9 +28,9 @@ class DailySheetExport
 
     private const RED = 'C00000';
 
-    public function __construct(private CashService $cash) {}
+    public function __construct(private CashService $cash, private DailyStockCounts $stockCounts) {}
 
-    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom'): Spreadsheet
+    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom', ?array $actualStock = null): Spreadsheet
     {
         $spreadsheet = new Spreadsheet;
         $spreadsheet->removeSheetByIndex(0);
@@ -54,6 +54,7 @@ class DailySheetExport
         // 2. SHORT PERIODS -> Daily Tabs
         else {
             $previousTitle = null;
+            $previousStock = $this->stockCounts->forDay($from->copy()->subDay());
 
             foreach (CarbonPeriod::create($from->copy()->startOfDay(), $to->copy()->startOfDay()) as $day) {
                 $day = Carbon::instance($day);
@@ -61,7 +62,9 @@ class DailySheetExport
                 $sheet = $spreadsheet->createSheet();
                 $sheet->setTitle($day->format('m.d.y'));
 
-                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null);
+                $endingStock = ($day->isSameDay($to) ? $actualStock : null) ?? $this->stockCounts->forDay($day);
+                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null, $previousStock, $endingStock);
+                $previousStock = $endingStock;
                 $previousTitle = $sheet->getTitle();
             }
         }
@@ -83,7 +86,7 @@ class DailySheetExport
     {
         $start = $monthStart->copy()->startOfMonth()->max($from);
         $end = $monthStart->copy()->endOfMonth()->min($to);
-        $sold = app(SalesLedger::class)->byProduct($start, $end);
+        [$sold, $orderDiscount] = app(SalesLedger::class)->withSeparateOrderDiscount($start, $end);
 
         $headers = [
             'A' => 'ITEM DESCRIPTION',
@@ -116,12 +119,18 @@ class DailySheetExport
             $row++;
         }
 
-        $lastProductRow = max(2, $row - 1);
+        if ($orderDiscount > 0) {
+            $sheet->setCellValue("A$row", 'Whole-purchase discount');
+            $sheet->setCellValue("E$row", $orderDiscount);
+            $sheet->setCellValue("F$row", "=-E$row");
+            $row++;
+        }
 
         if ($row > 2) {
-            $totalRow = $lastProductRow + 1;
+            $lastDetailRow = $row - 1;
+            $totalRow = $row;
             foreach (['C', 'D', 'E', 'F'] as $col) {
-                $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastProductRow})");
+                $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastDetailRow})");
             }
             $sheet->getStyle("A$totalRow:F$totalRow")->getFont()->setBold(true);
             $sheet->getStyle("A1:F$totalRow")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -290,12 +299,12 @@ class DailySheetExport
         }
     }
 
-    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted = null): void
+    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted, array $previousStock, array $endingStock): void
     {
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
 
-        $soldToday = app(SalesLedger::class)->byProduct($start, $end);
+        [$soldToday, $orderDiscount] = app(SalesLedger::class)->withSeparateOrderDiscount($start, $end);
 
         $changesSince = DB::table('stock_movements')->where('created_at', '>=', $start)
             ->groupBy('product_id')->selectRaw('product_id, SUM(quantity_change) as delta')->get()->keyBy('product_id');
@@ -333,10 +342,9 @@ class DailySheetExport
         $row = 2;
         foreach ($products as $product) {
             $qtySold = (int) ($soldToday[$product->id]['qty'] ?? 0);
-            $totalSold = (float) ($soldToday[$product->id]['net'] ?? 0);
             $price = (float) ($soldToday[$product->id]['price'] ?? $product->selling_price);
             $ogPrice = $product->original_price !== null ? (float) $product->original_price : $price;
-            $oldStock = (int) $product->p_quantity - (int) ($changesSince[$product->id]->delta ?? 0);
+            $oldStock = $previousStock[$product->id] ?? ((int) $product->p_quantity - (int) ($changesSince[$product->id]->delta ?? 0));
             $received = (int) ($changesToday[$product->id]->received ?? 0);
             // A voided sale is excluded from sales totals, but its physical stock
             // removal and return must still balance in the inventory columns.
@@ -349,7 +357,7 @@ class DailySheetExport
             if ($price > 0) {
                 $sheet->setCellValue("C$row", $price);
             }
-            if ($oldStock !== 0) {
+            if ($oldStock !== 0 || isset($previousStock[$product->id])) {
                 $sheet->setCellValue("D$row", $oldStock);
             }
             if ($received) {
@@ -363,6 +371,9 @@ class DailySheetExport
                 $sheet->setCellValue("H$row", $qtySold);
             }
             $sheet->setCellValue("I$row", "=G$row-H$row");
+            if (isset($endingStock[$product->id])) {
+                $sheet->setCellValue("J$row", $endingStock[$product->id]);
+            }
             $sheet->setCellValue("K$row", (float) ($soldToday[$product->id]['gross'] ?? 0));
             if ($discount > 0) {
                 $sheet->setCellValue("L$row", $discount);
@@ -374,9 +385,16 @@ class DailySheetExport
 
         $lastProductRow = max(2, $row - 1);
         $totalRow = $lastProductRow + 2;
+        $lastDetailRow = $lastProductRow;
+        if ($orderDiscount > 0) {
+            $lastDetailRow = $totalRow - 1;
+            $sheet->setCellValue("A$lastDetailRow", 'Whole-purchase discount');
+            $sheet->setCellValue("L$lastDetailRow", $orderDiscount);
+            $sheet->setCellValue("M$lastDetailRow", "=-L$lastDetailRow");
+        }
 
         foreach (['D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'] as $col) {
-            $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastProductRow})");
+            $sheet->setCellValue("$col$totalRow", "=SUM({$col}2:{$col}{$lastDetailRow})");
         }
 
         $sheet->getStyle("A1:M$totalRow")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -386,13 +404,13 @@ class DailySheetExport
         }
 
         $sheet->getStyle("G2:G$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
-        $sheet->getStyle("M2:M$lastProductRow")->getFont()->getColor()->setRGB(self::RED);
+        $sheet->getStyle("M2:M$lastDetailRow")->getFont()->getColor()->setRGB(self::RED);
 
         // Make the Total Discount row stand out in Daily Tabs too
         $sheet->getStyle("L$totalRow")->getFont()->setBold(true)->getColor()->setRGB(self::RED);
 
         $sheet->getStyle("B2:C$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY);
-        $sheet->getStyle("K2:M$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY_DASH);
+        $sheet->getStyle("K2:M$lastDetailRow")->getNumberFormat()->setFormatCode(self::MONEY_DASH);
 
         [$cash, $gcash, $other] = $this->paymentTotals($start, $end);
         [$expenseTotal, $expenseLines] = $this->expenses($day);

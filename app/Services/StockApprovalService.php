@@ -68,7 +68,7 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
                 $r->product,
                 $admin,
                 $r->quantity_change,
-                "Approved request #{$r->id} (requested by {$requester}). {$r->reason}",
+                mb_substr("Approved request #{$r->id} (requested by {$requester}). {$r->reason}", 0, 255),
                 "Request #{$r->id}"
             );
 

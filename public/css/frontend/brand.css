@@ -30,10 +30,10 @@
 .sc-login-story .sc-brand { align-self: center; }
 .sc-profile-brand { display: block; width: 92px; }
 .sc-profile-logo-link { display: inline-block; }
-.sc-receipt-logo { width: 130px; max-width: 100%; margin: 0 auto 8px; }
+.sc-receipt-logo { width: 65px; max-width: 100%; margin: 0 auto 8px; }
 .sc-receipt-logo .sc-logo-frame { border-radius: 0; }
 @media print {
-    .sc-receipt-logo { width: 34mm; max-width: 100%; margin-bottom: 2mm; break-inside: avoid; }
+    .sc-receipt-logo { width: 17mm; max-width: 100%; margin-bottom: 2mm; break-inside: avoid; }
 }
 
 /* Keep the transparent mark readable on the dark application surfaces. */

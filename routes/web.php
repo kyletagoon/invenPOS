@@ -138,6 +138,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet');
+    Route::post('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet.counted');
 });
 
 require __DIR__.'/auth.php';

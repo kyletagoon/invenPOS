@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
+use App\Models\StockRequest;
 use App\Models\User;
 use App\Services\ActivityService;
 use App\Services\DailySheetExport;
@@ -49,6 +50,31 @@ class InstructorFixesTest extends TestCase
     private function editData(Product $p): array
     {
         return ['p_name' => $p->p_name, 'cost_price' => 20, 'selling_price' => 100, 'is_active' => 1];
+    }
+
+    public function test_daily_stock_export_saves_zero_and_carries_it_into_the_next_day(): void
+    {
+        $product = $this->product();
+        $this->actingAs($this->user());
+        $today = now()->startOfDay();
+        $yesterday = $today->copy()->subDay();
+        $dates = ['from' => $yesterday->toDateString(), 'to' => $yesterday->toDateString()];
+
+        $this->postJson(route('reports.daily-sheet.counted'), $dates + ['counted' => 0])
+            ->assertUnprocessable()->assertJsonValidationErrors('actual_stock');
+        $response = $this->post(route('reports.daily-sheet.counted'), $dates + [
+            'counted' => 0, 'actual_stock' => [$product->id => 0],
+        ])->assertOk();
+        $this->assertStringStartsWith('PK', $response->streamedContent());
+
+        $report = $this->get(route('reports.index', ['period' => 'today']))->assertOk();
+        $this->assertSame(0, $report->viewData('stockProducts')->first()->ending_stock);
+        $this->assertSame(10, $product->fresh()->p_quantity);
+
+        $workbook = app(DailySheetExport::class)->build($yesterday, $today->copy()->endOfDay());
+        $this->assertSame(0, $workbook->getSheet(0)->getCell('J2')->getValue());
+        $this->assertSame(0, $workbook->getSheet(1)->getCell('D2')->getValue());
+        $this->assertNull($workbook->getSheet(1)->getCell('J2')->getValue());
     }
 
     public function test_period_dropdown_routes_render_for_all_requested_periods(): void
@@ -111,11 +137,45 @@ class InstructorFixesTest extends TestCase
         $this->assertSame(10, $p->fresh()->p_quantity);
     }
 
+    public function test_staff_restock_changes_quantity_only_after_admin_approval(): void
+    {
+        $staff = $this->user('cashier');
+        $admin = $this->user();
+        $product = $this->product();
+        $note = str_repeat('a', 255);
+
+        $this->actingAs($staff)->post(route('products.add-stock', $product), [
+            'quantity' => 3, 'notes' => $note,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $pending = StockRequest::sole();
+        $this->assertSame(StockRequest::PENDING, $pending->status);
+        $this->assertEquals($staff->id, $pending->requested_by);
+        $this->assertSame($note, $pending->reason);
+        $this->assertSame(10, $product->fresh()->p_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->patch(route('stock-requests.approve', $pending))->assertForbidden();
+
+        $this->actingAs($admin)->get(route('stock-requests.index'))->assertOk()->assertSee($product->p_name);
+        $this->patch(route('stock-requests.approve', $pending))->assertSessionHas('status');
+        $this->patch(route('stock-requests.approve', $pending))->assertSessionHas('error');
+
+        $this->assertSame(StockRequest::APPROVED, $pending->fresh()->status);
+        $this->assertSame(13, $product->fresh()->p_quantity);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame(255, mb_strlen(StockMovement::sole()->notes));
+    }
+
     public function test_employee_forms_save_but_cannot_override_admin_prices(): void
     {
         $u = $this->user('cashier');
         $p = $this->product();
         $this->actingAs($u)->post('/products', ['p_name' => 'New', 'selling_price' => 100, 'p_quantity' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
+        $created = Product::where('p_name', 'New')->sole();
+        $this->assertSame(0, $created->p_quantity);
+        $this->assertDatabaseHas('stock_requests', [
+            'product_id' => $created->id, 'requested_by' => $u->id, 'quantity_change' => 1, 'status' => StockRequest::PENDING,
+        ]);
         $this->put('/products/'.$p->id, ['p_name' => $p->p_name, 'cost_price' => 1, 'selling_price' => 1, 'reorder_level' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('100.00', $p->fresh()->selling_price);
         $this->assertSame('20.00', $p->fresh()->cost_price);
@@ -163,13 +223,17 @@ class InstructorFixesTest extends TestCase
         $this->assertStringContainsString('"TOTAL DISCOUNT GIVEN:",,,30', $csv);
         $p->update(['selling_price' => 200]);
         $book = app(DailySheetExport::class)->build(now()->startOfMonth(), now()->endOfDay(), null, 'this_month');
-        $this->assertEquals(30, $book->getSheet(0)->getCell('E2')->getValue());
-        $this->assertEquals(170, $book->getSheet(0)->getCell('F2')->getValue());
+        $this->assertEquals(20, $book->getSheet(0)->getCell('E2')->getValue());
+        $this->assertEquals(180, $book->getSheet(0)->getCell('F2')->getValue());
+        $this->assertEquals(10, $book->getSheet(0)->getCell('E3')->getValue());
+        $this->assertEquals(170, $book->getSheet(0)->getCell('F4')->getCalculatedValue());
         $this->assertEquals(100, $book->getSheet(0)->getCell('B2')->getValue());
         $day = app(DailySheetExport::class)->build(now()->startOfDay(), now()->endOfDay(), null, 'today')->getSheet(0);
         $this->assertEquals(200, $day->getCell('K2')->getValue());
-        $this->assertEquals(30, $day->getCell('L2')->getValue());
-        $this->assertEquals(170, $day->getCell('M2')->getCalculatedValue());
+        $this->assertEquals(20, $day->getCell('L2')->getValue());
+        $this->assertEquals(180, $day->getCell('M2')->getCalculatedValue());
+        $this->assertEquals(10, $day->getCell('L3')->getValue());
+        $this->assertEquals(170, $day->getCell('M4')->getCalculatedValue());
     }
 
     public function test_three_and_six_month_ranges_have_exactly_three_and_six_month_tabs(): void
@@ -214,7 +278,7 @@ class InstructorFixesTest extends TestCase
         $this->assertStringNotContainsString('Replacement Beta', $event['detail']);
         $this->assertStringContainsString('Original', $feed->firstWhere('type', 'sale')['detail']);
         $this->actingAs($u)->get('/dashboard')->assertOk();
-        $this->get('/activity')->assertOk()->assertSee('View Receipt');
+        $this->get('/activity')->assertOk()->assertDontSee('View Receipt')->assertSee('View Exchange');
         $this->get('/reports')->assertOk()->assertSee('Replacement Alpha')->assertSee('Replacement Beta');
         $book = app(DailySheetExport::class)->build(now()->startOfDay(), now()->endOfDay(), null, 'today');
         $this->assertSame($s->receipt_no, $book->getSheetByName('Exchanges')->getCell('C2')->getValue());
@@ -260,7 +324,21 @@ class InstructorFixesTest extends TestCase
         $this->assertEquals(10.01, $ledger->sum('discount'));
         $this->assertEquals(289.99, $ledger->sum('net'));
         $book = app(DailySheetExport::class)->build(now()->startOfDay(), now()->endOfDay(), null, 'today');
-        $this->assertEquals(289.99, $book->getSheet(0)->getCell('M2')->getCalculatedValue());
+        $day = $book->getSheet(0);
+        $this->assertNull($day->getCell('L2')->getValue());
+        $this->assertEquals(300, $day->getCell('M2')->getCalculatedValue());
+        $this->assertEquals(10.01, $day->getCell('L3')->getValue());
+        $this->assertEquals(-10.01, $day->getCell('M3')->getCalculatedValue());
+        $this->assertEquals(289.99, $day->getCell('M4')->getCalculatedValue());
+
+        $line->update(['discount' => 20, 'line_total' => 80]);
+        $s->update(['subtotal' => 280, 'total' => 269.99]);
+        $month = app(DailySheetExport::class)->build(now()->startOfMonth(), now()->endOfDay(), null, 'this_month')->getSheet(0);
+        $this->assertEquals(20, $month->getCell('E2')->getValue());
+        $this->assertEquals(280, $month->getCell('F2')->getValue());
+        $this->assertEquals(10.01, $month->getCell('E3')->getValue());
+        $this->assertEqualsWithDelta(30.01, $month->getCell('E4')->getCalculatedValue(), 0.000001);
+        $this->assertEqualsWithDelta(269.99, $month->getCell('F4')->getCalculatedValue(), 0.000001);
     }
 
     public function test_daily_stock_columns_reconcile_restock_sale_and_void(): void
