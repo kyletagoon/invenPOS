@@ -22,14 +22,17 @@ class DailySheetController extends Controller
             'period' => ['nullable', 'string'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
-            'counted' => [$request->isMethod('post') ? 'required' : 'nullable', 'numeric', 'min:0', 'max:99999999'],
+            'skip_cash' => ['sometimes', 'boolean'],
+            'counted' => [$request->isMethod('post') && ! $request->boolean('skip_cash') ? 'required' : 'nullable', 'numeric', 'min:0', 'max:99999999'],
+            'revision' => ['sometimes', 'integer', 'min:0'],
+            'correction_reason' => [\Illuminate\Validation\Rule::requiredIf(fn () => $request->integer('revision') > 0), 'nullable', 'string', 'max:255'],
             'actual_stock' => ['array'],
             'actual_stock.*' => ['required', 'integer', 'min:0', 'max:2147483647'],
         ]);
 
         [$period, $from, $to] = ReportPeriod::resolve($request, '7_days');
 
-        $counted = $request->filled('counted') ? (float) $request->input('counted') : null;
+        $counted = ! $request->boolean('skip_cash') && $request->filled('counted') ? (float) $request->input('counted') : null;
         $actualStock = null;
         if ($request->isMethod('post') && ! ReportPeriod::summarized($period)) {
             $counts = $request->input('actual_stock', []);
@@ -40,10 +43,25 @@ class DailySheetController extends Controller
             $actualStock = array_map('intval', $counts);
         }
 
-        // THIS PASSES THE PERIOD
-        $spreadsheet = $this->exporter->build($from, $to, $counted, $period, $actualStock);
+        if ($actualStock !== null && $request->boolean('skip_cash')) {
+            $savedCash = $stockCounts->record($to)?->counted_cash;
+            $counted = $savedCash === null ? null : (float) $savedCash;
+        }
+        $skipCash = $request->boolean('skip_cash');
+        $exportStock = $actualStock;
+        if ($request->isMethod('get') && ! ReportPeriod::summarized($period)) {
+            $saved = $stockCounts->record($to);
+            if ($saved) {
+                $skipCash = $skipCash || $saved->counted_cash === null;
+                $exportStock = json_decode($saved->quantities, true, flags: JSON_THROW_ON_ERROR);
+                $counted = $saved->counted_cash === null ? $counted : (float) $saved->counted_cash;
+            }
+        }
+
+        $spreadsheet = $this->exporter->build($from, $to, $counted, $period, $exportStock, $skipCash);
         if ($actualStock !== null) {
-            $stockCounts->save($to, $actualStock);
+            $stockCounts->save($to, $actualStock, $counted, $request->integer('revision'),
+                $request->input('correction_reason'), $request->user());
         }
         $filename = ReportFileName::make('Report', $from, $to, 'xlsx');
 

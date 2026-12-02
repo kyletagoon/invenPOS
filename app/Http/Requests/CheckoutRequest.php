@@ -43,7 +43,7 @@ class CheckoutRequest extends FormRequest
             'order_discount_value' => ['nullable', 'numeric', 'min:0'],
             'payments' => ['required', 'array', 'min:1'],
             'payments.*.method' => ['required', 'in:cash,gcash,maya,card,bank_transfer,other'],
-            'payments.*.amount' => ['required', 'numeric', 'min:0.01'],
+            'payments.*.amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
             'payments.*.reference_no' => ['nullable', 'required_if:payments.*.method,other', 'string', 'max:100'],
             'payments.*.receipt_evidence_id' => ['nullable', 'uuid', 'exists:payment_evidence,id'],
             'payments.*.manually_verified' => ['nullable', 'boolean'],

@@ -93,6 +93,13 @@ class UserController extends Controller
     {
         $roleLabel = $user->hasRole('admin') ? 'Administrator' : 'Employee';
 
+        $transport = config('mail.mailers.'.config('mail.default').'.transport');
+        if (in_array($transport, ['log', 'array'], true)) {
+            return redirect()->route('admin.users.index')
+                ->with('status', "{$prefix} Email delivery is disabled. Share the PIN directly.")
+                ->with('new_pin', ['name' => $user->name, 'pin' => $pin]);
+        }
+
         try {
             Mail::to($user->email)->send(
                 new AccountPinMail($user->name, $user->username, $pin, $roleLabel, $isReset)

@@ -123,6 +123,8 @@ if (dataNode) {
         $('exchangeOtherBox').classList.toggle('d-none', method !== 'other');
         $('exchangePayment').querySelectorAll('input,select').forEach(input => { input.disabled = !needed; });
         $('exchangeReference').disabled = !needed || !electronic;
+        $('exchangeReference').inputMode = method === 'gcash' ? 'numeric' : 'text';
+        $('exchangeReference').placeholder = method === 'gcash' ? 'Full GCash reference (digits only)' : '';
         $('exchangeVerified').disabled = !needed || !electronic;
         $('exchangeOtherType').disabled = !needed || method !== 'other';
         if (lastDue !== null && state.due !== lastDue) {
@@ -136,6 +138,7 @@ if (dataNode) {
             if (!$('exchangePaymentAmount').checkValidity() || received < state.due) error = 'Enter enough payment to cover the top-up.';
             else if (electronic && received !== state.due) error = 'Electronic payments must match the top-up exactly.';
             else if (method === 'other' && !$('exchangeOtherType').value.trim()) error = 'Enter the payment type.';
+            else if (method === 'gcash' && !/^[0-9]{6,40}$/.test($('exchangeReference').value)) error = 'Enter the full GCash reference using 6–40 digits only.';
             else if (electronic && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test($('exchangeReference').value.replace(/\s+/g, ''))) error = 'Enter the full payment reference (6–40 characters).';
             else if (electronic && !$('exchangeVerified').checked) error = 'Confirm received funds in the store account.';
         }

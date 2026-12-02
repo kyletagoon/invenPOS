@@ -44,6 +44,6 @@ class PaymentEvidenceController extends Controller
         $disk = Storage::disk('payment_receipts');
         abort_unless($disk->exists($paymentEvidence->image_path), 404);
 
-        return response()->file($disk->path($paymentEvidence->image_path), ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+        return $disk->response($paymentEvidence->image_path, null, ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 }

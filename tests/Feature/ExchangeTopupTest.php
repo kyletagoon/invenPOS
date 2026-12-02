@@ -105,24 +105,27 @@ class ExchangeTopupTest extends TestCase
     {
         $sale = $this->sale($this->product(100));
         $new = $this->product(250);
-        $data = $this->data($sale, $new) + ['payment' => ['method' => 'gcash', 'amount' => 50, 'reference_no' => 'FULL123456789', 'manually_verified' => false]];
+        $data = $this->data($sale, $new) + ['payment' => ['method' => 'gcash', 'amount' => 50, 'reference_no' => '00123456789', 'manually_verified' => false]];
         $this->post(route('exchange.store'), $data)->assertSessionHasErrors();
         $this->assertSame(0, Exchange::count());
         $this->assertSame(10, $new->fresh()->p_quantity);
         $data['payment']['manually_verified'] = true;
+        $invalid = $data;
+        $invalid['payment']['reference_no'] = 'ABC123456789';
+        $this->post(route('exchange.store'), $invalid)->assertSessionHasErrors();
         $this->post(route('exchange.store'), $data)->assertSessionHasNoErrors();
         $payment = Exchange::firstOrFail()->payments->firstOrFail();
-        $this->assertSame('FULL123456789', $payment->reference_no);
+        $this->assertSame('00123456789', $payment->reference_no);
         $this->assertSame($this->user->id, $payment->manually_verified_by);
         $this->assertNotNull($payment->manually_verified_at);
         $this->assertSame(200.0, app(CashService::class)->cashSales(today()->startOfDay(), today()->endOfDay()));
         $rows = app(EPaymentReport::class)->rows(today()->startOfDay(), today()->endOfDay());
-        $this->assertSame('FULL123456789', $rows->first()->reference_no);
+        $this->assertSame('00123456789', $rows->first()->reference_no);
         $this->assertEquals(50, $rows->first()->amount);
-        $this->get('/reports')->assertOk()->assertSee('FULL123456789')->assertSee('Exchange EX-');
+        $this->get('/reports')->assertOk()->assertSee('00123456789')->assertSee('Exchange EX-');
         $feed = app(ActivityService::class)->feed($this->user, today()->startOfDay(), today()->endOfDay())->firstWhere('type', 'exchange');
         $this->assertStringContainsString('Top-up: 50.00', $feed['detail']);
-        $this->assertStringContainsString('FULL123456789', $feed['detail']);
+        $this->assertStringContainsString('00123456789', $feed['detail']);
     }
 
     public function test_cheaper_basket_insufficient_cash_and_electronic_overpayment_roll_back(): void
@@ -133,7 +136,7 @@ class ExchangeTopupTest extends TestCase
         $new = $this->product(250);
         $data = $this->data($sale, $new);
         foreach ([['method' => 'cash', 'amount' => 49], ['method' => 'gcash', 'amount' => 60,
-            'reference_no' => 'OVERPAY123456', 'manually_verified' => true]] as $payment) {
+            'reference_no' => '0123456789', 'manually_verified' => true]] as $payment) {
             $this->post(route('exchange.store'), $data + ['payment' => $payment])->assertSessionHasErrors();
         }
         $this->assertSame(0, Exchange::count());
@@ -145,11 +148,11 @@ class ExchangeTopupTest extends TestCase
     {
         $sale = $this->sale($this->product(100));
         $existing = $sale->payments->first();
-        $existing->update(['m_payment' => 'gcash', 'reference_no' => 'UNIQUE123456',
-            'reference_key' => PaymentReference::key('gcash', 'UNIQUE123456')]);
+        $existing->update(['m_payment' => 'gcash', 'reference_no' => '00123987654',
+            'reference_key' => PaymentReference::key('gcash', '00123987654')]);
         $new = $this->product(250);
         $data = $this->data($sale, $new) + ['payment' => ['method' => 'gcash', 'amount' => 50,
-            'reference_no' => 'UNIQUE-123456', 'manually_verified' => true]];
+            'reference_no' => '00123987654', 'manually_verified' => true]];
         $this->post(route('exchange.store'), $data)->assertSessionHasErrors();
         app()->instance(PaymentReferenceRepository::class, new class implements PaymentReferenceRepository
         {

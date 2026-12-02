@@ -10,7 +10,7 @@
 
 @php
     $isCopy = request()->boolean('copy');
-    $lastCashId = $sale->payments->where('m_payment', 'cash')->last()?->id;
+    $cashPayments = $sale->payments->where('m_payment', 'cash');
     $logo = config('store.logo');
     $vatRate   = (float) ($sale->vat_rate ?? 0);
     $vatAmount = (float) ($sale->vat_amount ?? 0);
@@ -79,17 +79,26 @@
     @endif
 
     <div class="sep"></div>
-    @forelse ($sale->payments as $p)
+    @if ($cashPayments->isNotEmpty() || $change > 0)
+        <div class="line">
+            <span>{{ $sale->cash_change === null ? 'Cash applied' : 'Cash received' }}:</span>
+            <span>&#8369;{{ number_format($cashPayments->sum('amount') + $change, 2) }}</span>
+        </div>
+    @endif
+    @foreach ($sale->payments->where('m_payment', '!=', 'cash') as $p)
         <div class="line">
             <span>{{ ucfirst(str_replace('_', ' ', $p->m_payment)) }}:</span>
-            <span>₱{{ number_format($p->amount + ($p->id === $lastCashId ? $change : 0), 2) }}</span>
+            <span>₱{{ number_format($p->amount, 2) }}</span>
         </div>
         @if($p->reference_no)<div  class="view-font-size-9px-overflow-wrap-anywhere">Ref: {{ $p->reference_no }}</div>@endif
-    @empty
+    @endforeach
+    @if ($sale->payments->isEmpty() && $change == 0)
         <div>No payment due</div>
-    @endforelse
-    @if ($change > 0)
+    @endif
+    @if ($sale->cash_change !== null && ($cashPayments->isNotEmpty() || $change > 0))
         <div class="line"><strong>Change:</strong><strong>₱{{ number_format($change, 2) }}</strong></div>
+    @elseif ($cashPayments->isNotEmpty() && $sale->cash_change === null)
+        <div class="small">Cash received and change were not recorded for this receipt.</div>
     @endif
 
     <div class="sep"></div>
@@ -105,6 +114,13 @@
 </div>
 
 <div class="mt-3 d-print-none text-center">
+    <details class="mb-2">
+        <summary>Exchange policy</summary>
+        <p>Keep your receipt for exchanges within {{ config('store.exchange_hours', 24) }} hours.
+            Return credit is based on the original amount paid after discounts.
+            Current prices apply to all replacements. Pay any difference in value.
+            No refunds or unused credit.</p>
+    </details>
 @foreach($sale->payments as $payment)
     @if($payment->receipt_evidence_id)
     <div><a href="{{ route('payment-evidence.show',$payment->receipt_evidence_id) }}" target="_blank" rel="noopener">View {{ ucfirst($payment->m_payment) }} payment receipt image</a><span class="small"> · Manually verified by cashier</span></div>

@@ -355,9 +355,9 @@ function renderPay() {
   const isRef = REF_METHODS.includes(pay.method);
   el('otherBox').classList.toggle('d-none', pay.method !== 'other');
   const pr = el('payRef');
-  pr.inputMode = 'text';
+  pr.inputMode = pay.method === 'gcash' ? 'numeric' : 'text';
   pr.maxLength = 40;
-  pr.placeholder = 'Full reference from the payment receipt';
+  pr.placeholder = pay.method === 'gcash' ? 'Full GCash reference (digits only)' : 'Full reference from the payment receipt';
   el('refLabel').textContent = 'Full payment reference number';
   el('refHelp').textContent = isRef ? "Verify the incoming payment in the store’s account, then enter the full reference number. Send payment screenshots to the store’s Messenger; no upload is needed here." : '';
   window.PaymentReceipt?.render();
@@ -419,9 +419,11 @@ el('charge').addEventListener('click', startCharge);
 function validateEntry() {
   const amt = parseFloat(pay.amount) || 0;
   if (amt <= 0) return 'Enter the amount received.';
+  if (!el('payAmount').checkValidity()) return 'Enter a payment amount in whole pesos or centavos.';
   if (pay.method === 'other' && !pay.other.trim()) return 'Please specify the payment type for "Other".';
   if (REF_METHODS.includes(pay.method)) {
     const ref = pay.ref.trim();
+    if (pay.method === 'gcash' && !/^[0-9]{6,40}$/.test(pay.ref)) return 'Enter the full GCash reference using 6–40 digits only.';
     if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test(ref.replace(/\s+/g,''))) return 'Enter the full payment reference (6–40 letters, digits, or reference separators).';
     const type = pay.other.trim().toLowerCase();
     if (pay.lines.some(l => l.method === pay.method && l.ref.replace(/[^a-z0-9]/gi,'').toUpperCase() === ref.replace(/[^a-z0-9]/gi,'').toUpperCase() && (l.other || '').toLowerCase() === type)) return 'That reference number is already added to this sale.';

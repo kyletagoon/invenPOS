@@ -31,7 +31,7 @@
                 <select name="product_id" id="productSelect" class="form-select @error('product_id') is-invalid @enderror">
                     <option value="">Choose a product...</option>
                     @foreach ($products as $p)
-                        <option value="{{ $p->id }}" data-stock="{{ $p->p_quantity }}" {{ old('product_id') == $p->id ? 'selected' : '' }}>
+                        <option value="{{ $p->id }}" data-stock="{{ $p->p_quantity }}" data-sku="{{ $p->sku }}" data-barcode="{{ $p->barcode }}" {{ old('product_id') == $p->id ? 'selected' : '' }}>
                             {{ $p->p_name }} ({{ $p->p_quantity }} in stock)
                         </option>
                     @endforeach
@@ -141,6 +141,8 @@
                                 <span class="badge bg-danger">Removed from Stock</span>
                             @elseif($item->status === 'pending')
                                 <span class="badge bg-warning text-dark">Pending Approval</span>
+                            @elseif($item->status === 'rejected')
+                                <span class="badge bg-secondary">Removal Rejected</span>
                             @else
                                 <span class="badge bg-secondary">Logged Only</span>
                             @endif

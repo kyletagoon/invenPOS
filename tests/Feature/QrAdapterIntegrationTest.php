@@ -32,7 +32,7 @@ class QrAdapterIntegrationTest extends TestCase
         $sale = Sale::create(['receipt_no' => 'R-ADAPTER', 'user_id' => $user->id, 'subtotal' => 100, 'total' => 100, 'status' => 'completed']);
         $generator = Mockery::mock(QrSvgGenerator::class);
         $generator->shouldReceive('svg')->once()->with('ADAPTER-SKU', 140)->andReturn('<svg id="alternate-label"></svg>');
-        $generator->shouldReceive('svg')->once()->with('R-ADAPTER', 130)->andReturn('<svg id="alternate-receipt"></svg>');
+        $generator->shouldReceive('svg')->once()->with('R-ADAPTER', 90)->andReturn('<svg id="alternate-receipt"></svg>');
         $this->app->instance(QrSvgGenerator::class, $generator);
 
         $this->actingAs($user)->getJson('/products/'.$product->id.'/label')->assertOk()->assertExactJson([
@@ -61,6 +61,6 @@ class QrAdapterIntegrationTest extends TestCase
         $response = $this->actingAs($user)->getJson('/products/'.$product->id.'/label')->assertOk();
         $this->assertStringContainsString('width="140"', $response->json('svg'));
         $this->assertStringNotContainsString('<?xml', $response->json('svg'));
-        $this->get('/pos/receipts/'.$sale->id)->assertOk()->assertSee('width="130"', false);
+        $this->get('/pos/receipts/'.$sale->id)->assertOk()->assertSee('width="90"', false);
     }
 }

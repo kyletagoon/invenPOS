@@ -42,7 +42,7 @@ class ReportService
                          COALESCE(SUM(sale_items.quantity), 0) as units')
             ->first();
 
-        $expenses = (float) Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+        $expenses = (float) Expense::active()->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
             ->sum('amount');
 
         $exchanges = Exchange::whereBetween('created_at', [$from, $to])->selectRaw('COALESCE(SUM(top_up_amount),0) as topups, COALESCE(SUM(cost_adjustment),0) as cost, COUNT(*) as n')->first();
@@ -137,7 +137,7 @@ class ReportService
     /** Expenses in the range, newest first. */
     public function expenseList(Carbon $from, Carbon $to, int $limit = 10)
     {
-        return Expense::whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
+        return Expense::active()->whereBetween('expense_date', [$from->toDateString(), $to->toDateString()])
             ->orderByDesc('expense_date')
             ->orderByDesc('id')
             ->limit($limit)

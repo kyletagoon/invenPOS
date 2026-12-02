@@ -18,7 +18,7 @@ class CashRemittanceTest extends TestCase
         $admin->assignRole(Role::findOrCreate('admin', 'web'));
         $this->actingAs($admin);
         $this->post(route('cash.open'), ['opening_amount' => 1000])->assertSessionHasNoErrors();
-        $this->post(route('cash.remit'), ['amount' => 250, 'note' => 'Bank deposit'])
+        $this->post(route('cash.remit'), ['request_id' => (string) \Illuminate\Support\Str::uuid(), 'amount' => 250, 'note' => 'Bank deposit'])
             ->assertSessionHasNoErrors()->assertSessionHas('cash_status');
 
         $this->get('/activity')->assertOk()->assertSee('Remitted cash')->assertSee('Bank deposit');

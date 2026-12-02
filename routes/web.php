@@ -121,7 +121,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
 
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
-    Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+    Route::patch('/expenses/{expense}/void', [ExpenseController::class, 'void'])->name('expenses.void');
 
     // Discount shortcuts shown in the POS discount window
     Route::get('/discounts', [DiscountPresetController::class, 'index'])->name('discounts.index');

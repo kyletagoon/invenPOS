@@ -6,9 +6,19 @@
     }
 
     document.addEventListener('beforeinput', event => {
+        if (event.target.matches?.('#payRef[inputmode="numeric"], #exchangeReference[inputmode="numeric"]') &&
+            event.data && /[^0-9]/.test(event.data)) {
+            event.preventDefault();
+            return;
+        }
         if (isTextField(event.target) && /^[<>]$/.test(event.data)) {
             event.preventDefault();
         }
+    }, true);
+
+    document.addEventListener('paste', event => {
+        if (event.target.matches?.('#payRef[inputmode="numeric"], #exchangeReference[inputmode="numeric"]') &&
+            /[^0-9]/.test(event.clipboardData.getData('text/plain'))) event.preventDefault();
     }, true);
 
     function cleanInput(event) {

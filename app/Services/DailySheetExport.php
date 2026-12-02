@@ -30,7 +30,7 @@ class DailySheetExport
 
     public function __construct(private CashService $cash, private DailyStockCounts $stockCounts) {}
 
-    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom', ?array $actualStock = null): Spreadsheet
+    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom', ?array $actualStock = null, bool $skipCash = false): Spreadsheet
     {
         $spreadsheet = new Spreadsheet;
         $spreadsheet->removeSheetByIndex(0);
@@ -63,7 +63,7 @@ class DailySheetExport
                 $sheet->setTitle($day->format('m.d.y'));
 
                 $endingStock = ($day->isSameDay($to) ? $actualStock : null) ?? $this->stockCounts->forDay($day);
-                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null, $previousStock, $endingStock);
+                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null, $previousStock, $endingStock, $skipCash && $day->isSameDay($to) && $counted === null);
                 $previousStock = $endingStock;
                 $previousTitle = $sheet->getTitle();
             }
@@ -299,7 +299,7 @@ class DailySheetExport
         }
     }
 
-    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted, array $previousStock, array $endingStock): void
+    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted, array $previousStock, array $endingStock, bool $uncounted): void
     {
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
@@ -489,6 +489,11 @@ class DailySheetExport
             $verdict = abs($diff) < 0.01 ? 'EQUAL' : ($diff < 0 ? 'SHORT by '.number_format(abs($diff), 2) : 'OVER by '.number_format($diff, 2));
             $sheet->setCellValue('H'.($r + 1), 'Counted at export: '.number_format($counted, 2).'. System expected: '.number_format($expected, 2).'. '.$verdict.'.');
             $sheet->getStyle('H'.($r + 1))->getFont()->setItalic(true)->getColor()->setRGB(abs($diff) < 0.01 ? '7F7F7F' : self::RED);
+        } elseif ($uncounted) {
+            $sheet->setCellValue("A$r", 'Expected cash on hand');
+            $sheet->setCellValue('H'.($r + 1), 'Uncounted: cash figure is the system estimate.');
+            $sheet->setCellValue("C$rTotal", null);
+            $sheet->setCellValue("E$rTotal", null);
         } elseif ($fig['has_row']) {
             $sheet->setCellValue('H'.($r + 1), 'Cash on hand is filled in by the system. Type the real count to check over or short.');
             $sheet->getStyle('H'.($r + 1))->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
@@ -547,7 +552,7 @@ class DailySheetExport
 
     private function expenses(Carbon $day): array
     {
-        $rows = DB::table('expense')->where('expense_date', $day->toDateString())->get(['description', 'amount']);
+        $rows = DB::table('expense')->whereNull('voided_at')->where('expense_date', $day->toDateString())->get(['description', 'amount']);
         $lines = $rows->map(fn ($e) => rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.').' '.$e->description)->all();
 
         return [(float) $rows->sum('amount'), $lines];

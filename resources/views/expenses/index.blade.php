@@ -12,6 +12,8 @@
 
 @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 
+@error('void_reason')<div class="alert alert-danger">{{ $message }}</div>@enderror
+
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
         <div class="text-muted small">Today</div>
@@ -102,11 +104,19 @@
                 <td>{{ $e->user?->name ?? '-' }}</td>
                 <td class="text-end">₱{{ number_format($e->amount, 2) }}</td>
                 <td class="text-end">
-                    <form method="POST" action="{{ route('expenses.destroy', $e) }}" class="d-inline"
-                          data-confirm="Delete this expense?" data-confirm-ok="Delete">
-                        @csrf @method('DELETE')
-                        <button class="btn btn-sm btn-outline-danger">Delete</button>
-                    </form>
+                    @if ($e->voided_at)
+                        <strong>Voided</strong> by {{ $e->voided_by_name }}
+                        <br>{{ $e->voided_at->format('M d, Y g:i A') }} · {{ $e->void_reason }}
+                    @else
+                        <details>
+                            <summary class="text-danger">Void expense</summary>
+                            <form method="POST" action="{{ route('expenses.void', $e) }}">
+                                @csrf @method('PATCH')
+                                <input class="form-control my-1" name="void_reason" aria-label="Reason for voiding expense" placeholder="Reason for voiding" required maxlength="255">
+                                <button class="btn btn-sm btn-outline-danger">Confirm void</button>
+                            </form>
+                        </details>
+                    @endif
                 </td>
             </tr>
         @empty

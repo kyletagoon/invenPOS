@@ -163,6 +163,9 @@ class ExchangeTest extends TestCase
         $this->actingAs($user)->get(route('pos.receipt', $sale))->assertOk()
             ->assertSee('No refunds or unused credit')->assertSee('Pay any difference in value')
             ->assertSee('Current prices apply to all replacements');
+        $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
+        $this->get(route('receipts.index'))->assertOk()->assertSee($sale->receipt_no)
+            ->assertDontSee('data-sale-id="'.$sale->id.'"', false);
     }
 
     public function test_equal_value_basket_allows_different_replacement_quantities(): void

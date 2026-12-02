@@ -1,3 +1,6 @@
+@php
+    $viewingReceiptCopy = request()->routeIs('pos.receipt') && request()->boolean('copy');
+@endphp
 <aside class="sc-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="sidebarTitle">
     <div class="sc-sidebar-top">
         <a class="sc-brand" id="sidebarTitle" href="{{ route('dashboard') }}" aria-label="Style Scout PH home"><x-frontend.brand /></a>
@@ -7,11 +10,11 @@
         @if (! auth()->user()->must_change_password)
             <x-frontend.nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" icon="menu-dashboard">Dashboard</x-frontend.nav-link>
             <x-frontend.nav-link :href="route('products.index')" :active="request()->routeIs('products.*')" icon="menu-inventory">Inventory</x-frontend.nav-link>
-            <x-frontend.nav-link :href="route('pos.index')" :active="request()->routeIs('pos.*')" icon="menu-pos">Point of sale</x-frontend.nav-link>
+            <x-frontend.nav-link :href="route('pos.index')" :active="request()->routeIs('pos.*') && ! $viewingReceiptCopy" icon="menu-pos">Point of sale</x-frontend.nav-link>
             @role('admin')
                 <x-frontend.nav-link :href="route('reports.index')" :active="request()->routeIs('reports.*')" icon="menu-reports">Sales &amp; reports</x-frontend.nav-link>
             @endrole
-            <x-frontend.nav-link :href="route('receipts.index')" :active="request()->routeIs('receipts.*')" icon="menu-transactions">{{ $isAdminUser ? 'Transactions' : 'My sales' }}</x-frontend.nav-link>
+            <x-frontend.nav-link :href="route('receipts.index')" :active="request()->routeIs('receipts.*') || $viewingReceiptCopy" icon="menu-transactions">{{ $isAdminUser ? 'Transactions' : 'My sales' }}</x-frontend.nav-link>
             <x-frontend.nav-link :href="route('exchange.index')" :active="request()->routeIs('exchange.*')" icon="menu-exchanges">Exchanges</x-frontend.nav-link>
             <div class="sc-nav-label">Inventory tools</div>
             <x-frontend.nav-link :href="route('low-stock.index')" :active="request()->routeIs('low-stock.*')" icon="menu-low-stock">Low stock @if($lowStockCount > 0)<span class="sc-nav-count">{{ $lowStockCount }}</span>@endif</x-frontend.nav-link>
