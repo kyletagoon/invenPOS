@@ -15,6 +15,21 @@ class StoreWorkflowRegressionTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_blank_filters_use_the_existing_page_defaults(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin'));
+        $this->actingAs($admin);
+
+        foreach (['/receipts', '/reports', '/activity'] as $path) {
+            $this->get($path.'?period=')->assertOk()->assertViewHas('period', 'today');
+        }
+        $this->get('/activity?user_id=')->assertOk()->assertViewHas('person', fn ($person) => $person === null);
+        $response = $this->get('/reports/daily-sheet?period=')->assertOk();
+        $this->assertSame($this->get('/reports/daily-sheet')->headers->get('Content-Disposition'),
+            $response->headers->get('Content-Disposition'));
+    }
+
     public function test_review_updates_only_the_matching_damage_record(): void
     {
         $admin = User::factory()->create();

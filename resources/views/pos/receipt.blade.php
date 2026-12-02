@@ -11,7 +11,6 @@
 @php
     $isCopy = request()->boolean('copy');
     $cashPayments = $sale->payments->where('m_payment', 'cash');
-    $logo = config('store.logo');
     $vatRate   = (float) ($sale->vat_rate ?? 0);
     $vatAmount = (float) ($sale->vat_amount ?? 0);
     $vatable   = round((float) $sale->total - $vatAmount, 2);
@@ -22,13 +21,6 @@
 
 <div class="receipt" style="--receipt-width: {{ $width }}mm">
     <div class="center">
-        @if ($logo && file_exists(public_path($logo)))
-            <img src="{{ asset($logo) }}" alt="{{ config('store.name') }}" class="view-max-height-50px-max-width-100"><br>
-        @else
-            <div class="sc-receipt-logo d-print-none"><x-frontend.brand /></div>
-            <img src="{{ asset('images/branding/style-scout-ph-receipt.png') }}"
-                 alt="Style Scout PH" width="64" height="35" class="d-none d-print-block mx-auto mb-2">
-        @endif
         <strong  class="view-font-size-14px">{{ config('store.name') }}</strong><br>
         {{ config('store.address') }}<br>
         @if (config('store.tax_no'))Tax No.: {{ config('store.tax_no') }}<br>@endif

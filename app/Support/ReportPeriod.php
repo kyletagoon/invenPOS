@@ -53,7 +53,7 @@ class ReportPeriod
 
     public static function resolve(Request $request, string $default = 'today'): array
     {
-        $period = $request->input('period', $default);
+        $period = $request->input('period') ?? $default;
         [$from, $to] = self::range($period);
         if ($request->filled('from') || $request->filled('to')) {
             $givenFrom = $request->filled('from') ? Carbon::parse($request->input('from'))->startOfDay() : $from;

@@ -119,6 +119,60 @@
                 </div>
             </div>
 
+            @role('admin')
+                <section class="card shadow-sm mb-4">
+                    <div class="card-body p-4">
+                        <h2 class="h5 mb-3">Payment types</h2>
+                        @foreach (\Illuminate\Support\Facades\DB::table('payment_types')->orderBy('name')->get() as $type)
+                            <form method="POST" action="{{ route('payment-types.destroy', $type->name_key) }}" class="d-flex justify-content-between mb-2">
+                                @csrf
+                                @method('DELETE')
+                                <span>{{ $type->name }}</span>
+                                <button class="btn btn-sm btn-outline-danger" aria-label="Remove {{ $type->name }}">Remove</button>
+                            </form>
+                        @endforeach
+                        <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#addPaymentType">Add payment</button>
+                    </div>
+                </section>
+                <div class="modal fade" id="addPaymentType" tabindex="-1" aria-labelledby="addPaymentTypeTitle">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <form class="modal-content" method="POST" action="{{ route('payment-types.store') }}">
+                            @csrf
+                            <div class="modal-header">
+                                <h2 class="modal-title h5" id="addPaymentTypeTitle">Add payment</h2>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                            <label for="paymentTypeName" class="form-label">New electronic payment type</label>
+                            <input id="paymentTypeName" name="payment_type" class="form-control mb-2" required maxlength="40"
+                                   value="{{ old('payment_type') }}" placeholder="Example: PayPal">
+                            @error('payment_type')<div class="text-danger mb-2">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-dark">Confirm</button></div>
+                        </form>
+                    </div>
+                </div>
+                @if (session('payment_type_added'))
+                    <div class="modal fade" id="paymentTypeAdded" tabindex="-1" aria-labelledby="paymentTypeAddedTitle">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content">
+                                <div class="modal-body" id="paymentTypeAddedTitle">Mode of payment successfully added</div>
+                                <div class="modal-footer"><button type="button" class="btn btn-dark" data-bs-dismiss="modal">OK</button></div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+                @if (session('payment_type_added') || $errors->has('payment_type'))
+                    <script>
+                        window.addEventListener('load', () => {
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                                @json(session('payment_type_added') ? 'paymentTypeAdded' : 'addPaymentType')
+                            )).show();
+                        });
+                    </script>
+                @endif
+            @endrole
+
             {{-- CHANGE PASSWORD --}}
             <div class="card shadow-sm mb-4">
                 <div class="card-body p-4">

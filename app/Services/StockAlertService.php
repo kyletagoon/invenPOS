@@ -25,12 +25,12 @@ class StockAlertService implements StockAlertSubject
 
     public function attach(StockAlertObserver $observer): void
     {
-        $this->observers->attach($observer);
+        $this->observers[$observer] = null;
     }
 
     public function detach(StockAlertObserver $observer): void
     {
-        $this->observers->detach($observer);
+        unset($this->observers[$observer]);
     }
 
     public function notify(StockThresholdReached $event): void

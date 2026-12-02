@@ -122,6 +122,15 @@ class ExchangeTopupTest extends TestCase
         $rows = app(EPaymentReport::class)->rows(today()->startOfDay(), today()->endOfDay());
         $this->assertSame('00123456789', $rows->first()->reference_no);
         $this->assertEquals(50, $rows->first()->amount);
+        $sheet = app(DailySheetExport::class)->build(today(), today()->endOfDay(), 200)->getSheet(0);
+        $labels = array_column($sheet->rangeToArray('A1:A'.$sheet->getHighestRow()), 0);
+        foreach (['Exchange top-ups received' => 50, 'Total Sales' => 250, 'GCASH' => 50] as $label => $amount) {
+            $index = array_search($label, $labels, true);
+            $this->assertNotFalse($index);
+            $this->assertEquals($amount, $sheet->getCell('B'.($index + 1))->getCalculatedValue());
+        }
+        $total = array_search('Total Sales', $labels, true) + 1;
+        $this->assertSame('EQUAL', $sheet->getCell('C'.$total)->getCalculatedValue());
         $this->get('/reports')->assertOk()->assertSee('00123456789')->assertSee('Exchange EX-');
         $feed = app(ActivityService::class)->feed($this->user, today()->startOfDay(), today()->endOfDay())->firstWhere('type', 'exchange');
         $this->assertStringContainsString('Top-up: 50.00', $feed['detail']);

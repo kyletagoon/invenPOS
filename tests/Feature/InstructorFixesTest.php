@@ -229,11 +229,17 @@ class InstructorFixesTest extends TestCase
         $this->assertEquals(170, $book->getSheet(0)->getCell('F4')->getCalculatedValue());
         $this->assertEquals(100, $book->getSheet(0)->getCell('B2')->getValue());
         $day = app(DailySheetExport::class)->build(now()->startOfDay(), now()->endOfDay(), null, 'today')->getSheet(0);
-        $this->assertEquals(200, $day->getCell('K2')->getValue());
+        $this->assertEquals(200, $day->getCell('K2')->getCalculatedValue());
         $this->assertEquals(20, $day->getCell('L2')->getValue());
         $this->assertEquals(180, $day->getCell('M2')->getCalculatedValue());
         $this->assertEquals(10, $day->getCell('L3')->getValue());
         $this->assertEquals(170, $day->getCell('M4')->getCalculatedValue());
+        $day->setCellValue('B2', 150);
+        $day->setCellValue('C2', null);
+        $day->setCellValue('H2', 3);
+        \PhpOffice\PhpSpreadsheet\Calculation\Calculation::getInstance($day->getParent())->clearCalculationCache();
+        $this->assertEquals(450, $day->getCell('K2')->getCalculatedValue());
+        $this->assertEquals(420, $day->getCell('M4')->getCalculatedValue());
     }
 
     public function test_three_and_six_month_ranges_have_exactly_three_and_six_month_tabs(): void
