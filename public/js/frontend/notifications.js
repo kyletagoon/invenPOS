@@ -19,6 +19,7 @@ const frontend_notifications = JSON.parse(document.currentScript.previousElement
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     let data = { unread: 0, items: [] };
+    let loadVersion = 0;
 
     function setBadge(n) {
         badge.textContent = n > 9 ? '9+' : n;
@@ -50,20 +51,35 @@ const frontend_notifications = JSON.parse(document.currentScript.previousElement
     }
 
     async function load() {
+        const version = ++loadVersion;
         try {
             const res = await fetch(URL_LIST, { headers: { Accept: 'application/json' } });
             if (!res.ok) return;
-            data = await res.json();
+            const feed = await res.json();
+            if (version !== loadVersion) return;
+            data = feed;
             setBadge(data.unread);
             render();
         } catch (e) {}
     }
 
     wrap.addEventListener('show.bs.dropdown', async () => {
-        render();
+        if (!data.items.length) await load();
+        const unread = data.items.filter(item => item.unread);
+        if (!unread.length) return;
+        const decisions = unread.filter(item => item.unique_id.startsWith('req_') && ['approved', 'rejected'].includes(item.type));
+        const notices = unread.filter(item => item.unique_id.startsWith('db_'));
         try {
-            await fetch(URL_SEEN, { method: 'POST', headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' } });
-            setBadge(0);
+            const response = await fetch(URL_SEEN, {
+                method: 'POST',
+                keepalive: true,
+                headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    notification_ids: notices.map(item => item.id),
+                    request_ids: decisions.map(item => item.id),
+                }),
+            });
+            if (response.ok) await load();
         } catch (e) {}
     });
     wrap.addEventListener('hidden.bs.dropdown', load);

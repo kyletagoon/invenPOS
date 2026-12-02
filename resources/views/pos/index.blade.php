@@ -182,7 +182,7 @@
                 </div>
                 <div id="otherBox" class="mb-3 d-none">
                     <label for="payOther" class="small fw-bold text-uppercase">Payment type</label>
-                    <input id="payOther" type="text" maxlength="40" autocomplete="off" class="form-control form-control-lg text-center" placeholder="Example: PayPal, Coins.ph">
+                    <input id="payOther" type="text" readonly class="form-control form-control-lg text-center">
                 </div>
                 <label for="payRef" class="small fw-bold text-uppercase" id="refLabel">Reference number</label>
                 <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
@@ -216,7 +216,8 @@ $frontend_pos = [
     'products' => $products,
     'eventPrices' => $eventPrices,
     'categories' => $categories,
-    'paymentQr' => $payQr
+    'paymentQr' => $payQr,
+    'paymentTypes' => \Illuminate\Support\Facades\DB::table('payment_types')->orderBy('name')->get(),
 ];
 @endphp
 <script type="application/json">@json($frontend_pos)</script>

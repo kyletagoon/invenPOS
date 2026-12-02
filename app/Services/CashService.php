@@ -19,7 +19,7 @@ class CashService
 
     public function expenses(Carbon $day): float
     {
-        return (float) Expense::whereDate('expense_date', $day->toDateString())->sum('amount');
+        return (float) Expense::active()->whereDate('expense_date', $day->toDateString())->sum('amount');
     }
 
     public function remitted(Carbon $from, Carbon $to): float
@@ -88,7 +88,7 @@ class CashService
             ->groupBy('d')
             ->pluck('t', 'd');
 
-        $expenses = Expense::whereBetween('expense_date', [$first->toDateString(), $last->toDateString()])
+        $expenses = Expense::active()->whereBetween('expense_date', [$first->toDateString(), $last->toDateString()])
             ->toBase()
             ->selectRaw('DATE(expense_date) as d, SUM(amount) as t')
             ->groupBy('d')

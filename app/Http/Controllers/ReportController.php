@@ -43,6 +43,7 @@ class ReportController extends Controller
 
             'cash' => $cash->figures($to),
             'stockProducts' => ReportPeriod::summarized($period) ? collect() : $stockCounts->products($to),
+            'savedCount' => ReportPeriod::summarized($period) ? null : $stockCounts->record($to),
             'countStock' => ! ReportPeriod::summarized($period),
             'cashDays' => $cash->daysBetween($from, $to),
             'remittances' => Remittance::with('user')->whereBetween('remitted_at', [$from, $to])->latest('remitted_at')->limit(50)->get(),

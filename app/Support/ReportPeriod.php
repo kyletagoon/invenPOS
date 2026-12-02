@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\DamagedItem;
+use App\Models\CashOpening;
 use App\Models\Exchange;
 use App\Models\Expense;
 use App\Models\Product;
@@ -44,6 +45,7 @@ class ReportPeriod
             Expense::min('created_at'), VoidLog::min('created_at'),
             StockRequest::min('created_at'), DamagedItem::min('created_at'),
             Remittance::min('remitted_at'),
+            Expense::min('expense_date'), CashOpening::min('business_date'),
         ])->filter()->min();
 
         return Carbon::parse($oldest ?? now())->min(now())->startOfDay();

@@ -110,7 +110,7 @@
                         </div>
                         <div class="mb-3">
                             <label for="detailsPass" class="form-label">Current password <span class="text-body-secondary">(only needed when you change your email)</span></label>
-                            <input id="detailsPass" type="password" name="current_password" autocomplete="current-password"
+                            <input id="detailsPass" data-unsaved-ignore type="password" name="current_password" autocomplete="current-password"
                                    class="form-control @error('current_password', 'details') is-invalid @enderror">
                             @error('current_password', 'details')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>

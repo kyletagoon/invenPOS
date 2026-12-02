@@ -104,7 +104,9 @@ function toggleProductMode() {
     function scanProduct() {
         InvenScan.open('Scan Product', code => {
             const options = Array.from(productSelect.options);
-            const match = options.find(opt => opt.text.includes(code) || opt.value === code);
+            const scanned = String(code).trim().toUpperCase();
+            const match = options.find(opt => scanned && [opt.dataset.sku || opt.value, opt.dataset.barcode]
+                .some(identifier => identifier && identifier.toUpperCase() === scanned));
 
             if (match) {
                 productSelect.value = match.value;

@@ -26,7 +26,7 @@ const frontend_reports = JSON.parse(document.currentScript.previousElementSiblin
         const modal = document.getElementById('exportModal');
         const error = document.getElementById('exportError');
         const exportButton = form.querySelector('[type="submit"]');
-        const skipCount = document.getElementById('exportSkipCount');
+
         let exporting = false;
 
         if (stockStep) {
@@ -78,6 +78,9 @@ const frontend_reports = JSON.parse(document.currentScript.previousElementSiblin
                 link.remove();
                 setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 
+                if (stockStep && options.method === 'POST') {
+                    document.getElementById('exportSuccess').addEventListener('hidden.bs.toast', () => window.location.reload(), { once: true });
+                }
                 bootstrap.Modal.getInstance(modal)?.hide();
                 bootstrap.Toast.getOrCreateInstance(document.getElementById('exportSuccess'), { delay: 3000 }).show();
             } catch (failure) {
@@ -102,9 +105,18 @@ const frontend_reports = JSON.parse(document.currentScript.previousElementSiblin
             downloadReport(form.action, { method: 'POST', body: new FormData(form) });
         });
 
-        skipCount?.addEventListener('click', event => {
-            event.preventDefault();
-            downloadReport(skipCount.href);
+        form.querySelectorAll('[data-export-without-counting]').forEach(link => {
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                downloadReport(link.href);
+            });
+        });
+
+        form.querySelector('[data-skip-cash]')?.addEventListener('click', () => {
+            const body = new FormData(form);
+            body.delete('counted');
+            body.set('skip_cash', '1');
+            downloadReport(form.action, { method: 'POST', body });
         });
 
         modal.addEventListener('shown.bs.modal', () => {

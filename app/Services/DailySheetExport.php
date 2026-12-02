@@ -30,7 +30,7 @@ class DailySheetExport
 
     public function __construct(private CashService $cash, private DailyStockCounts $stockCounts) {}
 
-    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom', ?array $actualStock = null): Spreadsheet
+    public function build(Carbon $from, Carbon $to, ?float $counted = null, string $period = 'custom', ?array $actualStock = null, bool $skipCash = false): Spreadsheet
     {
         $spreadsheet = new Spreadsheet;
         $spreadsheet->removeSheetByIndex(0);
@@ -53,7 +53,7 @@ class DailySheetExport
         }
         // 2. SHORT PERIODS -> Daily Tabs
         else {
-            $previousTitle = null;
+            $previousOpeningCell = null;
             $previousStock = $this->stockCounts->forDay($from->copy()->subDay());
 
             foreach (CarbonPeriod::create($from->copy()->startOfDay(), $to->copy()->startOfDay()) as $day) {
@@ -62,10 +62,16 @@ class DailySheetExport
                 $sheet = $spreadsheet->createSheet();
                 $sheet->setTitle($day->format('m.d.y'));
 
-                $endingStock = ($day->isSameDay($to) ? $actualStock : null) ?? $this->stockCounts->forDay($day);
-                $this->fillDay($sheet, $day, $products, $previousTitle, $day->isSameDay($to) ? $counted : null, $previousStock, $endingStock);
+                $saved = $this->stockCounts->record($day);
+                $savedStock = json_decode($saved?->quantities ?? '{}', true, flags: JSON_THROW_ON_ERROR);
+                $endingStock = ($day->isSameDay($to) ? $actualStock : null) ?? $savedStock;
+                $dayCount = $day->isSameDay($to) ? $counted : null;
+                if (! $day->isSameDay($to) && $saved?->counted_cash !== null) {
+                    $dayCount = (float) $saved->counted_cash;
+                }
+                $uncounted = $dayCount === null && ($saved !== null || $skipCash);
+                $previousOpeningCell = $this->fillDay($sheet, $day, $products, $previousOpeningCell, $dayCount, $previousStock, $endingStock, $uncounted);
                 $previousStock = $endingStock;
-                $previousTitle = $sheet->getTitle();
             }
         }
 
@@ -299,7 +305,7 @@ class DailySheetExport
         }
     }
 
-    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousTitle, ?float $counted, array $previousStock, array $endingStock): void
+    private function fillDay(Worksheet $sheet, Carbon $day, iterable $products, ?string $previousOpeningCell, ?float $counted, array $previousStock, array $endingStock, bool $uncounted): string
     {
         $start = $day->copy()->startOfDay();
         $end = $day->copy()->endOfDay();
@@ -374,7 +380,11 @@ class DailySheetExport
             if (isset($endingStock[$product->id])) {
                 $sheet->setCellValue("J$row", $endingStock[$product->id]);
             }
-            $sheet->setCellValue("K$row", (float) ($soldToday[$product->id]['gross'] ?? 0));
+            // A completed zero-price sale must stay free even when the catalog has an original price.
+            $amountFormula = $qtySold > 0 && $price == 0
+                ? "=ROUND(C$row*H$row,2)"
+                : "=ROUND(IF(C$row>0,C$row*H$row,B$row*H$row),2)";
+            $sheet->setCellValue("K$row", $amountFormula);
             if ($discount > 0) {
                 $sheet->setCellValue("L$row", $discount);
             }
@@ -412,30 +422,36 @@ class DailySheetExport
         $sheet->getStyle("B2:C$lastProductRow")->getNumberFormat()->setFormatCode(self::MONEY);
         $sheet->getStyle("K2:M$lastDetailRow")->getNumberFormat()->setFormatCode(self::MONEY_DASH);
 
-        [$cash, $gcash, $other] = $this->paymentTotals($start, $end);
+        [$cash, $electronicPayments] = $this->paymentTotals($start, $end);
         [$expenseTotal, $expenseLines] = $this->expenses($day);
 
         $fig = $this->cash->figures($day);
         $remits = Remittance::with('user')->whereBetween('remitted_at', [$start, $end])->orderBy('remitted_at')->get();
 
         $r = $totalRow + 2;
-        $rGcash = $r + 1;
-        $rExpense = $r + 2;
-        $rOpening = $r + 3;
-        $rTotal = $r + 4;
-        $rRemit = $r + 6;
-        $rNext = $r + 7;
+        $rExpense = $r + 1 + count($electronicPayments);
+        $rOpening = $rExpense + 1;
+        $rTopups = $rExpense + 2;
+        $rTotal = $rExpense + 3;
+        $rRemit = $rExpense + 5;
+        $rNext = $rExpense + 6;
 
-        $sheet->setCellValue("A$r", 'Cash on hand');
-        $sheet->setCellValue("A$rGcash", 'GCASH');
+        $sheet->setCellValue("A$r", 'Cash before remittances');
+        $paymentRow = $r + 1;
+        foreach ($electronicPayments as $label => $amount) {
+            $sheet->setCellValueExplicit("A$paymentRow", (string) $label, DataType::TYPE_STRING);
+            $sheet->setCellValue("B$paymentRow", $amount);
+            $paymentRow++;
+        }
         $sheet->setCellValue("A$rExpense", 'Expense');
         $sheet->setCellValue("A$rOpening", 'Less: Opening balance');
+        $sheet->setCellValue("A$rTopups", 'Exchange top-ups received');
         $sheet->setCellValue("A$rTotal", 'Total Sales');
         $sheet->setCellValue("A$rRemit", 'remittance');
         $sheet->setCellValue("A$rNext", 'opening balance');
 
-        $sheet->setCellValue("B$rGcash", $gcash + $other);
         $sheet->setCellValue("B$rExpense", $expenseTotal);
+        $sheet->setCellValue("B$rTopups", (float) Exchange::whereBetween('created_at', [$start, $end])->sum('top_up_amount'));
 
         if ($fig['has_row']) {
             $sheet->setCellValue("B$rOpening", $fig['opening']);
@@ -449,28 +465,26 @@ class DailySheetExport
                 $sheet->setCellValue("C$rOpening", $text);
                 $sheet->getStyle("C$rOpening")->getFont()->setItalic(true)->getColor()->setRGB(self::RED);
             }
-        } elseif ($previousTitle) {
-            $sheet->setCellValue("B$rOpening", "='".$previousTitle."'!B".$rNext);
+        } elseif ($previousOpeningCell !== null) {
+            $sheet->setCellValue("B$rOpening", '='.$previousOpeningCell);
         } else {
             $sheet->setCellValue("B$rOpening", $fig['opening']);
         }
 
-        $sheet->setCellValue("B$rTotal", "=B$r+B$rRemit+B$rGcash+B$rExpense-B$rOpening");
-        $sheet->setCellValue("B$rNext", "=B$r");
+        $sheet->setCellValue("B$rTotal", "=SUM(B$r:B$rExpense)-B$rOpening");
+        $sheet->setCellValue("B$rNext", "=B$r-B$rRemit");
 
         $expected = $fig['on_hand'];
 
-        if ($counted !== null) {
-            $sheet->setCellValue("B$r", round($counted, 2));
-        } else {
-            $sheet->setCellValue("B$r", $expected);
-        }
+        $sheet->setCellValue("G$r", 'Drawer after remittances');
+        $sheet->setCellValue("H$r", round($counted ?? $expected, 2));
+        $sheet->setCellValue("B$r", "=H$r+B$rRemit");
         if ($remits->isNotEmpty()) {
             $sheet->setCellValue("B$rRemit", round((float) $remits->sum('amount'), 2));
         }
 
-        $sheet->setCellValue("E$rTotal", "=M$totalRow-B$rTotal");
-        $sheet->setCellValue("C$rTotal", "=IF(E$rTotal<0,\"OVER\",IF(E$rTotal>0,\"SHORT\",\"\"))");
+        $sheet->setCellValue("E$rTotal", "=ROUND(M$totalRow+B$rTopups-B$rTotal,2)");
+        $sheet->setCellValue("C$rTotal", "=IF(E$rTotal<0,\"OVER\",IF(E$rTotal>0,\"SHORT\",\"EQUAL\"))");
         $sheet->getStyle("E$rTotal")->getFont()->getColor()->setRGB(self::RED);
         $sheet->getStyle("E$rTotal")->getNumberFormat()->setFormatCode(self::MONEY);
 
@@ -481,16 +495,21 @@ class DailySheetExport
             $line++;
         }
 
-        $sheet->setCellValue("H$r", 'System cash sales: '.number_format($cash, 2));
-        $sheet->getStyle("H$r")->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
+        $sheet->getStyle("H$r")->getNumberFormat()->setFormatCode(self::MONEY);
+        $sheet->setCellValue("G$rExpense", 'System cash sales: '.number_format($cash, 2));
 
         if ($counted !== null) {
             $diff = round($counted - $expected, 2);
             $verdict = abs($diff) < 0.01 ? 'EQUAL' : ($diff < 0 ? 'SHORT by '.number_format(abs($diff), 2) : 'OVER by '.number_format($diff, 2));
             $sheet->setCellValue('H'.($r + 1), 'Counted at export: '.number_format($counted, 2).'. System expected: '.number_format($expected, 2).'. '.$verdict.'.');
             $sheet->getStyle('H'.($r + 1))->getFont()->setItalic(true)->getColor()->setRGB(abs($diff) < 0.01 ? '7F7F7F' : self::RED);
+        } elseif ($uncounted) {
+            $sheet->setCellValue("G$r", 'Expected cash on hand');
+            $sheet->setCellValue('H'.($r + 1), 'Uncounted: cash figure is the system estimate.');
+            $sheet->setCellValue("C$rTotal", null);
+            $sheet->setCellValue("E$rTotal", null);
         } elseif ($fig['has_row']) {
-            $sheet->setCellValue('H'.($r + 1), 'Cash on hand is filled in by the system. Type the real count to check over or short.');
+            $sheet->setCellValue('H'.($r + 1), 'Enter the physical count in H'.$r.' to check the drawer.');
             $sheet->getStyle('H'.($r + 1))->getFont()->setItalic(true)->getColor()->setRGB('7F7F7F');
         }
 
@@ -518,36 +537,40 @@ class DailySheetExport
             $sheet->getColumnDimension($col)->setWidth(13);
         }
         $sheet->freezePane('B2');
+        return "'".$sheet->getTitle()."'!B".$rNext;
     }
 
     private function paymentTotals(Carbon $start, Carbon $end): array
     {
         $rows = app(PaymentLedger::class)->query($start, $end)
-            ->groupBy(DB::raw('LOWER(payments.m_payment)'))
-            ->selectRaw('LOWER(payments.m_payment) as method, SUM(payments.amount) as total')
-            ->get();
+            ->select('payments.m_payment', 'payments.reference_no', 'payments.amount')
+            ->cursor();
 
-        $cash = $gcash = $other = 0.0;
+        $cash = 0.0;
+        $electronic = [];
+        $labels = ['gcash' => 'GCASH', 'maya' => 'Maya', 'bank_transfer' => 'Bank transfer', 'card' => 'Card'];
 
         foreach ($rows as $row) {
-            $method = (string) $row->method;
-            $total = (float) $row->total;
+            $method = $row->m_payment;
+            $total = (float) $row->amount;
 
             if ($method === 'cash') {
                 $cash += $total;
-            } elseif (str_contains($method, 'gcash') || str_contains($method, 'g-cash')) {
-                $gcash += $total;
-            } else {
-                $other += $total;
+                continue;
             }
+            $reference = explode('·', $row->reference_no ?? '', 2);
+            $label = $labels[$method] ?? (count($reference) === 2 ? trim($reference[0]) : 'Other');
+            $electronic[$label] = ($electronic[$label] ?? 0) + $total;
         }
 
-        return [$cash, $gcash, $other];
+        ksort($electronic, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return [$cash, $electronic];
     }
 
     private function expenses(Carbon $day): array
     {
-        $rows = DB::table('expense')->where('expense_date', $day->toDateString())->get(['description', 'amount']);
+        $rows = DB::table('expense')->whereNull('voided_at')->where('expense_date', $day->toDateString())->get(['description', 'amount']);
         $lines = $rows->map(fn ($e) => rtrim(rtrim(number_format((float) $e->amount, 2, '.', ''), '0'), '.').' '.$e->description)->all();
 
         return [(float) $rows->sum('amount'), $lines];

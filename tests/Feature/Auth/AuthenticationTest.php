@@ -45,7 +45,9 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
+        $this->freezeSecond();
         $user = User::factory()->create();
+        $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin'));
 
         $response = $this->post('/login', [
             'username' => $user->username,
@@ -54,6 +56,8 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertTrue($user->fresh()->last_login_at->equalTo(now()));
+        $this->get('/admin/users')->assertOk()->assertSee(now()->format('M d, Y h:i A'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
@@ -66,6 +70,7 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertGuest();
+        $this->assertNull($user->fresh()->last_login_at);
     }
 
     public function test_users_can_logout(): void

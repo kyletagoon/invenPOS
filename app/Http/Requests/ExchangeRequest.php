@@ -25,7 +25,7 @@ class ExchangeRequest extends FormRequest
             'items.*.product_id' => ['required', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'payment.method' => ['nullable', 'in:cash,gcash,maya,card,bank_transfer,other'],
-            'payment.amount' => ['nullable', 'numeric', 'min:0'],
+            'payment.amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
             'payment.reference_no' => ['nullable', 'string', 'max:100'],
             'payment.manually_verified' => ['nullable', 'boolean'],
             'payment.other_type' => ['nullable', 'string', 'max:40'],

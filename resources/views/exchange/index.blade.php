@@ -107,7 +107,9 @@
                     <input id="exchangePaymentAmount" name="payment[amount]" type="number" min="0.01" step="0.01" value="{{ old('payment.amount') }}" class="form-control mb-2">
                     <button type="button" id="exchangeExact" class="btn btn-outline-dark btn-sm w-100 mb-2">Exact amount</button>
                     <div id="exchangeOtherBox" class="d-none"><label for="exchangeOtherType" class="form-label small">Payment type</label>
-                        <input id="exchangeOtherType" name="payment[other_type]" maxlength="40" value="{{ old('payment.other_type') }}" class="form-control mb-2"></div>
+                        <input id="exchangeOtherType" name="payment[other_type]" list="savedPaymentTypes" maxlength="40" value="{{ old('payment.other_type') }}" placeholder="Choose or enter a payment type" class="form-control mb-2">
+                        @include('partials.payment-type-options')
+                    </div>
                     <div id="exchangeReferenceBox" class="d-none">
                         <div class="alert alert-warning small py-2">Confirm received funds in the store’s own wallet or bank account. A reference number does not verify payment.</div>
                         <label for="exchangeReference" class="form-label small">Full reference number</label>

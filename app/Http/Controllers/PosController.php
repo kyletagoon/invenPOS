@@ -76,13 +76,10 @@ class PosController extends Controller
     {
         $sale = $checkout->checkout($request->user(), $request->validated());
 
-        $tendered = round(collect($request->validated('payments'))->sum('amount'), 2);
-        $change = max(0, round($tendered - (float) $sale->total, 2));
-
         return response()->json([
             'receipt_no' => $sale->receipt_no,
             'total' => $sale->total,
-            'receipt_url' => route('pos.receipt', ['sale' => $sale, 'change' => $change]),
+            'receipt_url' => route('pos.receipt', ['sale' => $sale, 'change' => (float) $sale->cash_change]),
         ]);
     }
 
@@ -121,7 +118,7 @@ class PosController extends Controller
     {
         abort_unless($request->user()->hasRole('admin') || $sale->user_id === $request->user()->id, 403);
         $sale->load('items', 'payments.receiptEvidence', 'cashier');
-        $change = (float) $request->query('change', 0);
+        $change = (float) $sale->cash_change;
 
         return view('pos.receipt', compact('sale', 'change'));
     }

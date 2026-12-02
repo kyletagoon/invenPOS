@@ -358,6 +358,9 @@
             </div>
             @if ($countStock)
                 <div class="modal-body" id="exportStockStep">
+                    @if ($savedCount)
+                        <input type="hidden" name="revision" value="{{ $savedCount->revision }}">
+                    @endif
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">
                             <thead><tr><th scope="col">Product</th><th scope="col">Total Stock</th><th scope="col">Actual Stock</th></tr></thead>
@@ -380,6 +383,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 pt-0" id="exportStockActions">
+                    <a class="small me-auto" data-export-without-counting href="{{ route('reports.daily-sheet', ['skip_cash' => 1, 'period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-primary" id="exportStockContinue">Continue</button>
                 </div>
@@ -406,16 +410,17 @@
                 <label for="exCounted" class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
                 <div class="input-group input-group-lg">
                     <span class="input-group-text">₱</span>
-                    <input type="number" name="counted" id="exCounted" min="0" max="99999999" step="0.01" class="form-control text-center" placeholder="0.00" required @if ($countStock) disabled @endif>
+                    <input type="number" name="counted" id="exCounted" value="{{ $savedCount?->counted_cash }}" min="0" max="99999999" step="0.01" class="form-control text-center" placeholder="0.00" required @if ($countStock) disabled @endif>
                 </div>
                 <div id="exResult" class="mt-3 text-center view-min-height-3rem" ></div>
             </div>
             <div class="alert alert-danger mx-3 mb-2 d-none" id="exportError" role="alert"></div>
             <div class="modal-footer border-0 pt-0 {{ $countStock ? 'd-none' : '' }}" id="exportCashActions">
                 @if ($countStock)
+                    <button type="button" class="btn btn-link btn-sm me-auto" data-skip-cash>Export without counting cash</button>
                     <button type="button" class="btn btn-outline-secondary" id="exportStockBack">Back</button>
                 @else
-                    <a class="small me-auto" id="exportSkipCount" href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
+                    <a class="small me-auto" data-export-without-counting href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 @endif
                 <button type="submit" class="btn btn-success px-4">Export</button>

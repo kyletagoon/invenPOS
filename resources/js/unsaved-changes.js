@@ -9,6 +9,7 @@ function initializeUnsavedChanges() {
         function snapshot(form) {
             const data = new FormData(form);
             data.delete('_token');
+            form.querySelectorAll('[data-unsaved-ignore]').forEach(field => data.delete(field.name));
             return JSON.stringify([...data].map(([key, value]) => [key, value instanceof File
                 ? (value.name ? [value.name, value.size, value.lastModified, value.type] : null) : value]));
         }

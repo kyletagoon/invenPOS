@@ -45,7 +45,7 @@ class DashboardDataService
                 'today' => $this->reports->summary($from, $to),
                 'week' => $this->reports->lastDays(7),
                 'pendingApprovals' => StockRequest::where('status', 'pending')->count(),
-                'expensesToday' => (float) Expense::whereDate('expense_date', now()->toDateString())->sum('amount'),
+                'expensesToday' => (float) Expense::active()->whereDate('expense_date', now()->toDateString())->sum('amount'),
                 'team' => $people->map(fn (User $p) => ['user' => $p, 's' => $summaries[$p->id]]),
                 'remitByUser' => Remittance::whereBetween('remitted_at', [$from, $to])
                     ->selectRaw('user_id, SUM(amount) as total')

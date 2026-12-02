@@ -64,6 +64,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <form data-unsaved="cash remittance" method="POST" action="{{ route('cash.remit') }}" class="modal-content border-0 shadow">
             @csrf
+            <input type="hidden" name="request_id" value="{{ \Illuminate\Support\Str::uuid() }}">
             <div class="modal-header border-0 pb-0">
                 <div>
                     <h5 class="modal-title mb-0">Remit cash</h5>
@@ -78,6 +79,7 @@
                     <input type="number" step="0.01" min="0.01" name="amount" id="remitAmount"
                            class="form-control @if ($remitErr->has('amount')) is-invalid @endif" value="{{ old('amount') }}" required>
                 </div>
+                @if ($remitErr->has('request_id'))<div class="text-danger small">Refresh the page and submit the remittance again.</div>@endif
                 @if ($remitErr->has('amount'))<div class="text-danger small">{{ $remitErr->first('amount') }}</div>@endif
 
                 <label class="form-label mt-3 mb-1">Note <span class="text-muted small">(optional)</span></label>

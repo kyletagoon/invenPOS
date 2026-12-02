@@ -65,18 +65,20 @@ class NotificationFeedService
             $requestsQuery->where('status', 'pending');
         } else {
             $requestsQuery->where('requested_by', $user->id)->where('status', '!=', 'pending');
+            $requestsQuery->orderByRaw('COALESCE(reviewed_at, created_at) DESC');
         }
 
         $requests = $requestsQuery->latest()->take(10)->get()->map(function ($req) use ($isAdmin) {
+            $eventTime = $isAdmin ? $req->created_at : ($req->reviewed_at ?? $req->created_at);
             return [
                 'id' => $req->id,
                 'type' => $isAdmin ? 'pending' : ($req->status === 'approved' ? 'approved' : 'rejected'),
                 'title' => 'Stock Request '.ucfirst($req->status),
                 'body' => 'Requested '.sprintf('%+d', $req->quantity_change).' for '.($req->product?->p_name ?? 'a product'),
                 'url' => route('stock-requests.index'),
-                'time_raw' => $req->created_at,
-                'ago' => $req->created_at->diffForHumans(),
-                'unread' => true,
+                'time_raw' => $eventTime,
+                'ago' => $eventTime->diffForHumans(),
+                'unread' => $isAdmin || $req->requester_read_at === null,
                 'unique_id' => 'req_'.$req->id,
             ];
         });
@@ -101,8 +103,20 @@ class NotificationFeedService
         return ['unread' => $unreadCount, 'items' => $finalItems];
     }
 
-    public function markSeen(User $user): void
+    public function markSeen(User $user, ?array $notificationIds = null, array $requestIds = []): void
     {
-        $user->unreadNotifications->markAsRead();
+        $notifications = $user->unreadNotifications();
+        if ($notificationIds !== null) {
+            $notifications->whereKey($notificationIds);
+        }
+        $notifications->update(['read_at' => now()]);
+
+        if ($requestIds && ! $user->hasRole('admin')) {
+            StockRequest::where('requested_by', $user->id)
+                ->whereKey($requestIds)
+                ->whereIn('status', [StockRequest::APPROVED, StockRequest::REJECTED])
+                ->whereNull('requester_read_at')
+                ->toBase()->update(['requester_read_at' => now()]);
+        }
     }
 }

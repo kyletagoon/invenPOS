@@ -17,12 +17,38 @@ class DailyStockCounts
         return json_decode($quantities ?? '{}', true, flags: JSON_THROW_ON_ERROR);
     }
 
-    public function save(Carbon $day, array $counts): void
+    public function record(Carbon $day): ?object
     {
-        DB::table('daily_stock_counts')->upsert([
-            'count_date' => $day->toDateString(),
-            'quantities' => json_encode((object) $counts, JSON_THROW_ON_ERROR),
-        ], ['count_date'], ['quantities']);
+        return DB::table('daily_stock_counts')->where('count_date', $day->toDateString())->first();
+    }
+
+    public function save(Carbon $day, array $counts, ?float $cash, int $revision, ?string $reason, \App\Models\User $user): void
+    {
+        $date = $day->toDateString();
+        $values = ['quantities' => json_encode((object) $counts, JSON_THROW_ON_ERROR), 'counted_cash' => $cash];
+        DB::transaction(function () use ($date, $values, $revision, $reason, $user) {
+            $rows = DB::table('daily_stock_counts')->where('count_date', $date);
+            if ($revision === 0) {
+                if (DB::table('daily_stock_counts')->insertOrIgnore(['count_date' => $date] + $values)) {
+                    return;
+                }
+            } else {
+                $previous = (clone $rows)->lockForUpdate()->first();
+                if ($previous && (int) $previous->revision === $revision
+                    && $rows->where('revision', $revision)->update($values + ['revision' => $revision + 1])) {
+                    DB::table('stock_count_corrections')->insert([
+                        'count_date' => $date, 'user_id' => $user->id, 'user_name' => $user->name, 'reason' => $reason ?? '',
+                        'previous_quantities' => $previous->quantities, 'previous_cash' => $previous->counted_cash,
+                        'created_at' => now(),
+                    ]);
+                    return;
+                }
+            }
+
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'actual_stock' => 'A count already exists or has changed. Refresh the report and reopen Export Reports.',
+            ]);
+        }, 5);
     }
 
     public function products(Carbon $day): Collection

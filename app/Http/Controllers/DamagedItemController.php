@@ -28,7 +28,7 @@ class DamagedItemController extends Controller
     {
         return view('damaged.index', [
             'items' => DamagedItem::with('product', 'user')->latest('received_date')->latest('id')->paginate(15),
-            'products' => Product::orderBy('p_name')->get(['id', 'p_name', 'p_quantity']),
+            'products' => Product::orderBy('p_name')->get(['id', 'p_name', 'p_quantity', 'sku', 'barcode']),
             'categories' => Category::orderBy('category_name')->get(),
         ]);
     }
@@ -41,7 +41,7 @@ class DamagedItemController extends Controller
             'new_product_category_id' => ['nullable', 'exists:categories,id'],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'reason' => ['required', 'string', 'max:200'],
-            'custom_reason' => ['nullable', 'string', 'max:200'],
+            'custom_reason' => ['required_if:reason,Other', 'nullable', 'string', 'max:200'],
             'received_date' => ['required', 'date', 'before_or_equal:today'],
             'stock_action' => ['required', 'in:log_only,deduct'],
         ]);
@@ -93,9 +93,6 @@ class DamagedItemController extends Controller
                     'received_date' => $data['received_date'],
                 ]);
 
-                $item->status = $status;
-                $item->save();
-
                 if ($shouldDeduct) {
                     $note = 'Damaged item: '.$finalReason;
 
@@ -103,7 +100,9 @@ class DamagedItemController extends Controller
                         $this->adjuster->applyDirect($product, $user, -(int) $data['quantity'], $note);
                         $message = 'Item recorded and removed from stock.';
                     } else {
-                        $this->submitter->submit($product, $user, -(int) $data['quantity'], $note);
+                        $stockRequest = $this->submitter->submit($product, $user, -(int) $data['quantity'], $note);
+                        $item->stock_request_id = $stockRequest->id;
+                        $item->save();
                         $message = 'Item recorded. Removal sent to admin for approval.';
                     }
                 } else {

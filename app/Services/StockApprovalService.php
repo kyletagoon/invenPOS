@@ -6,6 +6,7 @@ use App\Contracts\StockAdjuster;
 use App\Contracts\StockRequestSubmitter;
 use App\Contracts\StockReviewer;
 use App\Models\Product;
+use App\Models\DamagedItem;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
 use App\Models\User;
@@ -77,6 +78,9 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
                 'reviewed_by' => $admin->id,
                 'reviewed_at' => now(),
             ]);
+            if ($r->quantity_change < 0) {
+                DamagedItem::where('stock_request_id', $r->id)->update(['status' => 'deducted']);
+            }
         });
     }
 
@@ -95,6 +99,9 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
                 'reviewed_at' => now(),
                 'review_note' => $note,
             ]);
+            if ($r->quantity_change < 0) {
+                DamagedItem::where('stock_request_id', $r->id)->update(['status' => 'rejected']);
+            }
         });
     }
 }

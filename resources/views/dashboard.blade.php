@@ -22,12 +22,22 @@
     <div class="d-flex flex-wrap gap-2">
         <a href="{{ route('pos.index') }}" class="btn btn-danger">New sale</a>
         <a href="{{ route('exchange.index') }}" class="btn btn-outline-dark">Exchange</a>
+        @if ($isAdmin)
+            <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addPaymentType">Add payment</button>
+        @endif
         <a href="{{ route('products.create') }}" class="btn btn-outline-dark">Add product</a>
         <button type="button" id="dashScan" class="btn btn-dark d-inline-flex align-items-center gap-2" aria-label="Scan product or receipt QR code" title="Scan product or receipt QR code">
             @include('partials.qr-icon') Scan
         </button>
     </div>
 </div>
+
+@if ($isAdmin)
+    @if (session('payment_type_status'))
+        <div class="alert alert-success" role="status">{{ session('payment_type_status') }}</div>
+    @endif
+    @include('partials.payment-types-modal')
+@endif
 
 {{-- Number cards (all clickable) --}}
 <div class="sc-dashboard-stats {{ $isAdmin ? 'sc-dashboard-stats-admin' : 'sc-dashboard-stats-staff' }}">
