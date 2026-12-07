@@ -4,223 +4,606 @@
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/frontend/pos-index.css') }}">
 
+<style>
+    #discPreview {
+        margin: 12px 0 16px;
+        padding: 12px 16px;
+        border: 1px solid #86b99a;
+        border-left: 5px solid #198754;
+        border-radius: 10px;
+        background: #eaf7ee;
+        color: #14532d;
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.5;
+    }
+
+    #discPreview:empty {
+        display: none;
+    }
+
+    [data-bs-theme="dark"] #discPreview {
+        background: #183b2a;
+        border-color: #4d9869;
+        color: #c5f5d5;
+    }
+</style>
+
 @php
-    $presets = \App\Models\DiscountPreset::where('is_active', true)->orderByDesc('id')->get();
+    $canCustomDiscount = auth()->user()->hasRole('admin');
+
+    $presets = \App\Models\DiscountPreset::where('is_active', true)
+        ->orderByDesc('id')
+        ->get();
+
     $payQr = collect(['gcash', 'maya', 'bank_transfer'])
-        ->mapWithKeys(function ($m) {
-            $file = public_path("images/pay-qr/$m.png");
-            return [$m => file_exists($file) ? asset("images/pay-qr/$m.png") . '?v=' . filemtime($file) : null];
-        })->filter()->all();
+        ->mapWithKeys(function ($method) {
+            $file = public_path("images/pay-qr/$method.png");
+
+            return [
+                $method => file_exists($file)
+                    ? asset("images/pay-qr/$method.png") . '?v=' . filemtime($file)
+                    : null,
+            ];
+        })
+        ->filter()
+        ->all();
 @endphp
 
 <div class="mb-3">
     <div class="sc-eyebrow">Checkout</div>
-    <h2 class="mb-1">Point of sale</h2><p class="text-muted mb-0">Build a basket and complete the customer’s purchase.</p>
+    <h2 class="mb-1">Point of sale</h2>
+    <p class="text-muted mb-0">
+        Build a basket and complete the customer’s purchase.
+    </p>
 </div>
 
 <div class="row g-3">
     <!-- Products -->
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0"><div class="card-body">
-            <div class="input-group input-group-lg mb-2">
-                <input id="search" aria-label="Search products by name or SKU" class="form-control" autofocus placeholder="Search by name or SKU, or tap the QR button to scan">
-                <button type="button" class="btn btn-dark px-3" id="scanBtn" aria-label="Scan product QR code" title="Scan product QR code">
-                    @include('partials.qr-icon', ['size' => 24])
-                </button>
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="input-group input-group-lg mb-2">
+                    <input
+                        id="search"
+                        aria-label="Search products by name or SKU"
+                        class="form-control"
+                        autofocus
+                        placeholder="Search by name or SKU, or tap the QR button to scan"
+                    >
+
+                    <button
+                        type="button"
+                        class="btn btn-dark px-3"
+                        id="scanBtn"
+                        aria-label="Scan product QR code"
+                        title="Scan product QR code"
+                    >
+                        @include('partials.qr-icon', ['size' => 24])
+                    </button>
+                </div>
+
+                <div
+                    id="scanNote"
+                    role="status"
+                    aria-live="polite"
+                    class="small mb-2 view-min-height-1-25rem"
+                ></div>
+
+                <div id="chips" class="d-flex flex-wrap gap-2 mb-3"></div>
+                <div id="grid" class="row g-3 sc-pos-grid"></div>
             </div>
-            <div id="scanNote" role="status" aria-live="polite" class="small mb-2 view-min-height-1-25rem" ></div>
-            <div id="chips" class="d-flex flex-wrap gap-2 mb-3"></div>
-            <div id="grid" class="row g-3 sc-pos-grid"></div>
-        </div></div>
+        </div>
     </div>
 
     <!-- Current sale -->
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0"><div class="card-body p-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <div><h5 class="mb-0 fw-bold">Current sale</h5><small class="text-muted" id="count" role="status" aria-live="polite">0 items</small></div>
-                <button class="btn btn-sm btn-outline-danger" id="newSale">New sale</button>
-            </div>
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="mb-0 fw-bold">Current sale</h5>
 
-            <div id="cart"  class="view-max-height-400px-overflow-y-auto-padding-right-5px"></div>
-            <hr>
+                        <small
+                            class="text-muted"
+                            id="count"
+                            role="status"
+                            aria-live="polite"
+                        >0 items</small>
+                    </div>
 
-            <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong id="subtotal">0.00</strong></div>
-            <button type="button" class="btn btn-outline-success btn-sm w-100 mb-3" id="odToggle">Add order discount</button>
-            <input type="hidden" id="odType" value="fixed">
-            <input type="hidden" id="odValue" value="">
-            <div id="odRow" class="d-none">
-                <div class="d-flex justify-content-between text-success fw-semibold mb-2">
-                    <span id="odLabel">Order discount</span><span id="odAmount">0.00</span>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        id="newSale"
+                    >New sale</button>
                 </div>
-            </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <span class="fs-5 fw-bold">Total</span><strong class="fs-2 fw-bold text-dark" id="total">0.00</strong>
-            </div>
+                <div
+                    id="cart"
+                    class="view-max-height-400px-overflow-y-auto-padding-right-5px"
+                ></div>
 
-            <div id="saveBox" class="d-none">
-                <div class="alert alert-success d-flex justify-content-between align-items-center py-2 px-3 mb-3">
-                    <span>You save</span><strong id="saveAmt">₱0.00</strong>
+                <hr>
+
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Subtotal</span>
+                    <strong id="subtotal">0.00</strong>
                 </div>
-            </div>
 
-            <div id="error" role="alert" class="alert alert-danger mt-3 d-none"></div>
-            <button id="charge" class="btn btn-danger btn-lg w-100 mt-2 fw-bold" disabled>Charge ₱0.00</button>
-        </div></div>
+                <button
+                    type="button"
+                    class="btn btn-outline-success btn-sm w-100 mb-3"
+                    id="odToggle"
+                >Add order discount</button>
+
+                <input type="hidden" id="odType" value="fixed">
+                <input type="hidden" id="odValue" value="">
+
+                <div id="odRow" class="d-none">
+                    <div class="d-flex justify-content-between text-success fw-semibold mb-2">
+                        <span id="odLabel">Order discount</span>
+                        <span id="odAmount">0.00</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fs-5 fw-bold">Total</span>
+                    <strong class="fs-2 fw-bold text-dark" id="total">0.00</strong>
+                </div>
+
+                <div id="saveBox" class="d-none">
+                    <div class="alert alert-success d-flex justify-content-between align-items-center py-2 px-3 mb-3">
+                        <span>You save</span>
+                        <strong id="saveAmt">₱0.00</strong>
+                    </div>
+                </div>
+
+                <div
+                    id="error"
+                    role="alert"
+                    class="alert alert-danger mt-3 d-none"
+                ></div>
+
+                <button
+                    type="button"
+                    id="charge"
+                    class="btn btn-danger btn-lg w-100 mt-2 fw-bold"
+                    disabled
+                >Charge ₱0.00</button>
+            </div>
+        </div>
     </div>
 </div>
 
 <!-- Discount window -->
-<div class="modal fade" id="discModal" tabindex="-1" aria-hidden="true" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+<div
+    class="modal fade"
+    id="discModal"
+    tabindex="-1"
+    aria-hidden="true"
+    data-bs-theme="{{ auth()->user()->theme ?: 'light' }}"
+>
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0 pb-0">
                 <div>
-                    <h5 class="modal-title fw-bold mb-0" id="discTitle">Discount</h5>
+                    <h5 class="modal-title fw-bold mb-0" id="discTitle">
+                        Discount
+                    </h5>
                     <div class="small text-muted" id="discSub"></div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"
+                ></button>
             </div>
+
             <div class="modal-body">
-                <div class="btn-group w-100 mb-3" role="group">
-                    <button type="button" class="btn btn-dark" id="discFix">Fixed (₱)</button>
-                    <button type="button" class="btn btn-outline-dark" id="discPct">Percentage (%)</button>
+                <!-- Retained for JavaScript; hidden from staff. -->
+                <div @class(['d-none' => !$canCustomDiscount])>
+                    <div class="btn-group w-100 mb-3" role="group">
+                        <button
+                            type="button"
+                            class="btn btn-dark"
+                            id="discFix"
+                            @disabled(!$canCustomDiscount)
+                        >Fixed (₱)</button>
+
+                        <button
+                            type="button"
+                            class="btn btn-outline-dark"
+                            id="discPct"
+                            @disabled(!$canCustomDiscount)
+                        >Percentage (%)</button>
+                    </div>
+
+                    <label
+                        for="discValue"
+                        class="form-label fw-semibold small text-uppercase mb-1"
+                    >Discount value</label>
+
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text" id="discPre">₱</span>
+
+                        <input
+                            id="discValue"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            class="form-control text-center fw-bold"
+                            placeholder="0.00"
+                            @readonly(!$canCustomDiscount)
+                        >
+
+                        <span class="input-group-text d-none" id="discSuf">
+                            %
+                        </span>
+                    </div>
                 </div>
 
-                <label class="form-label fw-semibold small text-uppercase mb-1">Discount value</label>
-                <div class="input-group input-group-lg">
-                    <span class="input-group-text" id="discPre">₱</span>
-                    <input id="discValue" type="number" min="0" step="0.01" class="form-control text-center fw-bold" placeholder="0.00">
-                    <span class="input-group-text d-none" id="discSuf">%</span>
-                </div>
-                <div id="discWarn" class="text-danger small mt-1 d-none"></div>
-                <div id="discPreview" class="small text-muted mt-1 view-min-height-1-25rem" ></div>
+                <div
+                    id="discWarn"
+                    class="text-danger small mt-1 d-none"
+                ></div>
 
-                <div class="small text-uppercase fw-semibold text-muted mt-3 mb-2">Quick discounts</div>
+                <div
+                    id="discPreview"
+                    role="status"
+                    aria-live="polite"
+                ></div>
+
+                <div @class([
+                    'small text-uppercase fw-semibold text-muted mb-2',
+                    'mt-3' => $canCustomDiscount,
+                ])>
+                    Approved discounts
+                </div>
+
                 <div id="discPresets" class="row g-2">
-                    @forelse ($presets as $p)
+                    @forelse ($presets as $preset)
                         <div class="col-6 col-md-4">
-                            <button type="button" class="btn btn-outline-dark w-100 preset py-2" data-type="{{ $p->type }}" data-value="{{ $p->plainValue() }}">
-                                <div class="small fw-semibold view-line-height-1-2" >{{ $p->name }}</div>
-                                <div class="fs-5 fw-bold">{{ $p->valueLabel() }}</div>
+                            <button
+                                type="button"
+                                class="btn btn-outline-dark w-100 preset py-2"
+                                data-type="{{ $preset->type }}"
+                                data-value="{{ $preset->plainValue() }}"
+                            >
+                                <div class="small fw-semibold view-line-height-1-2">
+                                    {{ $preset->name }}
+                                </div>
+
+                                <div class="fs-5 fw-bold">
+                                    {{ $preset->valueLabel() }}
+                                </div>
                             </button>
                         </div>
                     @empty
-                        <div class="col-12 text-muted small">No shortcuts yet.</div>
+                        <div class="col-12 text-muted small">
+                            No approved discounts are available.
+                        </div>
                     @endforelse
                 </div>
             </div>
+
             <div class="modal-footer border-0 pt-0 d-flex">
                 @role('admin')
-                    <a href="{{ route('discounts.index') }}" class="btn btn-outline-secondary me-auto">Manage shortcuts</a>
+                    <a
+                        href="{{ route('discounts.index') }}"
+                        class="btn btn-outline-secondary me-auto"
+                    >Manage shortcuts</a>
                 @endrole
-                <button type="button" class="btn btn-outline-danger d-none" id="discRemove">Remove discount</button>
-                <button type="button" class="btn btn-dark px-4" id="discConfirm">Confirm</button>
+
+                <button
+                    type="button"
+                    class="btn btn-outline-danger d-none"
+                    id="discRemove"
+                >Remove discount</button>
+
+                <button
+                    type="button"
+                    class="btn btn-dark px-4"
+                    id="discConfirm"
+                >Confirm</button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Review window -->
-<div class="modal fade" id="reviewModal" tabindex="-1" aria-hidden="true" data-bs-theme="{{ auth()->user()->theme ?: 'light' }}">
+<div
+    class="modal fade"
+    id="reviewModal"
+    tabindex="-1"
+    aria-hidden="true"
+    data-bs-theme="{{ auth()->user()->theme ?: 'light' }}"
+>
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0 pb-0">
                 <div>
-                    <h5 class="modal-title fw-bold mb-0">Review the sale</h5>
-                    <div class="small text-muted">This sale has a discount. Please check it before taking payment.</div>
+                    <h5 class="modal-title fw-bold mb-0">
+                        Review the sale
+                    </h5>
+
+                    <div class="small text-muted">
+                        This sale has a discount.
+                        Please check it before taking payment.
+                    </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"
+                ></button>
             </div>
+
             <div class="modal-body">
                 <div id="reviewLines"></div>
                 <div id="reviewTotals" class="mt-3"></div>
             </div>
+
             <div class="modal-footer border-0 pt-0 d-flex">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back to edit</button>
-                <button type="button" class="btn btn-danger btn-lg flex-fill fw-bold" id="reviewGo">Continue to payment</button>
+                <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-dismiss="modal"
+                >Back to edit</button>
+
+                <button
+                    type="button"
+                    class="btn btn-danger btn-lg flex-fill fw-bold"
+                    id="reviewGo"
+                >Continue to payment</button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Payment window -->
-<div class="modal fade" id="payModal" tabindex="-1" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content border-0 shadow">
-        <div class="modal-header border-0 pb-0">
-            <h5 class="modal-title fw-bold">Payment</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-            <div class="text-center mb-3">
-                <div class="small fw-bold text-muted text-uppercase">Remaining balance</div>
-                <div class="display-4 fw-bold view-color-b5483f"  id="payDue">₱0.00</div>
+<div
+    class="modal fade"
+    id="payModal"
+    tabindex="-1"
+    data-bs-backdrop="static"
+>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Payment</h5>
+
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"
+                ></button>
             </div>
 
-            <dl class="sc-payment-summary">
-                <div><dt>Order total</dt><dd id="payOrderTotal">₱0.00</dd></div>
-                <div><dt>Payments added</dt><dd id="payAddedTotal">₱0.00</dd></div>
-            </dl>
+            <div class="modal-body">
+                <div class="text-center mb-3">
+                    <div class="small fw-bold text-muted text-uppercase">
+                        Remaining balance
+                    </div>
 
-            <div id="payLines" class="mb-3"></div>
-            <p id="paySplitStatus" class="sc-payment-status" role="status" aria-live="polite" aria-atomic="true"></p>
-            <div id="methodBar" class="d-flex flex-wrap gap-2 mb-3"></div>
-
-            <label for="payAmount" class="small fw-bold text-uppercase">Amount received</label>
-            <input id="payAmount" type="number" min="0" step="0.01" class="form-control form-control-lg text-center fw-bold fs-3" placeholder="₱0.00">
-            <div class="d-flex justify-content-between small mt-1">
-                <span class="text-muted">Type or tap the amount</span>
-                <a href="#" id="payClear" class="text-danger fw-bold">Clear</a>
-            </div>
-
-            <div id="refBox" class="mt-3 d-none">
-                <div class="alert alert-warning small py-2" role="note"><strong>Manual verification required.</strong> Confirm the received funds in the store’s own wallet or bank account before proceeding. A typed reference number does not verify payment.</div>
-                <div id="qrBox" class="text-center mb-3 d-none">
-                    <img id="qrImg" alt="Shop QR code" class="border rounded view-max-width-220px-width-100" >
-                    <div class="small text-muted mt-1">The customer scans this to pay the shop</div>
+                    <div
+                        class="display-4 fw-bold view-color-b5483f"
+                        id="payDue"
+                    >₱0.00</div>
                 </div>
-                <div id="otherBox" class="mb-3 d-none">
-                    <label for="payOther" class="small fw-bold text-uppercase">Payment type</label>
-                    <input id="payOther" type="text" readonly class="form-control form-control-lg text-center">
+
+                <dl class="sc-payment-summary">
+                    <div>
+                        <dt>Order total</dt>
+                        <dd id="payOrderTotal">₱0.00</dd>
+                    </div>
+
+                    <div>
+                        <dt>Payments added</dt>
+                        <dd id="payAddedTotal">₱0.00</dd>
+                    </div>
+                </dl>
+
+                <div id="payLines" class="mb-3"></div>
+
+                <p
+                    id="paySplitStatus"
+                    class="sc-payment-status"
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                ></p>
+
+                <div
+                    id="methodBar"
+                    class="d-flex flex-wrap gap-2 mb-3"
+                ></div>
+
+                <label
+                    for="payAmount"
+                    class="small fw-bold text-uppercase"
+                >Amount received</label>
+
+                <input
+                    id="payAmount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="form-control form-control-lg text-center fw-bold fs-3"
+                    placeholder="₱0.00"
+                >
+
+                <div class="d-flex justify-content-between small mt-1">
+                    <span class="text-muted">Type or tap the amount</span>
+
+                    <a
+                        href="#"
+                        id="payClear"
+                        class="text-danger fw-bold"
+                    >Clear</a>
                 </div>
-                <label for="payRef" class="small fw-bold text-uppercase" id="refLabel">Reference number</label>
-                <input id="payRef" type="text" class="form-control form-control-lg text-center" autocomplete="off">
-                <div class="small text-muted mt-1" id="refHelp"></div>
-                <div class="form-check mt-3 p-3 ps-5 border rounded bg-light">
-                    <div class="small mb-1">Payment amount to confirm: <strong id="receiptReviewAmount"></strong></div>
-                    <input id="receiptManuallyVerified" class="form-check-input" type="checkbox" disabled>
-                    <label class="form-check-label small fw-semibold" for="receiptManuallyVerified">I checked the received funds in the store’s own account, and the amount and full reference above are correct.</label>
+
+                <div id="refBox" class="mt-3 d-none">
+                    <div class="alert alert-warning small py-2" role="note">
+                        <strong>Manual verification required.</strong>
+                        Confirm the received funds in the store’s own wallet
+                        or bank account before proceeding.
+                        A typed reference number does not verify payment.
+                    </div>
+
+                    <div id="qrBox" class="text-center mb-3 d-none">
+                        <img
+                            id="qrImg"
+                            alt="Shop QR code"
+                            class="border rounded view-max-width-220px-width-100"
+                        >
+
+                        <div class="small text-muted mt-1">
+                            The customer scans this to pay the shop
+                        </div>
+                    </div>
+
+                    <div id="otherBox" class="mb-3 d-none">
+                        <label
+                            for="payOther"
+                            class="small fw-bold text-uppercase"
+                        >Payment type</label>
+
+                        <input
+                            id="payOther"
+                            type="text"
+                            readonly
+                            class="form-control form-control-lg text-center"
+                        >
+                    </div>
+
+                    <label
+                        for="payRef"
+                        class="small fw-bold text-uppercase"
+                        id="refLabel"
+                    >Reference number</label>
+
+                    <input
+                        id="payRef"
+                        type="text"
+                        class="form-control form-control-lg text-center"
+                        autocomplete="off"
+                    >
+
+                    <div
+                        class="small text-muted mt-1"
+                        id="refHelp"
+                    ></div>
+
+                    <div class="form-check mt-3 p-3 ps-5 border rounded bg-light">
+                        <div class="small mb-1">
+                            Payment amount to confirm:
+                            <strong id="receiptReviewAmount"></strong>
+                        </div>
+
+                        <input
+                            id="receiptManuallyVerified"
+                            class="form-check-input"
+                            type="checkbox"
+                            disabled
+                        >
+
+                        <label
+                            class="form-check-label small fw-semibold"
+                            for="receiptManuallyVerified"
+                        >
+                            I checked the received funds in the store’s own
+                            account, and the amount and full reference above
+                            are correct.
+                        </label>
+                    </div>
                 </div>
+
+                <div id="bills" class="row g-2 mt-2"></div>
+
+                <button
+                    type="button"
+                    id="payExact"
+                    class="btn bill-btn w-100 mt-4 shadow-sm"
+                >EXACT AMOUNT</button>
+
+                <div class="d-flex justify-content-between align-items-center mt-4 p-3 bg-light rounded">
+                    <span class="fs-5 fw-bold" id="payLabel">
+                        Remaining
+                    </span>
+
+                    <strong class="fs-3 fw-bold" id="payDiff">
+                        ₱0.00
+                    </strong>
+                </div>
+
+                <div
+                    role="alert"
+                    id="payError"
+                    class="text-danger small mt-2 text-center fw-bold"
+                ></div>
             </div>
 
-            <div id="bills" class="row g-2 mt-2"></div>
-            <button type="button" id="payExact" class="btn bill-btn w-100 mt-4 shadow-sm">EXACT AMOUNT</button>
+            <div class="modal-footer border-0 pt-0 d-flex gap-2">
+                <button
+                    type="button"
+                    id="splitBtn"
+                    class="btn btn-outline-secondary"
+                >Add split</button>
 
-            <div class="d-flex justify-content-between align-items-center mt-4 p-3 bg-light rounded">
-                <span class="fs-5 fw-bold" id="payLabel">Remaining</span><strong class="fs-3 fw-bold" id="payDiff">₱0.00</strong>
+                <button
+                    type="button"
+                    id="proceed"
+                    class="btn btn-danger btn-lg flex-fill fw-bold"
+                >PROCEED</button>
             </div>
-            <div role="alert" id="payError" class="text-danger small mt-2 text-center fw-bold"></div>
         </div>
-        <div class="modal-footer border-0 pt-0 d-flex gap-2">
-            <button type="button" id="splitBtn" class="btn btn-outline-secondary">Add split</button>
-            <button type="button" id="proceed" class="btn btn-danger btn-lg flex-fill fw-bold">PROCEED</button>
-        </div>
-    </div></div>
+    </div>
 </div>
 
 @php
-$frontend_pos = [
-    'csrf' => csrf_token(),
-    'checkoutUrl' => route('pos.checkout'),
-    'products' => $products,
-    'eventPrices' => $eventPrices,
-    'categories' => $categories,
-    'paymentQr' => $payQr,
-    'paymentTypes' => \Illuminate\Support\Facades\DB::table('payment_types')->orderBy('name')->get(),
-];
+    $frontend_pos = [
+        'canCustomDiscount' => $canCustomDiscount,
+        'csrf' => csrf_token(),
+        'checkoutUrl' => route('pos.checkout'),
+        'products' => $products,
+        'eventPrices' => $eventPrices,
+        'categories' => $categories,
+        'paymentQr' => $payQr,
+        'paymentTypes' => \Illuminate\Support\Facades\DB::table('payment_types')
+            ->orderBy('name')
+            ->get(),
+    ];
 @endphp
+
 <script type="application/json">@json($frontend_pos)</script>
 <script src="{{ asset('js/frontend/pos.js') }}"></script>
+
+<script>
+document.getElementById('discModal').addEventListener('show.bs.modal', () => {
+    if (frontend_pos.canCustomDiscount) return;
+
+    document.querySelectorAll('#discPresets .preset').forEach(button => {
+        const value = Number(button.dataset.value);
+        const type = button.dataset.type;
+
+        const exceedsLimit =
+            (type === 'fixed' && value > discMax()) ||
+            (type === 'percent' && value > MAX_PERCENT);
+
+        button.disabled = exceedsLimit;
+
+        button.title = exceedsLimit
+            ? 'This discount exceeds the amount available.'
+            : '';
+    });
+});
+</script>
+
 @vite('resources/js/payment-verification.js')
 @endsection
