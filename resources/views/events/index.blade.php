@@ -77,9 +77,9 @@
                 <span id="eventVisibleCount" class="small text-muted" role="status"></span>
                 <button type="button" id="selectVisibleProducts" class="btn btn-outline-dark btn-sm" disabled>Select all shown</button>
             </div>
-            <div class="border rounded bg-white p-2" style="max-height:240px;overflow-y:auto">
+            <div class="border rounded bg-white p-2 view-max-height-240px-overflow-y-auto" >
                 @foreach ($products as $p)
-                    <label class="d-flex gap-2 align-items-center prod-row py-1 d-none" style="cursor:pointer" data-name="{{ $p->p_name . ' ' . $p->sku }}" data-category="{{ $p->category_id }}">
+                    <label class="d-flex gap-2 align-items-center prod-row py-1 d-none view-cursor-pointer-alt"  data-name="{{ $p->p_name . ' ' . $p->sku }}" data-category="{{ $p->category_id }}">
                         <input type="checkbox" class="form-check-input mt-0" name="products[]" value="{{ $p->id }}" @checked(in_array($p->id, old('products', [])))>
                         <span class="small">{{ $p->p_name }} <span class="text-muted">{{ $p->sku }}</span></span>
                     </label>
@@ -87,7 +87,7 @@
                 <div id="eventProductsEmpty" class="small text-muted">Choose a category to see its items.</div>
             </div>
             <div class="small fw-semibold mt-2" id="eventSelectedCount" role="status">0 items selected</div>
-            <div id="eventSelectedProducts" class="d-flex flex-wrap gap-2 mt-1" style="max-height:160px;overflow-y:auto"></div>
+            <div id="eventSelectedProducts" class="d-flex flex-wrap gap-2 mt-1 view-max-height-160px-overflow-y-auto" ></div>
         </div>
 
         <div class="row g-2 align-items-end">
@@ -165,19 +165,5 @@
 @endphp
 <script type="application/json" id="eventSelectionData">@json($selectionData)</script>
 @vite('resources/js/event-selection.js')
-<script>
-    (function () {
-        const $ = id => document.getElementById(id);
-
-        function syncType() {
-            const pct = $('priceType').value === 'percent_off';
-            $('valueLabel').textContent = pct ? 'Percent off' : 'Price of each item';
-            $('valuePre').classList.toggle('d-none', pct);
-            $('valueSuf').classList.toggle('d-none', !pct);
-        }
-        $('priceType').addEventListener('change', syncType);
-        syncType();
-
-    })();
-</script>
+<script src="{{ asset('js/frontend/events.js') }}"></script>
 @endsection

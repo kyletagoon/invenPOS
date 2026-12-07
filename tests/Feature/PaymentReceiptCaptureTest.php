@@ -62,7 +62,8 @@ class PaymentReceiptCaptureTest extends TestCase
         $row = PaymentEvidence::findOrFail($proof['id']);
         Storage::disk('payment_receipts')->assertExists($row->image_path);
         $this->assertArrayNotHasKey('image_path', $proof);
-        $this->get($proof['url'])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $image = $this->get($proof['url'])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame($row->image_hash, hash('sha256', $image->streamedContent()));
         $this->actingAs($this->user())->get($proof['url'])->assertForbidden();
         $this->actingAs($this->user('admin'))->get($proof['url'])->assertOk();
     }
@@ -97,7 +98,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->actingAs($u);
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $payment = ['method' => $method, 'amount' => 100,
-                'reference_no' => 'FULL-1234567890'.$index, 'manually_verified' => true];
+                'reference_no' => $method === 'gcash' ? '001234567890' : 'FULL-1234567890'.$index, 'manually_verified' => true];
             if ($method === 'other') {
                 $payment['other_type'] = 'PayPal';
             }
@@ -113,23 +114,40 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->get('/pos')->assertOk()->assertDontSee('id="receiptCapture"', false)->assertDontSee('Upload receipt');
     }
 
+    public function test_checkout_rejects_fractional_centavos_and_mixed_gcash_references(): void
+    {
+        $this->actingAs($this->user());
+        $product = $this->product();
+        $items = [['product_id' => $product->id, 'quantity' => 1]];
+        foreach (['12ABC345', '123-456', '123 456'] as $reference) {
+            $this->postJson('/pos/checkout', ['items' => $items, 'payments' => [[
+                'method' => 'gcash', 'reference_no' => $reference, 'amount' => 100, 'manually_verified' => true,
+            ]]])->assertUnprocessable()->assertJsonValidationErrors('payments');
+        }
+        $this->postJson('/pos/checkout', ['items' => $items, 'payments' => [['method' => 'cash', 'amount' => 100.005]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('payments.0.amount');
+        $this->assertSame(0, Sale::count());
+        $this->assertSame(20, $product->fresh()->p_quantity);
+    }
+
     public function test_all_electronic_methods_store_full_reference_proof_and_manual_audit(): void
     {
         $u = $this->user();
         $p = $this->product();
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $proof = $this->proof($u, $method, $method === 'other' ? 'PayPal' : null);
-            $payload = $this->payload($p, $proof, $method, 'AB-1234567890'.$index);
+            $reference = $method === 'gcash' ? '001234567890' : 'AB-1234567890'.$index;
+            $payload = $this->payload($p, $proof, $method, $reference);
             if ($method === 'other') {
                 $payload['payments'][0]['other_type'] = 'PayPal';
             }
             $response = $this->postJson('/pos/checkout', $payload)->assertOk();
             $payment = Payment::where('receipt_evidence_id', $proof['id'])->firstOrFail();
-            $this->assertStringContainsString('AB-1234567890'.$index, $payment->reference_no);
+            $this->assertStringContainsString($reference, $payment->reference_no);
             $this->assertSame($u->id, $payment->manually_verified_by);
             $this->assertNotNull($payment->manually_verified_at);
             $this->assertNotNull($payment->reference_key);
-            $this->get($response->json('receipt_url'))->assertOk()->assertSee('payment receipt image')->assertSee('Manually verified by cashier')->assertSee('AB-1234567890'.$index);
+            $this->get($response->json('receipt_url'))->assertOk()->assertSee('payment receipt image')->assertSee('Manually verified by cashier')->assertSee($reference);
         }
         $this->assertSame(5, Sale::count());
         $this->assertSame(15, $p->fresh()->p_quantity);
@@ -156,10 +174,10 @@ class PaymentReceiptCaptureTest extends TestCase
     {
         $u = $this->user();
         $p = $this->product();
-        $first = $this->proof($u);
-        $this->postJson('/pos/checkout', $this->payload($p, $first, 'gcash', 'AB-1234567890'))->assertOk();
-        $second = $this->proof($u);
-        $this->postJson('/pos/checkout', $this->payload($p, $second, 'gcash', 'ab 1234567890'))->assertStatus(422);
+        $first = $this->proof($u, 'maya');
+        $this->postJson('/pos/checkout', $this->payload($p, $first, 'maya', 'AB-1234567890'))->assertOk();
+        $second = $this->proof($u, 'maya');
+        $this->postJson('/pos/checkout', $this->payload($p, $second, 'maya', 'ab 1234567890'))->assertStatus(422);
         $this->assertSame(1, Sale::count());
         $this->assertSame(19, $p->fresh()->p_quantity);
     }
@@ -255,12 +273,12 @@ class PaymentReceiptCaptureTest extends TestCase
         $user = $this->user();
         $product = $this->product();
         $first = $this->proof($user);
-        $this->postJson('/pos/checkout', $this->payload($product, $first, 'gcash', 'ABC-123456789'))->assertOk();
+        $this->postJson('/pos/checkout', $this->payload($product, $first, 'gcash', '0123456789'))->assertOk();
         $repository = \Mockery::mock(PaymentReferenceRepository::class);
         $repository->shouldReceive('receiptUsing')->andReturn(null);
         $this->app->instance(PaymentReferenceRepository::class, $repository);
         $second = $this->proof($user);
-        $this->postJson('/pos/checkout', $this->payload($product, $second, 'gcash', 'ABC123456789'))->assertStatus(422);
+        $this->postJson('/pos/checkout', $this->payload($product, $second, 'gcash', '0123456789'))->assertStatus(422);
         $this->assertSame(1, Sale::count());
         $this->assertSame(1, Payment::count());
         $this->assertSame(19, $product->fresh()->p_quantity);
@@ -286,7 +304,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $sale = Sale::create(['receipt_no' => 'R-LEGACY', 'user_id' => $user->id, 'subtotal' => 100, 'total' => 100, 'status' => 'completed']);
         Payment::create(['sale_id' => $sale->id, 'm_payment' => 'gcash', 'amount' => 100, 'reference_no' => '123456']);
         $proof = $this->proof($user);
-        $this->postJson('/pos/checkout', $this->payload($product, $proof, 'gcash', '12-34-56'))->assertStatus(422);
+        $this->postJson('/pos/checkout', $this->payload($product, $proof, 'gcash', '123456'))->assertStatus(422);
         $this->postJson('/pos/checkout', $this->payload($product, $proof, 'gcash', '999999123456'))->assertOk();
         $this->assertSame(2, Sale::count());
     }

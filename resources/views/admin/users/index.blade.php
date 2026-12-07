@@ -1,9 +1,9 @@
 @extends('layouts.bootstrap')
-@section('title', 'Employees')
+@section('title', 'User management')
 
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="mb-0 fw-bold">Users</h3>
+    <div><div class="sc-eyebrow">Team</div><h2 class="mb-1">User management</h2><p class="text-muted mb-0">Manage employee accounts and access.</p></div>
     <a href="{{ route('admin.users.create') }}" class="btn btn-dark px-4 rounded-pill">Add User</a>
 </div>
 
@@ -19,18 +19,11 @@
     <div class="alert alert-warning border-0 shadow-sm">
         <strong>{{ session('new_pin')['name'] }}</strong>: share this PIN now. It will not be shown again.
         <div class="d-flex gap-2 mt-2">
-            <input id="pin" readonly class="form-control fs-5 text-center bg-white border-warning" style="max-width:200px" value="{{ session('new_pin')['pin'] }}">
-            <button type="button" class="btn btn-dark" onclick="copyPin()">Copy</button>
+            <input id="pin" readonly class="form-control fs-5 text-center bg-white border-warning view-max-width-200px"  value="{{ session('new_pin')['pin'] }}">
+            <button type="button" class="btn btn-dark" data-action="copy-pin">Copy</button>
         </div>
     </div>
-    <script>
-        function copyPin() {
-            const i = document.getElementById('pin');
-            i.select();
-            if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(i.value); }
-            else { document.execCommand('copy'); }
-        }
-    </script>
+    <script src="{{ asset('js/frontend/users.js') }}"></script>
 @endif
 
 <div class="card shadow-sm border-0 rounded-4">
@@ -73,12 +66,12 @@
                         <td>
                             <div class="d-flex flex-column gap-1">
                                 <span class="d-flex align-items-center gap-2">
-                                    <span class="rounded-circle {{ $user->is_active ? 'bg-success' : 'bg-secondary' }}" style="width: 8px; height: 8px;"></span>
+                                    <span class="rounded-circle {{ $user->is_active ? 'bg-success' : 'bg-secondary' }} view-width-8px-height-8px" ></span>
                                     <span class="small text-muted">{{ $user->is_active ? 'Active' : 'Inactive' }}</span>
                                 </span>
                                 @if ($user->must_change_password)
                                     <span class="d-flex align-items-center gap-2">
-                                        <span class="rounded-circle bg-warning" style="width: 8px; height: 8px;"></span>
+                                        <span class="rounded-circle bg-warning view-width-8px-height-8px" ></span>
                                         <span class="small text-warning-emphasis">Password not set</span>
                                     </span>
                                 @endif

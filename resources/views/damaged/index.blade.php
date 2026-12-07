@@ -14,7 +14,7 @@
     
     <div class="mb-4 bg-light p-2 rounded border">
         <div class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" id="isNewProduct" onchange="toggleProductMode()">
+            <input class="form-check-input" type="checkbox" id="isNewProduct" data-change="product-mode">
             <label class="form-check-label fw-semibold" for="isNewProduct">
                 This is a brand new item (Not yet in the system)
             </label>
@@ -31,12 +31,12 @@
                 <select name="product_id" id="productSelect" class="form-select @error('product_id') is-invalid @enderror">
                     <option value="">Choose a product...</option>
                     @foreach ($products as $p)
-                        <option value="{{ $p->id }}" data-stock="{{ $p->p_quantity }}" {{ old('product_id') == $p->id ? 'selected' : '' }}>
+                        <option value="{{ $p->id }}" data-stock="{{ $p->p_quantity }}" data-sku="{{ $p->sku }}" data-barcode="{{ $p->barcode }}" {{ old('product_id') == $p->id ? 'selected' : '' }}>
                             {{ $p->p_name }} ({{ $p->p_quantity }} in stock)
                         </option>
                     @endforeach
                 </select>
-                <button type="button" class="btn btn-dark" onclick="scanProduct()" aria-label="Scan product QR code" title="Scan product QR code">
+                <button type="button" class="btn btn-dark" data-action="scan-product" aria-label="Scan product QR code" title="Scan product QR code">
                     @include('partials.qr-icon', ['size' => 20])
                 </button>
             </div>
@@ -64,7 +64,7 @@
             <label class="form-label small mb-1 fw-semibold">Quantity</label>
             <input type="number" name="quantity" min="1" value="{{ old('quantity') }}"
                    class="form-control @error('quantity') is-invalid @enderror" required>
-            <div id="stockIndicator" class="form-text mt-1 text-primary fw-bold" style="display: none;"></div>
+            <div id="stockIndicator" class="form-text mt-1 text-primary fw-bold view-display-none" ></div>
             @error('quantity') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         
@@ -78,7 +78,7 @@
 
         <div class="col-md-3">
             <label class="form-label small mb-1 fw-semibold">Reason</label>
-            <select name="reason" id="reasonSelect" class="form-select" onchange="toggleCustomReason()">
+            <select name="reason" id="reasonSelect" class="form-select" data-change="damage-reason">
                 <!-- Added classes to filter via JS later -->
                 <option value="Defective on Arrival" class="reason-new" {{ old('reason') == 'Defective on Arrival' ? 'selected' : '' }}>Defective on Arrival</option>
                 <option value="Torn" class="reason-existing" {{ old('reason') == 'Torn' ? 'selected' : '' }}>Torn / Ripped</option>
@@ -141,6 +141,8 @@
                                 <span class="badge bg-danger">Removed from Stock</span>
                             @elseif($item->status === 'pending')
                                 <span class="badge bg-warning text-dark">Pending Approval</span>
+                            @elseif($item->status === 'rejected')
+                                <span class="badge bg-secondary">Removal Rejected</span>
                             @else
                                 <span class="badge bg-secondary">Logged Only</span>
                             @endif
@@ -168,126 +170,5 @@
     {{ $items->links() }}
 </div>
 
-<script>
-
-    function toggleProductMode() {
-        const isNew = document.getElementById('isNewProduct').checked;
-        
-        // UI Elements
-        const existingWrapper = document.getElementById('existingProductWrapper');
-        const newWrapper = document.getElementById('newProductWrapper');
-        const newCategoryWrapper = document.getElementById('newProductCategoryWrapper');
-        const productSelect = document.getElementById('productSelect');
-        const newProductInput = document.getElementById('newProductInput');
-        const stockActionSelect = document.getElementById('stockActionSelect');
-        const reasonSelect = document.getElementById('reasonSelect');
-
-        // 1. Show/Hide Product Inputs
-        if (isNew) {
-            existingWrapper.classList.add('d-none');
-            productSelect.required = false;
-            
-            newWrapper.classList.remove('d-none');
-            newCategoryWrapper.classList.remove('d-none');
-            newProductInput.required = true;
-            
-            document.getElementById('stockIndicator').style.display = 'none';
-        } else {
-            existingWrapper.classList.remove('d-none');
-            productSelect.required = true;
-            
-            newWrapper.classList.add('d-none');
-            newCategoryWrapper.classList.add('d-none');
-            newProductInput.required = false;
-            newProductInput.value = '';
-            
-            updateStockIndicator();
-        }
-
-        // 2. Filter Stock Action Options
-        Array.from(stockActionSelect.options).forEach(opt => {
-            if (isNew) {
-                opt.hidden = (opt.value === 'deduct'); // Hide deduct
-            } else {
-                opt.hidden = (opt.value === 'log_only'); // Hide log_only
-            }
-        });
-        // Auto-select the visible one
-        stockActionSelect.value = isNew ? 'log_only' : 'deduct';
-
-        // 3. Filter Reason Options
-        Array.from(reasonSelect.options).forEach(opt => {
-            if (isNew) {
-                // New items can only be Defective on Arrival or Return to Supplier
-                if (opt.classList.contains('reason-existing')) opt.hidden = true;
-                else opt.hidden = false;
-            } else {
-                // Existing items can only be Torn, Stained, etc. (Not Defective on Arrival)
-                if (opt.classList.contains('reason-new')) opt.hidden = true;
-                else opt.hidden = false;
-            }
-        });
-
-        // Reset reason if the current selection got hidden
-        if (reasonSelect.options[reasonSelect.selectedIndex].hidden) {
-            reasonSelect.value = isNew ? 'Defective on Arrival' : 'Torn';
-        }
-
-        toggleCustomReason();
-    }
-
-    // --- CUSTOM REASON LOGIC ---
-    function toggleCustomReason() {
-        const reason = document.getElementById('reasonSelect').value;
-        const wrapper = document.getElementById('customReasonWrapper');
-        const input = document.getElementById('customReasonInput');
-
-        if (reason === 'Other') {
-            wrapper.classList.remove('d-none');
-            input.required = true;
-        } else {
-            wrapper.classList.add('d-none');
-            input.required = false;
-            input.value = '';
-        }
-    }
-    document.addEventListener('DOMContentLoaded', toggleCustomReason);
-
-    // --- LIVE STOCK INDICATOR ---
-    const productSelect = document.getElementById('productSelect');
-    const stockIndicator = document.getElementById('stockIndicator');
-
-    function updateStockIndicator() {
-        if (document.getElementById('isNewProduct').checked) return;
-        
-        const selectedOption = productSelect.options[productSelect.selectedIndex];
-        if (selectedOption.value) {
-            const stock = selectedOption.dataset.stock;
-            stockIndicator.textContent = `Current Stock: ${stock} pcs`;
-            stockIndicator.style.display = 'block';
-        } else {
-            stockIndicator.style.display = 'none';
-        }
-    }
-
-    productSelect.addEventListener('change', updateStockIndicator);
-
-    // --- SCANNER LOGIC ---
-    function scanProduct() {
-        InvenScan.open('Scan Product', code => {
-            const options = Array.from(productSelect.options);
-            const match = options.find(opt => opt.text.includes(code) || opt.value === code);
-            
-            if (match) {
-                productSelect.value = match.value;
-                updateStockIndicator();
-            } else {
-                appAlert('Product not found in the dropdown. You can use the "This is a brand new item" switch above.', 'Not Found');
-            }
-        });
-    }
-
-    // Run once on page load to set the correct state
-    document.addEventListener('DOMContentLoaded', toggleProductMode);
-</script>
+<script src="{{ asset('js/frontend/damaged.js') }}"></script>
 @endsection

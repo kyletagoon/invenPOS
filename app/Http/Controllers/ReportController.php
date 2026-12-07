@@ -6,6 +6,7 @@ use App\Exports\ExportRegistry;
 use App\Models\Remittance;
 use App\Models\VoidLog;
 use App\Services\CashService;
+use App\Services\DailyStockCounts;
 use App\Services\ExchangeHistory;
 use App\Services\ReportService;
 use App\Support\ReportPeriod;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function index(Request $request, ReportService $reports, CashService $cash)
+    public function index(Request $request, ReportService $reports, CashService $cash, DailyStockCounts $stockCounts)
     {
         $request->validate([
             'period' => ['nullable', 'string'],
@@ -41,6 +42,9 @@ class ReportController extends Controller
             'voids' => VoidLog::with('user')->where('p_name', 'like', 'Sale %')->whereBetween('created_at', [$from, $to])->latest('created_at')->get(),
 
             'cash' => $cash->figures($to),
+            'stockProducts' => ReportPeriod::summarized($period) ? collect() : $stockCounts->products($to),
+            'savedCount' => ReportPeriod::summarized($period) ? null : $stockCounts->record($to),
+            'countStock' => ! ReportPeriod::summarized($period),
             'cashDays' => $cash->daysBetween($from, $to),
             'remittances' => Remittance::with('user')->whereBetween('remitted_at', [$from, $to])->latest('remitted_at')->limit(50)->get(),
         ]);

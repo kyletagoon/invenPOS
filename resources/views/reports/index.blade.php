@@ -2,22 +2,10 @@
 @section('title', 'Sales & Reports')
 
 @section('content')
-<style>
-    .kpi .lbl { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6c757d; }
-    .kpi .val { font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
-    .kpi .sub { font-size: .82rem; color: #8a8f94; }
-    .nav-tabs .nav-link { color: #555; }
-    .nav-tabs .nav-link.active { font-weight: 600; color: #212529; }
-    .brk > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: .5rem 0; border-top: 1px solid #eee; }
-    .brk > div:first-child { border-top: 0; }
-    .brk > div.total { border-top: 2px solid #212529; margin-top: .25rem; padding-top: .75rem; font-size: 1.15rem; font-weight: 700; }
-    .brk .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
-    table.dc th, table.dc td { white-space: nowrap; }
-    table.dc td.note { white-space: normal; min-width: 160px; }
-</style>
+<link rel="stylesheet" href="{{ asset('css/frontend/reports-index.css') }}">
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-    <h2 class="mb-0">Sales &amp; Reports</h2>
+    <div><div class="sc-eyebrow">Performance</div><h2 class="mb-1">Sales &amp; reports</h2><p class="text-muted mb-0">Review sales, payments, and store performance.</p></div>
     <div class="d-flex gap-2 flex-wrap">
         <a href="{{ route('expenses.index') }}" class="btn btn-outline-dark">Expenses</a>
         <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#exportModal">Export Reports</button>
@@ -28,7 +16,7 @@
     <!-- Quick Select -->
     <div class="col-auto">
         <label class="form-label small mb-1 text-muted">Quick Select</label>
-        <select name="period" class="form-select" onchange="document.getElementById('fromDate').value=''; document.getElementById('toDate').value=''; this.form.submit()">
+        <select name="period" class="form-select" data-change="report-period">
             
             <!-- Dynamically show Custom Date if active -->
             @if($period === 'custom')
@@ -263,7 +251,7 @@
                                     <span class="text-muted">Matched</span>
                                 @else
                                     <span class="{{ $d['difference'] < 0 ? 'text-danger' : 'text-success' }} fw-semibold">{{ $d['difference'] > 0 ? '+' : '−' }}₱{{ number_format(abs($d['difference']), 2) }}</span>
-                                    @if ($d['note'])<div class="small text-muted" style="white-space:normal">{{ $d['note'] }}</div>@endif
+                                    @if ($d['note'])<div class="small text-muted view-white-space-normal" >{{ $d['note'] }}</div>@endif
                                 @endif
                             </td>
                             <td class="ps-4">{{ $d['user'] ?? '-' }}</td>
@@ -348,24 +336,59 @@
 
 @include('reports._exchanges')
 
-{{-- Count window: asks for the counted cash before exporting --}}
-@php
-    $expectedDrawer = round($cash['opening'] + $cash['sales'] - $cash['expenses'], 2);
-@endphp
+@error('actual_stock')
+    <div class="alert alert-danger">{{ $message }}</div>
+@enderror
+@error('actual_stock.*')
+    <div class="alert alert-danger">Enter a whole number of zero or more for every product.</div>
+@enderror
 <div class="modal fade" id="exportModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <form method="GET" action="{{ route('reports.daily-sheet') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable {{ $countStock ? 'modal-lg' : '' }}">
+        <form method="POST" action="{{ route('reports.daily-sheet.counted') }}" class="modal-content border-0 shadow" id="exportForm" data-unsaved-no-navigation>
+            @csrf
             <input type="hidden" name="period" value="{{ $period }}">
             <input type="hidden" name="from" value="{{ $from->format('Y-m-d') }}">
             <input type="hidden" name="to" value="{{ $to->format('Y-m-d') }}">
             <div class="modal-header border-0 pb-0">
                 <div>
-                    <h5 class="modal-title mb-0">Count the cash on hand</h5>
+                    <h5 class="modal-title mb-0" id="exportCountTitle">{{ $countStock ? 'Count actual stock' : 'Count the cash on hand' }}</h5>
                     <div class="small text-muted">For {{ $cash['date']->format('M d, Y') }} (last day of the report)</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
+            @if ($countStock)
+                <div class="modal-body" id="exportStockStep">
+                    @if ($savedCount)
+                        <input type="hidden" name="revision" value="{{ $savedCount->revision }}">
+                    @endif
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th scope="col">Product</th><th scope="col">Total Stock</th><th scope="col">Actual Stock</th></tr></thead>
+                            <tbody>
+                                @forelse ($stockProducts as $product)
+                                    <tr>
+                                        <th scope="row">{{ $product->p_name }}</th>
+                                        <td>{{ $product->ending_stock }}</td>
+                                        <td>
+                                            <input type="number" class="form-control" name="actual_stock[{{ $product->id }}]"
+                                                   aria-label="Actual stock for {{ $product->p_name }}" min="0" max="2147483647"
+                                                   step="1" inputmode="numeric" required>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="3">No products to count.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0" id="exportStockActions">
+                    <a class="small me-auto" data-export-without-counting href="{{ route('reports.daily-sheet', ['skip_cash' => 1, 'period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="exportStockContinue">Continue</button>
+                </div>
+            @endif
+            <div class="modal-body {{ $countStock ? 'd-none' : '' }}" id="exportCashStep">
                 <div class="border rounded p-3 mb-3 bg-light">
                     <div class="d-flex justify-content-between">
                         <span>Opening balance</span><span>₱{{ number_format($cash['opening'], 2) }}</span>
@@ -376,82 +399,56 @@
                     <div class="d-flex justify-content-between text-danger">
                         <span>Expenses</span><span>− ₱{{ number_format($cash['expenses'], 2) }}</span>
                     </div>
-                    <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">
-                        <span>Should be in the drawer</span><span>₱{{ number_format($expectedDrawer, 2) }}</span>
+                    <div class="d-flex justify-content-between text-danger">
+                        <span>Remitted</span><span>− ₱{{ number_format($cash['remitted'], 2) }}</span>
                     </div>
-                    <div class="small text-muted mt-1">Before remittance.</div>
+                    <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">
+                        <span>Should be in the drawer</span><span>₱{{ number_format($cash['on_hand'], 2) }}</span>
+                    </div>
                 </div>
 
-                <label class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
+                <label for="exCounted" class="form-label fw-semibold small text-uppercase mb-1">Cash counted in the drawer</label>
                 <div class="input-group input-group-lg">
                     <span class="input-group-text">₱</span>
-                    <input type="number" name="counted" id="exCounted" min="0" step="0.01" class="form-control text-center" placeholder="0.00" required>
+                    <input type="number" name="counted" id="exCounted" value="{{ $savedCount?->counted_cash }}" min="0" max="99999999" step="0.01" class="form-control text-center" placeholder="0.00" required @if ($countStock) disabled @endif>
                 </div>
-                <div id="exResult" class="mt-3 text-center" style="min-height:3rem"></div>
+                <div id="exResult" class="mt-3 text-center view-min-height-3rem" ></div>
             </div>
-            <div class="modal-footer border-0 pt-0 d-flex">
-                <a class="small me-auto" href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <div class="alert alert-danger mx-3 mb-2 d-none" id="exportError" role="alert"></div>
+            <div class="modal-footer border-0 pt-0 {{ $countStock ? 'd-none' : '' }}" id="exportCashActions">
+                @if ($countStock)
+                    <button type="button" class="btn btn-link btn-sm me-auto" data-skip-cash>Export without counting cash</button>
+                    <button type="button" class="btn btn-outline-secondary" id="exportStockBack">Back</button>
+                @else
+                    <a class="small me-auto" data-export-without-counting href="{{ route('reports.daily-sheet', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}">Export without counting</a>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                @endif
                 <button type="submit" class="btn btn-success px-4">Export</button>
             </div>
         </form>
     </div>
 </div>
-<script>
-    (function () {
-        const expected = @json($expectedDrawer);
-        const input = document.getElementById('exCounted');
-        const out = document.getElementById('exResult');
-
-        input.addEventListener('input', function () {
-            if (input.value === '') { out.innerHTML = ''; return; }
-            const diff = Math.round((parseFloat(input.value) - expected) * 100) / 100;
-            const money = n => '₱' + Math.abs(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-            if (Math.abs(diff) < 0.01) {
-                out.innerHTML = '<span class="badge bg-success fs-6 px-3 py-2">Equal</span><div class="small text-muted mt-1">The count matches the system.</div>';
-            } else if (diff < 0) {
-                out.innerHTML = '<span class="badge bg-danger fs-6 px-3 py-2">Short ' + money(diff) + '</span><div class="small text-muted mt-1">There is less cash than the system expects.</div>';
-            } else {
-                out.innerHTML = '<span class="badge bg-warning text-dark fs-6 px-3 py-2">Over ' + money(diff) + '</span><div class="small text-muted mt-1">There is more cash than the system expects.</div>';
-            }
-        });
-
-        document.getElementById('exportModal').addEventListener('shown.bs.modal', () => input.focus());
-    })();
-</script>
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div class="toast text-bg-success border-0" id="exportSuccess" role="status" aria-live="polite" aria-atomic="true">
+        <div class="toast-body">Report exported successfully.</div>
+    </div>
+</div>
+@php
+$frontend_reports = [
+    'expectedDrawer' => $cash['on_hand']
+];
+@endphp
+<script type="application/json">@json($frontend_reports)</script>
+<script src="{{ asset('js/frontend/reports.js') }}"></script>
 
 <script src="{{ asset('vendor/chartjs/4.4.3/chart.umd.js') }}"></script>
-<script>
-    new Chart(document.getElementById('rangeChart'), {
-        type: 'line',
-        data: {
-            // FIX APPLIED HERE: Sorting by date so it reads Left (oldest) to Right (newest)
-            labels: @json($daily->sortBy('day')->pluck('day')),
-            datasets: [{
-                data: @json($daily->sortBy('day')->pluck('total')),
-                borderColor: '#B5483F',
-                backgroundColor: 'rgba(181,72,63,0.15)',
-                fill: true,
-                tension: 0.3,
-            }],
-        },
-        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
-    });
-
-    window.addEventListener('DOMContentLoaded', () => {
-        const KEY = 'reportsTab';
-        let want = location.hash.replace('#', '');
-        if (!want) { try { want = sessionStorage.getItem(KEY) || ''; } catch (e) {} }
-        if (want) {
-            const btn = document.querySelector('[data-bs-target="#' + want + '"]');
-            if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
-        }
-        document.querySelectorAll('[data-bs-toggle="tab"]').forEach(b => {
-            b.addEventListener('shown.bs.tab', e => {
-                try { sessionStorage.setItem(KEY, e.target.dataset.bsTarget.slice(1)); } catch (err) {}
-            });
-        });
-    });
-</script>
+@php
+$frontend_reports_chart = [
+    'labels' => $daily->sortBy('day')->pluck('day'),
+    'totals' => $daily->sortBy('day')->pluck('total')
+];
+@endphp
+<script src="{{ asset('js/frontend/chart-theme.js') }}"></script>
+<script type="application/json">@json($frontend_reports_chart)</script>
+<script src="{{ asset('js/frontend/reports-chart.js') }}"></script>
 @endsection

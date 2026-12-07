@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\DamagedItem;
+use App\Models\CashOpening;
 use App\Models\Exchange;
 use App\Models\Expense;
 use App\Models\Product;
+use App\Models\Remittance;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
@@ -42,6 +44,8 @@ class ReportPeriod
             StockMovement::min('created_at'), Exchange::min('created_at'),
             Expense::min('created_at'), VoidLog::min('created_at'),
             StockRequest::min('created_at'), DamagedItem::min('created_at'),
+            Remittance::min('remitted_at'),
+            Expense::min('expense_date'), CashOpening::min('business_date'),
         ])->filter()->min();
 
         return Carbon::parse($oldest ?? now())->min(now())->startOfDay();
@@ -49,7 +53,7 @@ class ReportPeriod
 
     public static function resolve(Request $request, string $default = 'today'): array
     {
-        $period = $request->input('period', $default);
+        $period = $request->input('period') ?? $default;
         [$from, $to] = self::range($period);
         if ($request->filled('from') || $request->filled('to')) {
             $givenFrom = $request->filled('from') ? Carbon::parse($request->input('from'))->startOfDay() : $from;

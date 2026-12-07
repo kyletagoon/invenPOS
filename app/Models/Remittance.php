@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Remittance extends Model
 {
-    protected $fillable = ['user_id', 'amount', 'note', 'remitted_at'];
+    protected $fillable = ['request_id', 'user_id', 'amount', 'note', 'remitted_at'];
 
     protected function casts(): array
     {

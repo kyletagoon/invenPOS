@@ -1,0 +1,58 @@
+.product-card { cursor: pointer; transition: box-shadow .15s, transform .15s; border: 1px solid rgba(0,0,0,.05); }
+    .product-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-2px); }
+
+    .product-card .ph { height: 110px; background: var(--bs-secondary-bg); display: flex; align-items: center;
+                        justify-content: center; font-size: 2rem; color: var(--bs-secondary-color); }
+
+    .sc-app .bill-btn { background: #B5483F; color: #fff; font-size: 1.125rem; line-height: 1.4; min-height: 48px; padding: 10px 8px; border: 1px solid transparent; border-radius: 9px; font-weight: 600; }
+    .sc-app .bill-btn:hover { background: #9c3c34; color: #fff; }
+    .sc-app .bill-btn:active { background: #87372f; color: #fff; }
+    .sc-app .bill-btn:focus-visible { outline: 3px solid var(--sc-accent-text); outline-offset: 3px; }
+
+    .disc-bar { background: #e8f5ec; color: #146c43; border: 1px solid #badbcc; }
+
+    .qty-input {
+        max-width: 50px;
+        text-align: center;
+        font-weight: bold;
+        border-color: #dee2e6;
+    }
+    .qty-input:focus { border-color: #B5483F; box-shadow: 0 0 0 0.25rem rgba(181, 72, 63, 0.25); }
+    .qty-input::-webkit-outer-spin-button,
+    .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .qty-input[type=number] { -moz-appearance: textfield; }
+
+.sc-product-button { display: flex; width: 100%; height: 100%; align-items: center; gap: 12px; text-align: left; background: transparent; color: var(--sc-text); border: 1px solid transparent; border-radius: 10px; padding: 10px 8px; min-height: 94px; }
+.sc-product-button:hover { background: var(--sc-accent-soft); border-color: var(--sc-line); }
+.sc-product-image, .sc-product-placeholder { width: 64px; height: 72px; object-fit: contain; flex-shrink: 0; border-radius: 7px; background: var(--sc-paper); }
+.sc-product-placeholder { display: grid; place-items: center; color: var(--sc-muted); font-family: var(--sc-heading); font-size: 28px; }
+.sc-product-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.sc-product-name { font-weight: 600; font-size: .75rem; overflow-wrap: anywhere; }
+.sc-product-stock { color: var(--sc-muted); font-size: .6875rem; }
+.sc-product-price { font-size: .8125rem; font-weight: 600; }
+.sc-product-price s { color: var(--sc-muted); font-weight: 400; }
+.sc-product-add { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; color: var(--sc-accent-text); border: 1px solid var(--sc-line); border-radius: 50%; font-size: 23px; font-weight: 400; line-height: 1; }
+.sc-pos-grid { min-height: 180px; }
+.sc-app #chips { gap: 8px !important; }
+.sc-app #chips .btn { min-height: 34px; padding: 6px 14px; font-size: .6875rem; font-weight: 500; }
+.sc-app #chips .btn-danger { background: var(--sc-accent-soft); color: var(--sc-accent-text); border-color: var(--sc-accent-text); }
+[data-bs-theme='dark'] .sc-app #payDue { color: var(--sc-accent-text); }
+.sc-app #charge { min-height: 54px; margin-top: 22px !important; }
+.sc-app #total { font-size: 2rem !important; }
+
+.sc-payment-summary { display: grid; gap: 8px; padding: 14px 16px; margin-bottom: 16px; background: var(--bs-tertiary-bg); border: 1px solid var(--sc-line); border-radius: 10px; }
+.sc-payment-summary > div { display: flex; justify-content: space-between; gap: 16px; }
+.sc-payment-summary dt { font-weight: 500; color: var(--sc-muted); }
+.sc-payment-summary dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.sc-payment-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--sc-line); font-size: .8125rem; }
+.sc-payment-copy { min-width: 0; overflow-wrap: anywhere; }
+.sc-payment-copy small { display: block; margin-top: 4px; }
+.sc-payment-amount { white-space: nowrap; }
+.sc-app .sc-payment-remove { min-height: 44px; min-width: 44px; }
+.sc-payment-status { padding: 12px 14px; margin: 0 0 16px; background: var(--sc-accent-soft); color: var(--sc-text); border-left: 3px solid var(--sc-accent-text); border-radius: 8px; font-size: .8125rem; line-height: 1.6; }
+.sc-payment-status:empty { padding: 0; margin: 0; border: 0; }
+@media (max-width: 575.98px) {
+    .sc-payment-line { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+    .sc-payment-copy { grid-column: 1 / -1; }
+    .sc-payment-remove { justify-self: end; }
+}

@@ -8,8 +8,8 @@
 @endphp
 @if ($usePhoto)
     <img src="{{ asset('storage/' . $u->avatar_path) }}?v={{ optional($u->updated_at)->timestamp }}" alt=""
-         class="rounded-circle flex-shrink-0" style="width:{{ $s }}px;height:{{ $s }}px;object-fit:cover">
+         class="rounded-circle flex-shrink-0 sc-avatar sc-avatar-photo" style="--avatar-size:{{ $s }}px">
 @else
-    <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
-          style="width:{{ $s }}px;height:{{ $s }}px;background:{{ $color }};font-size:{{ round($s * 0.4) }}px">{{ $initials }}</span>
+    <span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0 sc-avatar"
+          style="--avatar-size:{{ $s }}px;--avatar-color:{{ $color }};--avatar-font-size:{{ round($s * 0.4) }}px">{{ $initials }}</span>
 @endif

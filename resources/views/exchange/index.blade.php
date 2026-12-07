@@ -9,24 +9,12 @@
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex gap-2 mb-4" id="lookupForm">
-    <input class="form-control" style="max-width:360px" name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt number (R-000012 or 12)" aria-label="Receipt number" required>
+    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt number (R-000012 or 12)" aria-label="Receipt number" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
 @if($sale)
-<style>
-    .exchange-product {transition:box-shadow .15s;overflow:hidden;}
-    .exchange-product:hover:not(:disabled) {box-shadow:0 4px 12px rgba(0,0,0,.15);}
-    .exchange-product:focus-visible {outline:3px solid var(--bs-primary);outline-offset:2px;}
-    .exchange-product:disabled {opacity:.6;}
-    .exchange-product .product-photo {height:110px;width:100%;object-fit:contain;background:var(--bs-tertiary-bg);}
-    .exchange-grid-scroll {max-height:65vh;overflow-y:auto;padding:3px;}
-    .exchange-line.active-return {border:2px solid var(--bs-primary);}
-    .exchange-product-name {overflow-wrap:anywhere;}
-    .exchange-thumbnail {width:64px;height:64px;flex:0 0 64px;overflow:hidden;border-radius:6px;background:var(--bs-tertiary-bg);}
-    .exchange-thumbnail img {width:100%;height:100%;object-fit:contain;}
-    .exchange-thumbnail-placeholder {height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.7rem;color:var(--bs-secondary-color);}
-</style>
+<link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
     @csrf
     <input type="hidden" name="client_uuid" value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}">
@@ -70,7 +58,7 @@
                             <span class="exchange-thumbnail-placeholder">No image</span>
                         @endif
                     </div>
-                    <div class="flex-grow-1" style="min-width:0"><strong class="exchange-product-name">{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
+                    <div class="flex-grow-1 view-min-width-0" ><strong class="exchange-product-name">{{ $item->p_name }}</strong><div class="small text-muted">₱{{ number_format($line['paid_cents'] / 100, 2) }} paid each · {{ $line['left'] }} returnable</div></div>
                 </div>
                 <div class="card-body">
                     <div class="form-check mb-2">
@@ -119,7 +107,9 @@
                     <input id="exchangePaymentAmount" name="payment[amount]" type="number" min="0.01" step="0.01" value="{{ old('payment.amount') }}" class="form-control mb-2">
                     <button type="button" id="exchangeExact" class="btn btn-outline-dark btn-sm w-100 mb-2">Exact amount</button>
                     <div id="exchangeOtherBox" class="d-none"><label for="exchangeOtherType" class="form-label small">Payment type</label>
-                        <input id="exchangeOtherType" name="payment[other_type]" maxlength="40" value="{{ old('payment.other_type') }}" class="form-control mb-2"></div>
+                        <input id="exchangeOtherType" name="payment[other_type]" list="savedPaymentTypes" maxlength="40" value="{{ old('payment.other_type') }}" placeholder="Choose or enter a payment type" class="form-control mb-2">
+                        @include('partials.payment-type-options')
+                    </div>
                     <div id="exchangeReferenceBox" class="d-none">
                         <div class="alert alert-warning small py-2">Confirm received funds in the store’s own wallet or bank account. A reference number does not verify payment.</div>
                         <label for="exchangeReference" class="form-label small">Full reference number</label>
@@ -140,11 +130,11 @@
             <input type="hidden" class="replacement-product" data-field="product_id">
             <div class="d-flex justify-content-between gap-2 align-items-start">
                 <div class="replacement-thumbnail exchange-thumbnail"></div>
-                <div class="small flex-grow-1" style="min-width:0"><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
+                <div class="small flex-grow-1 view-min-width-0" ><strong class="replacement-name exchange-product-name"></strong><div class="replacement-sku text-muted"></div></div>
                 <button type="button" class="btn btn-outline-danger btn-sm remove-replacement">Remove</button>
             </div>
             <label class="d-flex align-items-center gap-2 small mt-2">Replacement quantity
-                <input class="form-control form-control-sm replacement-qty" data-field="quantity" type="number" min="1" step="1" value="1" style="max-width:90px" required>
+                <input class="form-control form-control-sm replacement-qty view-max-width-90px" data-field="quantity" type="number" min="1" step="1" value="1"  required>
             </label>
         </div>
     </template>
@@ -158,22 +148,14 @@
 <h5 class="mt-4">Recent exchanges</h5>
 <div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Top-up</th><th>Actions</th></tr></thead><tbody>
 @forelse($recent as $exchange)
-<tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td>₱{{ number_format($exchange->top_up_amount, 2) }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" onclick="printSilently('{{ route('exchange.memo', $exchange) }}')">Print memo</button></td></tr>
+<tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td>₱{{ number_format($exchange->top_up_amount, 2) }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" data-action="print-silently" data-url="{{ route('exchange.memo', $exchange) }}">Print memo</button></td></tr>
 @empty<tr><td colspan="6">No exchanges yet.</td></tr>@endforelse
 </tbody></table></div>
-<script>
-function printSilently(url) {
-    const frame = document.createElement('iframe');
-    Object.assign(frame.style, {position: 'absolute', width: '0', height: '0', border: '0'});
-    frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
-    frame.src = url;
-    document.body.appendChild(frame);
-}
-document.getElementById('scanReceipt').addEventListener('click', () => {
-    InvenScan.open('Scan receipt', code => { document.getElementById('receiptBox').value = code; document.getElementById('lookupForm').requestSubmit(); });
-});
-@if(session('print_memo_url'))
-window.addEventListener('DOMContentLoaded', () => printSilently(@json(session('print_memo_url'))));
-@endif
-</script>
+@php
+$frontend_exchange = [
+    'memoUrl' => session('print_memo_url')
+];
+@endphp
+<script type="application/json">@json($frontend_exchange)</script>
+<script src="{{ asset('js/frontend/exchange.js') }}"></script>
 @endsection

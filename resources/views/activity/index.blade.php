@@ -19,7 +19,8 @@
         'stock' => ['Stock', 'primary'],
         'damaged' => ['Damaged', 'warning'], 
         'expense' => ['Expense', 'secondary'],
-        'exchange' => ['Exchange', 'info'], // ADDED
+        'remittance' => ['Remittance', 'secondary'],
+        'exchange' => ['Exchange', 'exchange'],
     ];
 @endphp
 
@@ -40,7 +41,7 @@
         @if ($isAdmin)
             <div>
                 <label class="form-label small mb-1 text-muted">Employee</label>
-                <select name="user_id" class="form-select" onchange="this.form.submit()">
+                <select name="user_id" class="form-select" data-change="submit">
                     <option value="all" @selected(!$person)>All Employees</option>
                     @foreach ($people as $p)
                         <option value="{{ $p->id }}" @selected($person && $person->id === $p->id)>{{ $p->name }}</option>
@@ -51,7 +52,7 @@
         
         <div>
             <label class="form-label small mb-1 text-muted">Time Period</label>
-            <select name="period" class="form-select" onchange="this.form.submit()">
+            <select name="period" class="form-select" data-change="submit">
                 @foreach ($periods as $key => $label)
                     <option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>
                 @endforeach
@@ -92,10 +93,10 @@
     <div class="card mb-2"><ul class="list-group list-group-flush">
         @foreach ($events as $e)
             <li class="list-group-item d-flex align-items-center gap-3 py-2">
-                <span class="text-muted small flex-shrink-0" style="width:70px">{{ $e['time']->format('h:i A') }}</span>
-                <span class="badge bg-{{ $badge[$e['type']][1] }} flex-shrink-0" style="width:70px">{{ $badge[$e['type']][0] }}</span>
+                <span class="text-muted small flex-shrink-0 view-width-70px" >{{ $e['time']->format('h:i A') }}</span>
+                <span class="badge bg-{{ $badge[$e['type']][1] }} flex-shrink-0 view-width-70px" >{{ $badge[$e['type']][0] }}</span>
                 
-                <div class="d-flex align-items-center gap-2 flex-shrink-0" style="width: 200px;">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0 view-width-200px" >
                     @if(!empty($e['user_model']))
                         @include('partials.avatar', ['user' => $e['user_model'], 'size' => 26])
                         <span class="fw-semibold text-truncate" title="{{ $e['user_model']->name }}">
@@ -108,12 +109,8 @@
                     <div class="d-flex align-items-center flex-wrap gap-2">
                         <span>{{ $e['title'] }}</span>
                         
-                        @if(!empty($e['url']) && in_array($e['type'], ['sale', 'void']))
-                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
-                                 View Receipt
-                            </a>
-                        @elseif(!empty($e['url']) && $e['type'] === 'exchange')
-                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-info py-0 px-2" style="font-size: 0.75rem;">
+                        @if(!empty($e['url']) && $e['type'] === 'exchange')
+                            <a href="{{ $e['url'] }}" target="_blank" class="btn btn-sm btn-outline-exchange d-inline-flex align-items-center justify-content-center px-2 view-font-size-0-75rem" >
                                  View Exchange
                             </a>
                         @endif
@@ -122,7 +119,7 @@
                     @if ($e['detail'])<div class="small text-muted mt-1">{{ $e['detail'] }}</div>@endif
                 </div>
                 
-                <div class="fw-semibold text-end flex-shrink-0" style="min-width: 80px;">
+                <div class="fw-semibold text-end flex-shrink-0 view-min-width-80px" >
                     @if ($e['amount'] !== null)
                         ₱{{ number_format($e['amount'], 2) }}
                     @endif

@@ -61,6 +61,7 @@ class CheckoutService
                     'subtotal' => $subtotal,
                     'discount' => $orderDiscount,
                     'total' => $total,
+                    'cash_change' => max(0, round(array_sum(array_column($data['payments'], 'amount')) - $total, 2)),
                     'vat_rate' => 0,
                     'vat_amount' => 0,
                     'status' => Sale::STATUS_COMPLETED,

@@ -17,6 +17,7 @@ use App\Http\Controllers\LabelController;
 use App\Http\Controllers\LowStockController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentEvidenceController;
+use App\Http\Controllers\PaymentTypeController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -121,7 +122,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
 
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
-    Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+    Route::patch('/expenses/{expense}/void', [ExpenseController::class, 'void'])->name('expenses.void');
+
+    Route::post('/account/payment-types', [PaymentTypeController::class, 'store'])->name('payment-types.store');
+    Route::delete('/account/payment-types/{key}', [PaymentTypeController::class, 'destroy'])->name('payment-types.destroy');
 
     // Discount shortcuts shown in the POS discount window
     Route::get('/discounts', [DiscountPresetController::class, 'index'])->name('discounts.index');
@@ -138,6 +142,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet');
+    Route::post('/reports/daily-sheet', [DailySheetController::class, 'download'])->name('reports.daily-sheet.counted');
 });
 
 require __DIR__.'/auth.php';

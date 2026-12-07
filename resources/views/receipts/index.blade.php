@@ -15,7 +15,7 @@
         <div class="col-md-4">
             <label class="form-label small mb-1 text-muted">Search Receipt</label>
             <div class="input-group">
-                <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt no." autocomplete="off" onkeydown="if(event.key === 'Enter') this.form.submit()">
+                <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt no." autocomplete="off" data-submit-enter>
                 <button type="button" id="rcScan" class="btn btn-dark" aria-label="Scan receipt QR code" title="Scan receipt QR code">
                     @include('partials.qr-icon')
                 </button>
@@ -25,7 +25,7 @@
         <!-- Quick Select -->
         <div class="col-md-3">
             <label class="form-label small mb-1 text-muted">Quick Select</label>
-            <select name="period" id="rcPeriod" class="form-select" onchange="document.getElementById('rcFrom').value=''; document.getElementById('rcTo').value=''; this.form.submit()">
+            <select name="period" id="rcPeriod" class="form-select" data-change="receipt-period">
                 <option value="today" @selected($period == 'today')>Today</option>
                 <option value="7_days" @selected($period == '7_days')>Last 7 Days</option>
                 <option value="this_month" @selected($period == 'this_month')>This Month</option>
@@ -43,12 +43,12 @@
         <!-- Dates -->
         <div class="col-md-2 col-6">
             <label class="form-label small mb-1 text-muted">From</label>
-            <input type="date" name="from" id="rcFrom" value="{{ $period === 'all_time' ? '' : request('from', $from->format('Y-m-d')) }}" class="form-control" onchange="this.form.submit();">
+            <input type="date" name="from" id="rcFrom" value="{{ $period === 'all_time' ? '' : request('from', $from->format('Y-m-d')) }}" class="form-control" data-change="submit">
         </div>
         
         <div class="col-md-3 col-6">
             <label class="form-label small mb-1 text-muted">To</label>
-            <input type="date" name="to" id="rcTo" value="{{ $period === 'all_time' ? '' : request('to', $to->format('Y-m-d')) }}" class="form-control" onchange="this.form.submit();">
+            <input type="date" name="to" id="rcTo" value="{{ $period === 'all_time' ? '' : request('to', $to->format('Y-m-d')) }}" class="form-control" data-change="submit">
         </div>
     </div>
 
@@ -57,7 +57,7 @@
         @if ($isAdmin)
             <div class="col-md-4">
                 <label class="form-label small mb-1 text-muted">Cashier</label>
-                <select name="user_id" class="form-select" onchange="this.form.submit()">
+                <select name="user_id" class="form-select" data-change="submit">
                     <option value="">All cashiers</option>
                     @foreach ($people as $p)
                         <option value="{{ $p->id }}" @selected(request('user_id') == $p->id)>{{ $p->name }}</option>
@@ -68,7 +68,7 @@
         
         <div class="col-md-4">
             <label class="form-label small mb-1 text-muted">Status</label>
-            <select name="status" class="form-select" onchange="this.form.submit()">
+            <select name="status" class="form-select" data-change="submit">
                 <option value="">All statuses</option>
                 <option value="completed" @selected(request('status') === 'completed')>Completed</option>
                 <option value="voided" @selected(request('status') === 'voided')>Voided</option>
@@ -90,7 +90,8 @@
     </div>
 </div></div>
 
-<table class="table table-striped align-middle">
+<div class="card mb-3"><div class="table-responsive" role="region" aria-label="Receipts" tabindex="0">
+<table class="table table-striped align-middle mb-0">
     <thead><tr><th>Receipt</th><th>Date and time</th><th>Cashier</th><th class="text-end">Pieces</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
     <tbody>
     @forelse ($sales as $s)
@@ -106,14 +107,14 @@
                 @else
                     <span class="badge bg-success">Completed</span>
                 @endif
-                @if (in_array($s->id, $exchangeIds))<span class="badge bg-primary">Exchange</span>@endif
+                @if (in_array($s->id, $exchangeIds))<span class="badge bg-primary">Already exchanged</span>@endif
             </td>
             <td class="text-end">
                 <div class="d-flex justify-content-end gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="printSilently('{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}')">Print</button>
+                    <a class="btn btn-sm btn-outline-secondary py-1 px-2" href="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">View Receipt</a>
                     
-                    @if($isAdmin && $s->status === 'completed')
-                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" onclick="openVoidModal({{ $s->id }}, '{{ $s->receipt_no }}')">Void</button>
+                    @if($isAdmin && $s->status === 'completed' && !in_array($s->id, $exchangeIds))
+                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" data-action="void-sale" data-sale-id="{{ $s->id }}" data-receipt="{{ $s->receipt_no }}">Void</button>
                     @endif
                 </div>
             </td>
@@ -123,6 +124,7 @@
     @endforelse
     </tbody>
 </table>
+</div></div>
 
 {{ $sales->links() }}
 
@@ -133,7 +135,7 @@
             @csrf
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title">Void Cashier Mistake</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <p>Are you sure you want to void receipt <strong id="voidReceiptNo"></strong>?</p>
@@ -155,38 +157,5 @@
     </div>
 </div>
 
-<script>
-    document.getElementById('rcScan').addEventListener('click', () => {
-        InvenScan.open('Scan the receipt QR code', code => {
-            document.getElementById('rcQ').value = String(code || '').trim();
-            document.getElementById('rcPeriod').value = 'all_time';
-            document.getElementById('rcFrom').value = ''; 
-            document.getElementById('rcTo').value = '';
-            document.getElementById('rcForm').submit();
-        });
-    });
-
-    function openVoidModal(saleId, receiptNo) {
-        document.getElementById('voidReceiptNo').textContent = receiptNo;
-        document.getElementById('voidForm').action = `/pos/void/${saleId}`;
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('voidModal')).show();
-    }
-
-    function printSilently(url) {
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'absolute';
-        iframe.style.width = '0px';
-        iframe.style.height = '0px';
-        iframe.style.border = 'none';
-        iframe.src = url;
-        document.body.appendChild(iframe);
-        iframe.onload = function() {
-            setTimeout(() => {
-                iframe.contentWindow.focus();
-                iframe.contentWindow.print();
-                setTimeout(() => document.body.removeChild(iframe), 2000);
-            }, 500); 
-        };
-    }
-</script>
+<script src="{{ asset('js/frontend/receipts.js') }}"></script>
 @endsection

@@ -17,10 +17,16 @@ class Expense extends Model
         'user_id', 'beneficiary_id', 'description', 'expense_category', 'amount', 'expense_date',
     ];
 
+    public function scopeActive(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNull('voided_at');
+    }
+
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'voided_at' => 'datetime',
         ];
     }
 

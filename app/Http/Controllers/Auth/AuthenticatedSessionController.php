@@ -36,6 +36,9 @@ class AuthenticatedSessionController extends Controller
     public function store(LoginRequest $request): RedirectResponse
     {
         $request->authenticate();
+        $user = $request->user();
+        $user->last_login_at = now();
+        $user->save();
 
         $request->session()->regenerate();
 

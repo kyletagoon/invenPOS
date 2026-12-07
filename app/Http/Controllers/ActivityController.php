@@ -26,7 +26,7 @@ class ActivityController extends Controller
         // Determine which person to show
         $person = $me;
         if ($isAdmin) {
-            $selected = $request->input('user_id', 'all');
+            $selected = $request->input('user_id') ?? 'all';
             if ($selected !== 'all') {
                 $person = User::findOrFail($selected);
             } else {
@@ -34,7 +34,7 @@ class ActivityController extends Controller
             }
         }
 
-        $period = $request->input('period', 'today');
+        $period = $request->input('period') ?? 'today';
         [$from, $to] = ReportPeriod::range($period);
 
         $events = $activity->feed($person, $from, $to);

@@ -78,6 +78,36 @@ class SolidNotificationTest extends TestCase
         $this->actingAs($employee)->getJson('/notifications')->assertOk()->assertJsonCount(3, 'items');
     }
 
+    public function test_employee_reads_visible_decisions_and_later_decisions_stay_unread(): void
+    {
+        $employee = $this->user('employee');
+        $other = $this->user('employee');
+        $product = Product::create(['p_name' => 'Bag', 'p_quantity' => 4]);
+        $makeRequest = fn (User $user, string $status) => StockRequest::create([
+            'product_id' => $product->id, 'requested_by' => $user->id,
+            'quantity_change' => 1, 'status' => $status,
+        ]);
+        $approved = $makeRequest($employee, 'approved');
+        $rejected = $makeRequest($employee, 'rejected');
+        $pending = $makeRequest($employee, 'pending');
+        $foreign = $makeRequest($other, 'approved');
+        $notice = $this->notification($employee);
+        $this->actingAs($employee)->getJson('/notifications')->assertJsonPath('unread', 3);
+
+        $later = $makeRequest($employee, 'approved');
+        $newNotice = $this->notification($employee);
+        $seen = ['notification_ids' => [$notice], 'request_ids' => [
+            $approved->id, $rejected->id, $pending->id, $foreign->id,
+        ]];
+        $this->postJson('/notifications/seen', $seen)->assertOk();
+        $this->postJson('/notifications/seen', $seen)->assertOk();
+        $items = collect($this->getJson('/notifications')->assertJsonPath('unread', 2)->json('items'));
+        $this->assertEqualsCanonicalizing(['req_'.$later->id, 'db_'.$newNotice], $items->where('unread', true)->pluck('unique_id')->all());
+        $this->assertNull($foreign->fresh()->requester_read_at);
+        $pending->update(['status' => 'rejected', 'reviewed_at' => now()]);
+        $this->getJson('/notifications')->assertJsonPath('unread', 3);
+    }
+
     public function test_seen_marks_only_own_database_notifications_and_keeps_feed_cap(): void
     {
         $employee = $this->user('employee');

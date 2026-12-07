@@ -1,0 +1,40 @@
+a.stat { display: block; text-decoration: none; color: inherit; }
+    a.stat .card { border: none; border-left: 4px solid var(--c, #B5483F); transition: box-shadow .15s, transform .15s; box-shadow: 0 2px 6px rgba(0,0,0,.05); }
+    a.stat:hover .card { box-shadow: 0 4px 14px rgba(0,0,0,.12); transform: translateY(-2px); }
+
+    .stat .ico { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+                 font-size: 0.8rem; font-weight: 700; color: #fff; background: var(--c, #B5483F); }
+
+    .stat .lbl { font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--bs-secondary-color); }
+    .stat .val { font-size: 1.35rem; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+    .stat .sub { font-size: .75rem; color: var(--bs-secondary-color); margin-top: 4px; }
+
+    /* Fixes the hover issue in Dark Mode */
+    a.lowrow { text-decoration: none; color: inherit; }
+    a.lowrow:hover { background: var(--bs-tertiary-bg); border-radius: 4px; }
+
+    .stack .card { height: auto !important; }
+
+/* Figma dashboard composition, using the controller’s existing summaries. */
+.sc-dashboard-stats { display: grid; gap: 16px; margin-bottom: 24px; }
+.sc-dashboard-stats > div { width: auto; padding: 0; }
+.sc-dashboard-stats-admin { grid-template-columns: minmax(220px, 1.3fr) repeat(3, minmax(0, 1fr)); }
+.sc-dashboard-stats-staff { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sc-dashboard-stats a.stat { height: 100%; }
+.sc-dashboard-stats .card { min-height: 108px; border-left: 1px solid var(--sc-line); }
+.sc-dashboard-stats .val { font-size: 1.75rem; letter-spacing: -.04em; }
+.sc-dashboard-stats .lbl { font-size: .6875rem; letter-spacing: .02em; }
+.sc-dashboard-stats .ico { border-radius: 8px; background: var(--sc-accent-soft); color: var(--sc-accent); }
+.sc-dashboard-stats-admin > div:first-child { grid-row: span 2; }
+.sc-dashboard-stats-admin > div:first-child .card { background: var(--sc-accent); border-color: var(--sc-accent) !important; color: white; }
+.sc-dashboard-stats-admin > div:first-child .card-body { display: flex; flex-direction: column; justify-content: center; padding: 28px !important; }
+.sc-dashboard-stats-admin > div:first-child .lbl, .sc-dashboard-stats-admin > div:first-child .sub { color: white; }
+.sc-dashboard-stats-admin > div:first-child .val { font-size: clamp(2rem, 3vw, 3rem); margin: 12px 0; }
+.sc-dashboard-stats-admin > div:first-child .ico { display: none; }
+.sc-dashboard-stats .sc-stat-cash { --c: #326b65; }
+.sc-dashboard-stats .sc-stat-stock { --c: #35794a; }
+.sc-dashboard-stats .sc-stat-warning { --c: #8a6a0a; }
+.sc-dashboard-stats .sc-stat-requests { --c: #775496; }
+.sc-dashboard-stats .sc-stat-expenses { --c: #6c757d; }
+@media (max-width: 1199.98px) { .sc-dashboard-stats-admin, .sc-dashboard-stats-staff { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .sc-dashboard-stats { gap: 10px; } .sc-dashboard-stats-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sc-dashboard-stats-admin > div:first-child { grid-column: span 2; grid-row: auto; } .sc-dashboard-stats .val { font-size: 1.5rem; } }

@@ -2,7 +2,7 @@
 @section('title', 'Add user')
 
 @section('content')
-<div class="mx-auto" style="max-width:480px">
+<div class="mx-auto view-max-width-480px" >
     <h2>Add user</h2>
 
     <form data-unsaved="new employee" method="POST" action="{{ route('admin.users.store') }}">

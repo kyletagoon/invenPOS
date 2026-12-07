@@ -36,8 +36,8 @@ class ExpenseController extends Controller
             'to'         => $to,
             'expenses'   => Expense::with('user', 'beneficiary')->whereBetween('expense_date', $range)
                                 ->orderByDesc('expense_date')->orderByDesc('id')->paginate(15)->withQueryString(),
-            'total'      => (float) Expense::whereBetween('expense_date', $range)->sum('amount'),
-            'today'      => (float) Expense::where('expense_date', now()->toDateString())->sum('amount'),
+            'total'      => (float) Expense::active()->whereBetween('expense_date', $range)->sum('amount'),
+            'today'      => (float) Expense::active()->where('expense_date', now()->toDateString())->sum('amount'),
             'categories' => self::CATEGORIES,
             'people'     => User::with('roles')->orderBy('name')->get(),
         ]);
@@ -58,10 +58,16 @@ class ExpenseController extends Controller
         return redirect()->route('expenses.index')->with('status', 'Expense saved.');
     }
 
-    public function destroy(Expense $expense): RedirectResponse
+    public function void(Request $request, Expense $expense): RedirectResponse
     {
-        $expense->delete();
+        $data = $request->validate(['void_reason' => ['required', 'string', 'max:255']]);
+        $updated = Expense::active()->whereKey($expense->id)->update([
+            'void_reason' => $data['void_reason'],
+            'voided_by' => $request->user()->id,
+            'voided_by_name' => $request->user()->name,
+            'voided_at' => now(),
+        ]);
 
-        return back()->with('status', 'Expense deleted.');
+        return back()->with('status', $updated ? 'Expense voided.' : 'Expense already voided.');
     }
 }

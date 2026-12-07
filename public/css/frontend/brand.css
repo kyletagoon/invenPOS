@@ -1,0 +1,44 @@
+/* Background-free shop artwork. The frame hides its transparent outer margins. */
+.sc-brand {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 92px;
+    max-width: 100%;
+    min-width: 0;
+    text-decoration: none;
+}
+.sc-logo-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1370 / 750;
+    overflow: hidden;
+    background: transparent;
+}
+.sc-logo-image {
+    position: absolute;
+    display: block;
+    width: 149.489051%;
+    max-width: none;
+    height: auto;
+    left: -24.817518%;
+    top: -80%;
+}
+.sc-sidebar-top .btn-close { position: absolute; right: 22px; }
+.sc-login-story .sc-brand { align-self: center; }
+.sc-profile-brand { display: block; width: 92px; }
+.sc-profile-logo-link { display: inline-block; }
+.sc-receipt-logo { width: 65px; max-width: 100%; margin: 0 auto 8px; }
+.sc-receipt-logo .sc-logo-frame { border-radius: 0; }
+@media print {
+    .sc-receipt-logo { width: 17mm; max-width: 100%; margin-bottom: 2mm; break-inside: avoid; }
+}
+
+/* Keep the transparent mark readable on the dark application surfaces. */
+.sc-sidebar .sc-logo-image,
+.sc-login-story .sc-logo-image,
+.dark .sc-profile-brand .sc-logo-image {
+    filter: brightness(0) invert(1);
+}
