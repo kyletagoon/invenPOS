@@ -13,15 +13,15 @@
         })->filter()->all();
 @endphp
 
-<div class="mb-3">
+<div class="mb-3 sc-pos-heading">
     <div class="sc-eyebrow">Checkout</div>
     <h2 class="mb-1">Point of sale</h2><p class="text-muted mb-0">Build a basket and complete the customer’s purchase.</p>
 </div>
 
-<div class="row g-3">
+<div class="row g-3 sc-pos-layout">
     <!-- Products -->
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0"><div class="card-body">
+        <div class="card shadow-sm border-0 sc-pos-products"><div class="card-body">
             <div class="input-group input-group-lg mb-2">
                 <input id="search" aria-label="Search products by name or SKU" class="form-control" autofocus placeholder="Search by name or SKU, or tap the QR button to scan">
                 <button type="button" class="btn btn-dark px-3" id="scanBtn" aria-label="Scan product QR code" title="Scan product QR code">
@@ -36,13 +36,14 @@
 
     <!-- Current sale -->
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0"><div class="card-body p-4">
+        <div class="card shadow-sm border-0 sc-pos-sale"><div class="card-body p-4">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div><h5 class="mb-0 fw-bold">Current sale</h5><small class="text-muted" id="count" role="status" aria-live="polite">0 items</small></div>
                 <button class="btn btn-sm btn-outline-danger" id="newSale">New sale</button>
             </div>
 
-            <div id="cart"  class="view-max-height-400px-overflow-y-auto-padding-right-5px"></div>
+            <div id="cart" class="view-max-height-400px-overflow-y-auto-padding-right-5px" role="region" aria-label="Current sale items" tabindex="0"></div>
+            <div class="sc-pos-sale-summary">
             <hr>
 
             <div class="d-flex justify-content-between mb-2"><span>Subtotal</span><strong id="subtotal">0.00</strong></div>
@@ -67,6 +68,7 @@
 
             <div id="error" role="alert" class="alert alert-danger mt-3 d-none"></div>
             <button id="charge" class="btn btn-danger btn-lg w-100 mt-2 fw-bold" disabled>Charge ₱0.00</button>
+            </div>
         </div></div>
     </div>
 </div>
