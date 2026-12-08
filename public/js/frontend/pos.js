@@ -333,6 +333,13 @@ el('reviewGo').addEventListener('click', () => {
 function dueNow() { return r2(Math.max(0, totals().total - pay.lines.reduce((s, l) => s + l.amount, 0))); }
 function payFail(msg) { el('payError').textContent = msg; }
 function paymentNotice(msg) { el('paySplitStatus').textContent = msg; }
+function splitMethodUsed(method, type = '') {
+  return pay.lines.some(line => line.method === method &&
+    (method !== 'other' || line.other.trim().toLowerCase() === type.trim().toLowerCase()));
+}
+function splitMethodUnavailable(method, type = '') {
+  return (method === 'cash' && pay.lines.length > 0) || splitMethodUsed(method, type);
+}
 
 function renderPay() {
   el('payDue').textContent = '₱' + dueNow().toFixed(2);
@@ -347,15 +354,18 @@ function renderPay() {
     </div>`).join('');
 
   el('methodBar').innerHTML = PAYMENT_TYPES.map(({method, name}, index) =>
-    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" ${method === 'cash' && pay.lines.length ? 'disabled title="Cash is unavailable for split payments"' : ''} onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
+    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" ${splitMethodUnavailable(method, method === 'other' ? name : '') ? `disabled title="${method === 'cash' ? 'Cash is unavailable for split payments' : 'Already added to split payments'}"` : ''} onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
 
-  el('paySplitHelp').textContent = pay.lines.length
-    ? 'Split payment is active. Choose a non-cash method; Cash is unavailable.'
+  const hasAvailableSplitMethod = PAYMENT_TYPES.some(({method, name}) => method !== 'cash' && !splitMethodUsed(method, method === 'other' ? name : ''));
+  el('paySplitHelp').textContent = pay.lines.length && !hasAvailableSplitMethod
+    ? 'All available non-cash methods have been used. Remove a payment to adjust its amount.'
+    : pay.lines.length
+    ? 'Choose an unused non-cash method. Methods already added and Cash are unavailable.'
     : 'For split payments, choose GCash, Maya, or another non-cash method.';
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
   el('payExact').classList.toggle('d-none', pay.method !== 'cash');
-  el('refBox').classList.toggle('d-none', pay.method === 'cash');
+  el('refBox').classList.toggle('d-none', !pay.method || pay.method === 'cash');
 
   const qr = PAY_QR[pay.method];
   el('qrBox').classList.toggle('d-none', !qr);
@@ -387,6 +397,7 @@ function selectPaymentType(index) {
 
 function setPayMethod(m, type = '') {
   if (m === 'cash' && pay.lines.length) return payFail('Cash is unavailable for split payments. Choose a non-cash method.');
+  if (splitMethodUsed(m, type)) return payFail('This payment method is already added. Choose another method or remove its existing payment.');
   window.PaymentReceipt?.reset();
   pay.method = m; pay.ref = ''; pay.other = type;
   el('payRef').value = ''; el('payOther').value = type;
@@ -448,16 +459,24 @@ function validateEntry() {
 
 el('splitBtn').addEventListener('click', () => {
   if (pay.method === 'cash') return payFail('To split this payment, choose a non-cash method first.');
+  if (splitMethodUsed(pay.method, pay.other)) return payFail('This payment method is already added. Choose another method.');
   const err = validateEntry();
   if (err) return payFail(err);
   const amt = r2(parseFloat(pay.amount));
   if (amt >= dueNow() - 0.009) return payFail('This amount covers the total. Press PROCEED.');
+  const addedMethod = pay.method === 'other' ? pay.other : METHODS[pay.method];
   pay.lines.push({ method: pay.method, amount: amt, ref: pay.ref.trim(), other: pay.other.trim(), ...(window.PaymentReceipt?.details() || {}) });
   window.PaymentReceipt?.reset();
   pay.amount = ''; pay.ref = '';
   el('payAmount').value = ''; el('payRef').value = '';
-  payFail(''); renderPay(); renderDiff();
-  paymentNotice('₱' + amt.toFixed(2) + ' ' + METHODS[pay.method] + ' payment added. Select a payment method for the remaining ₱' + dueNow().toFixed(2) + '.');
+  payFail('');
+  const nextMethod = PAYMENT_TYPES.findIndex(({method, name}) => method !== 'cash' && !splitMethodUsed(method, method === 'other' ? name : ''));
+  if (nextMethod >= 0) selectPaymentType(nextMethod);
+  else {
+    pay.method = ''; pay.other = ''; el('payOther').value = '';
+    renderPay(); renderDiff();
+  }
+  paymentNotice('₱' + amt.toFixed(2) + ' ' + addedMethod + ' payment added. Remaining balance: ₱' + dueNow().toFixed(2) + '.' + (nextMethod >= 0 ? ' Continue with the selected method.' : ' Remove a payment if you need to adjust its amount.'));
 });
 
 el('proceed').addEventListener('click', async () => {
