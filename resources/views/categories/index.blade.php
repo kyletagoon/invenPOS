@@ -2,10 +2,20 @@
 @section('title', 'Categories')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0">Categories</h2>
-    <button type="button" class="btn btn-success"
+<link rel="stylesheet" href="{{ asset('css/frontend/categories.css') }}">
+<div class="sc-category-heading">
+    <div>
+        <div class="sc-eyebrow">Inventory</div>
+        <h2>Categories</h2>
+        <p>Find products by category. Counts show product entries.</p>
+    </div>
+    <div class="sc-category-heading-actions">
+        <span class="sc-category-total">{{ number_format($categories->total()) }} {{ $categories->total() == 1 ? 'category' : 'categories' }}</span>
+        @role('admin')
+    <button type="button" class="btn btn-dark"
             data-action="category-add" data-url="{{ route('categories.store') }}">Add category</button>
+    @endrole
+    </div>
 </div>
 
 @if (session('status'))
@@ -15,36 +25,45 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
 
-<div class="card shadow-sm mb-4">
-    <ul class="list-group list-group-flush">
+<div class="sc-category-grid">
         @forelse ($categories as $category)
-            <li class="list-group-item bg-light d-flex justify-content-between align-items-center py-3">
-                <div>
-                    <h5 class="mb-0 fw-bold">{{ $category->category_name }}</h5>
-                    <small class="text-muted">{{ $category->products_count }} {{ $category->products_count == 1 ? 'product' : 'products' }}</small>
-                </div>
-                <div>
+            <article class="sc-category-card">
+                <a href="{{ route('products.index', ['category_id' => $category->id]) }}"
+                   class="sc-category-link">
+                    <div class="sc-category-top">
+                        <span class="sc-category-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                        </span>
+                        <span class="sc-category-count">{{ number_format($category->products_count) }} {{ $category->products_count == 1 ? 'product' : 'products' }}</span>
+                    </div>
+                    <h3 class="sc-category-name">{{ $category->category_name }}</h3>
+                    <span class="sc-category-browse">View products <span class="sc-category-arrow" aria-hidden="true">&rarr;</span></span>
+                </a>
+                @role('admin')
+                <div class="sc-category-actions">
                     <button type="button" class="btn btn-sm btn-outline-primary"
                             data-url="{{ route('categories.update', $category) }}"
                             data-name="{{ $category->category_name }}"
                             data-action="category-edit">Edit</button>
-                    @role('admin')
                         <button type="button" class="btn btn-sm btn-outline-danger"
                                 data-url="{{ route('categories.destroy', $category) }}"
                                 data-name="{{ $category->category_name }}"
                                 data-action="category-delete">Delete</button>
-                    @endrole
                 </div>
-            </li>
+                @endrole
+            </article>
             
         @empty
-            <li class="list-group-item text-center text-muted py-4">No categories yet.</li>
+            <div class="sc-category-empty">
+                <h3>No categories yet.</h3>
+                <p>{{ auth()->user()->hasRole('admin') ? 'Add a category to organize your products.' : 'Categories will appear here when an admin adds them.' }}</p>
+            </div>
         @endforelse
-    </ul>
 </div>
 
 {{ $categories->links() }}
 
+@role('admin')
 <!-- Add / Edit window -->
 <div class="modal fade" id="catModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered view-max-width-420px" >
@@ -78,7 +97,6 @@
     </div>
 </div>
 
-@role('admin')
 <!-- Delete window -->
 <div class="modal fade" id="delModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered view-max-width-420px" >
@@ -99,7 +117,6 @@
         </form>
     </div>
 </div>
-@endrole
 
 @php
 $frontend_categories = [
@@ -110,4 +127,5 @@ $frontend_categories = [
 @endphp
 <script type="application/json">@json($frontend_categories)</script>
 <script src="{{ asset('js/frontend/categories.js') }}"></script>
+@endrole
 @endsection

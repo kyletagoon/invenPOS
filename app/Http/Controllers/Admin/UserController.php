@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\AccountPinMail;
-use App\Models\Sale;
-use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\PinGenerator;
+use App\Services\UserAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -16,11 +15,14 @@ class UserController extends Controller
 {
     public function __construct(private PinGenerator $pins) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $users = User::with('roles')->orderBy('name')->paginate(15);
+        $request->validate(['tab' => ['nullable', 'in:current,archive']]);
+        $archived = $request->query('tab') === 'archive';
+        $users = User::with('roles')->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
+            ->orderByDesc('is_active')->orderBy('name')->paginate(15)->withQueryString();
 
-        return view('admin.users.index', compact('users'));
+        return view('admin.users.index', compact('users', 'archived'));
     }
 
     public function create()
@@ -31,20 +33,20 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'     => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:50', 'unique:users,username'],
-            'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
-            'role'     => ['required', 'in:employee,admin'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', 'in:employee,admin'],
         ]);
 
         $pin = $this->pins->generate();
 
         // forceCreate: no changes needed in the User model's fillable list
         $user = User::forceCreate([
-            'name'                 => $data['name'],
-            'username'             => $data['username'],
-            'email'                => $data['email'],
-            'password'             => $pin, // hashed automatically by the model cast
+            'name' => $data['name'],
+            'username' => $data['username'],
+            'email' => $data['email'],
+            'password' => $pin, // hashed automatically by the model cast
             'must_change_password' => true,
         ]);
         $user->assignRole($data['role']);
@@ -54,7 +56,7 @@ class UserController extends Controller
 
     public function resetPin(User $user)
     {
-        abort_if($user->id === Auth::id(), 403);
+        abort_if($user->id === Auth::id() || $user->archived_at, 403);
 
         $pin = $this->pins->generate();
         $user->password = $pin;
@@ -64,28 +66,32 @@ class UserController extends Controller
         return $this->afterPin($user, $pin, true, 'New PIN generated.');
     }
 
-    public function toggle(User $user)
+    public function toggle(Request $request, User $user, UserAccessService $access)
     {
-        abort_if($user->id === Auth::id(), 403);
+        $access->change($request->user(), $user, 'toggle');
 
-        $user->is_active = ! $user->is_active;
-        $user->save();
-
-        return back()->with('status', $user->name . ($user->is_active ? ' activated.' : ' deactivated.'));
+        return back()->with('status', 'Account access updated.');
     }
 
-    public function destroy(User $user)
+    public function archive(Request $request, User $user, UserAccessService $access)
     {
-        abort_if($user->id === Auth::id(), 403);
+        $access->change($request->user(), $user, 'archive');
 
-        if (Sale::where('user_id', $user->id)->exists()
-            || StockMovement::where('user_id', $user->id)->exists()) {
-            return back()->with('error', "{$user->name} has sales history and can't be deleted. Deactivate the account instead.");
-        }
+        return back()->with('status', 'Account archived. Sales and activity history are preserved.');
+    }
 
-        $user->delete();
+    public function restore(Request $request, User $user, UserAccessService $access)
+    {
+        $access->change($request->user(), $user, 'restore');
 
-        return back()->with('status', "{$user->name} deleted.");
+        return back()->with('status', $user->fresh()->is_active
+            ? 'Account is already active. No change was made.'
+            : 'Account restored as inactive. Activate it from the Current tab when access is needed.');
+    }
+
+    public function destroy(Request $request, User $user, UserAccessService $access)
+    {
+        return $this->archive($request, $user, $access);
     }
 
     /** Emails the PIN. If the email cannot be sent, the PIN is shown once on screen instead. */

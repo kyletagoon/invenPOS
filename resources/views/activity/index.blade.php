@@ -1,5 +1,5 @@
 @extends('layouts.bootstrap')
-@section('title', 'Activity')
+@section('title', $isAdmin ? 'Activity' : 'My activity')
 
 @section('content')
 @php

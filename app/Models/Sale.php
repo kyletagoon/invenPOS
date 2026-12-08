@@ -18,7 +18,7 @@ class Sale extends Model
     public const STATUS_VOIDED = 'voided';
 
     protected $fillable = [
-        'receipt_no', 'client_uuid', 'user_id', 'customer_id',
+        'receipt_no', 'client_uuid', 'user_id', 'customer_id', 'created_at',
         'subtotal', 'discount', 'total', 'status', 'void_reason',
         'vat_rate', 'vat_amount', 'cash_change',
     ];

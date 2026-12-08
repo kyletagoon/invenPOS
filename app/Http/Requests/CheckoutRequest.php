@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\DiscountPreset;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -13,7 +14,7 @@ class CheckoutRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->hasAnyRole(['admin', 'employee']) ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -60,6 +61,30 @@ class CheckoutRequest extends FormRequest
                     if (($payment['method'] ?? 'cash') !== 'cash') {
                         if (! in_array($payment['manually_verified'] ?? false, [true, 1, '1'], true)) {
                             $validator->errors()->add("payments.$index.manually_verified", 'Confirm received funds in the store account after reviewing the amount and full reference.');
+                        }
+                    }
+                }
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+                if (! $this->user()->hasRole('admin')) {
+                    $presets = DiscountPreset::where('is_active', true)->get();
+                    $discounts = collect($this->input('items', []))->map(fn ($item, $index) => [
+                        'type' => $item['discount_type'] ?? null,
+                        'value' => $item['discount_value'] ?? 0,
+                        'field' => "items.$index.discount_value",
+                    ])->push([
+                        'type' => $this->input('order_discount_type'),
+                        'value' => $this->input('order_discount_value', 0),
+                        'field' => 'order_discount_value',
+                    ]);
+                    foreach ($discounts as $discount) {
+                        if ((float) $discount['value'] <= 0) {
+                            continue;
+                        }
+                        if (! $presets->contains(fn ($preset) => $preset->type === $discount['type']
+                            && (float) $preset->value === (float) $discount['value'])) {
+                            $validator->errors()->add($discount['field'], 'Choose an active approved discount. Only an admin can enter a custom discount.');
                         }
                     }
                 }

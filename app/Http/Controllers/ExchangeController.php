@@ -52,7 +52,7 @@ class ExchangeController extends Controller
         $events = $sale ? $pricing->running() : [];
 
         $products = $sale
-            ? Product::where('is_active', true)->where('p_quantity', '>', 0)->orderBy('p_name')->get()
+            ? Product::available()->where('p_quantity', '>', 0)->orderBy('p_name')->get()
                 ->map(fn ($p) => [
                     'id' => $p->id,
                     'name' => $p->p_name,

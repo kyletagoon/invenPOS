@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\StockReviewer;
 use App\Models\StockRequest;
 use App\Models\User;
-use App\Contracts\StockReviewer;
+use App\Services\ProductApprovalService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,18 +31,22 @@ class StockRequestController extends Controller
         return view('stock-requests.index', compact('requests', 'isAdmin'));
     }
 
-    public function approve(StockRequest $stockRequest): RedirectResponse
+    public function approve(Request $request, StockRequest $stockRequest, ProductApprovalService $products): RedirectResponse
     {
         /** @var User $admin */
         $admin = Auth::user();
 
         try {
-            $this->stock->approve($stockRequest, $admin);
+            if ($stockRequest->is_new_product) {
+                $products->approve($stockRequest, $admin, $request->only(['selling_price', 'cost_price', 'quantity', 'reorder_level', 'approval_note']));
+            } else {
+                $this->stock->approve($stockRequest, $admin);
+            }
         } catch (RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Request approved. The stock was updated.');
+        return back()->with('status', $stockRequest->is_new_product ? 'Product approved. Price and starting stock were saved; it is now available in POS.' : 'Request approved. The stock was updated.');
     }
 
     public function reject(Request $request, StockRequest $stockRequest): RedirectResponse

@@ -11,7 +11,6 @@ use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutService
@@ -21,6 +20,7 @@ class CheckoutService
         private PricingService $pricing,
         private PaymentRules $paymentRules,
         private PaymentEvidenceVerifier $evidence,
+        private ReceiptNumberService $receiptNumbers,
     ) {}
 
     public function checkout(User $cashier, array $data): Sale
@@ -53,9 +53,10 @@ class CheckoutService
                     $total
                 );
 
+                $soldAt = now();
                 $sale = Sale::create([
-                    // The receipt column allows 30 characters, including the temporary prefix.
-                    'receipt_no' => 'TMP-'.Str::ulid(),
+                    'receipt_no' => $this->receiptNumbers->next($soldAt, $payments),
+                    'created_at' => $soldAt,
                     'client_uuid' => $data['client_uuid'] ?? null,
                     'user_id' => $cashier->id,
                     'subtotal' => $subtotal,
@@ -67,13 +68,11 @@ class CheckoutService
                     'status' => Sale::STATUS_COMPLETED,
                 ]);
 
-                $sale->update(['receipt_no' => 'R-'.str_pad($sale->id, 6, '0', STR_PAD_LEFT)]);
-
                 $this->saveLines($sale, $lines, $cashier);
                 $this->savePayments($sale, $payments, $cashier);
 
                 return $sale->refresh()->load('items', 'payments');
-            });
+            }, 5);
         } catch (UniqueConstraintViolationException $error) {
             if (! empty($data['client_uuid']) && $existing = Sale::where('client_uuid', $data['client_uuid'])->first()) {
                 abort_unless($existing->user_id === $cashier->id, 403);
@@ -100,7 +99,7 @@ class CheckoutService
 
         foreach ($items as $item) {
             $product = Product::lockForUpdate()->findOrFail($item['product_id']);
-            if (! $product->is_active) {
+            if ($product->archived_at || ! $product->is_active) {
                 throw ValidationException::withMessages(['items' => "{$product->p_name} is no longer available for sale. Remove it from the cart."]);
             }
             $qty = (int) $item['quantity'];

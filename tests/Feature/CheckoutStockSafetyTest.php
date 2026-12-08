@@ -46,7 +46,7 @@ class CheckoutStockSafetyTest extends TestCase
         $this->actingAs($this->cashier())->postJson('/pos/checkout', $this->cart($this->product()))->assertOk();
         $this->assertNotNull($initial);
         $this->assertLessThanOrEqual(30, strlen($initial));
-        $this->assertMatchesRegularExpression('/^R-\d+$/', Sale::sole()->receipt_no);
+        $this->assertMatchesRegularExpression('/^R-\d{8}-C-\d{4,}$/', Sale::sole()->receipt_no);
     }
 
     public function test_repeated_cart_product_cannot_sell_last_unit_twice(): void

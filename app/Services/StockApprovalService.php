@@ -5,26 +5,34 @@ namespace App\Services;
 use App\Contracts\StockAdjuster;
 use App\Contracts\StockRequestSubmitter;
 use App\Contracts\StockReviewer;
-use App\Models\Product;
 use App\Models\DamagedItem;
+use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-class StockApprovalService implements StockRequestSubmitter, StockAdjuster, StockReviewer
+class StockApprovalService implements StockAdjuster, StockRequestSubmitter, StockReviewer
 {
     /** An employee asks for a stock change. Nothing changes until an admin approves it. */
     public function submit(Product $product, User $by, int $delta, ?string $reason = null): StockRequest
     {
-        return StockRequest::create([
-            'product_id'      => $product->id,
-            'requested_by'    => $by->id,
-            'quantity_change' => $delta,
-            'reason'          => $reason,
-            'status'          => StockRequest::PENDING,
-        ]);
+        return DB::transaction(function () use ($product, $by, $delta, $reason) {
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            if ($locked->archived_at) {
+                throw ValidationException::withMessages(['product' => 'Restore this product before requesting stock changes.']);
+            }
+
+            return StockRequest::create([
+                'product_id' => $locked->id,
+                'requested_by' => $by->id,
+                'quantity_change' => $delta,
+                'reason' => $reason,
+                'status' => StockRequest::PENDING,
+            ]);
+        }, 5);
     }
 
     /** Changes the stock right away and logs it. Used for admins and for approved requests. */
@@ -36,6 +44,9 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
 
         DB::transaction(function () use ($product, $by, $delta, $note, $reference) {
             $locked = Product::lockForUpdate()->findOrFail($product->id);
+            if ($locked->archived_at) {
+                throw ValidationException::withMessages(['product' => 'Restore this product before changing its stock.']);
+            }
 
             if ($locked->p_quantity + $delta < 0) {
                 throw new RuntimeException("Stock for {$locked->p_name} cannot go below zero.");
@@ -44,13 +55,13 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
             $locked->increment('p_quantity', $delta);
 
             StockMovement::create([
-                'product_id'      => $locked->id,
-                'user_id'         => $by->id,
+                'product_id' => $locked->id,
+                'user_id' => $by->id,
                 // Allowed words in the stock_movements table: purchase (stock in), adjustment (stock out/corrections)
-                'movement_type'   => $delta > 0 ? 'purchase' : 'adjustment',
+                'movement_type' => $delta > 0 ? 'purchase' : 'adjustment',
                 'quantity_change' => $delta,
-                'reference'       => $reference,
-                'notes'           => $note,
+                'reference' => $reference,
+                'notes' => $note,
             ]);
         });
     }
@@ -64,6 +75,10 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
                 throw new RuntimeException('This request was already reviewed.');
             }
 
+            if ($r->is_new_product || StockRequest::productNeedsApproval($r->product_id)) {
+                throw new RuntimeException('Review the new product price and starting stock before approval.');
+            }
+
             $requester = $r->requester?->name ?? 'unknown';
             $this->applyDirect(
                 $r->product,
@@ -74,7 +89,7 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
             );
 
             $r->update([
-                'status'      => StockRequest::APPROVED,
+                'status' => StockRequest::APPROVED,
                 'reviewed_by' => $admin->id,
                 'reviewed_at' => now(),
             ]);
@@ -94,7 +109,7 @@ class StockApprovalService implements StockRequestSubmitter, StockAdjuster, Stoc
             }
 
             $r->update([
-                'status'      => StockRequest::REJECTED,
+                'status' => StockRequest::REJECTED,
                 'reviewed_by' => $admin->id,
                 'reviewed_at' => now(),
                 'review_note' => $note,

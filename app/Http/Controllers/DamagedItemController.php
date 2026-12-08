@@ -7,6 +7,7 @@ use App\Contracts\StockRequestSubmitter;
 use App\Models\Category;
 use App\Models\DamagedItem;
 use App\Models\Product;
+use App\Models\StockRequest;
 use App\Models\User;
 use App\Notifications\DamagedItemPulled;
 use Illuminate\Http\RedirectResponse;
@@ -24,11 +25,16 @@ class DamagedItemController extends Controller
         private StockRequestSubmitter $submitter,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $request->validate(['tab' => ['nullable', 'in:current,archive']]);
+        $archived = $request->query('tab') === 'archive';
+        abort_if($archived && ! $request->user()->hasRole('admin'), 403);
+
         return view('damaged.index', [
-            'items' => DamagedItem::with('product', 'user')->latest('received_date')->latest('id')->paginate(15),
-            'products' => Product::orderBy('p_name')->get(['id', 'p_name', 'p_quantity', 'sku', 'barcode']),
+            'archived' => $archived,
+            'items' => DamagedItem::with('product', 'user')->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))->latest('received_date')->latest('id')->paginate(15)->withQueryString(),
+            'products' => Product::current()->orderBy('p_name')->get(['id', 'p_name', 'p_quantity', 'sku', 'barcode']),
             'categories' => Category::orderBy('category_name')->get(),
         ]);
     }
@@ -66,11 +72,15 @@ class DamagedItemController extends Controller
                         'p_quantity' => 0,
                         'cost_price' => 0,
                         'selling_price' => 0,
-                        'is_active' => true,
+                        'is_active' => $isAdmin,
                     ]);
+                    if (! $isAdmin) {
+                        $approval = $this->submitter->submit($product, $user, 0, 'New product from damage log: admin pricing approval required.');
+                        $approval->update(['is_new_product' => true]);
+                    }
                     $shouldDeduct = false; // Force "Log Only" for new items
                 } else {
-                    $product = Product::findOrFail($data['product_id']);
+                    $product = Product::current()->findOrFail($data['product_id']);
                     $shouldDeduct = $data['stock_action'] === 'deduct';
                 }
 
@@ -124,15 +134,35 @@ class DamagedItemController extends Controller
         return redirect()->route('damaged.index')->with('status', $message);
     }
 
+    public function archive(Request $request, DamagedItem $damagedItem): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+
+        return DB::transaction(function () use ($damagedItem) {
+            $item = DamagedItem::lockForUpdate()->findOrFail($damagedItem->id);
+            if ($item->status === 'pending' || ($item->stock_request_id && StockRequest::whereKey($item->stock_request_id)->where('status', 'pending')->exists())) {
+                return back()->with('error', 'Review the pending stock request before archiving this record.');
+            }
+            if (! $item->archived_at) {
+                $item->archived_at = now();
+                $item->save();
+            }
+
+            return back()->with('status', 'Record archived. Stock and financial history are unchanged.');
+        });
+    }
+
+    public function restore(Request $request, DamagedItem $damagedItem): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+        $damagedItem->archived_at = null;
+        $damagedItem->save();
+
+        return back()->with('status', 'Record restored. Stock has not changed.');
+    }
+
     public function destroy(Request $request, DamagedItem $damagedItem): RedirectResponse
     {
-        // FIXED: Passing Request and using $request->user() to remove the red underline
-        if (! $request->user() || ! $request->user()->hasRole('admin')) {
-            return back()->with('error', 'Only admins can delete records.');
-        }
-
-        $damagedItem->delete();
-
-        return redirect()->route('damaged.index')->with('status', 'Record deleted successfully.');
+        return $this->archive($request, $damagedItem);
     }
 }

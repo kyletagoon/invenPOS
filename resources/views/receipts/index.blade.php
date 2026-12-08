@@ -5,10 +5,26 @@
 <h2>Receipts</h2>
 <p class="text-muted">
     Find any receipt and print a copy.
-    @unless ($isAdmin) You can see your own receipts for the selected period. @endunless
+    @unless ($isAdmin) Browse your own receipts, or enter the full receipt number or scan its QR to find a receipt from another cashier. @endunless
 </p>
 
+@if ($isAdmin)
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Receipt lists">
+    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'current'])) }}">Current</a>
+    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'archive'])) }}">Archive · Voided</a>
+</nav>
+@if ($archived)<p class="small text-muted">Voided receipts are preserved for audit history and excluded from sales revenue. This tab does not undo a void.</p>@endif
+@endif
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Payment filters">
+    @foreach (['all' => 'All payments', 'cash' => 'Cash', 'gcash' => 'GCash', 'mixed' => 'Mixed'] as $key => $label)
+        <a class="btn {{ request('payment', 'all') === $key ? 'btn-dark' : 'btn-outline-secondary' }}"
+           @if(request('payment', 'all') === $key) aria-current="page" @endif
+           href="{{ route('receipts.index', array_merge(request()->except(['payment', 'page']), ['payment' => $key])) }}">{{ $label }}</a>
+    @endforeach
+</nav>
 <form method="GET" action="{{ route('receipts.index') }}" id="rcForm" class="mb-4">
+    <input type="hidden" name="payment" value="{{ request('payment', 'all') }}">
+    @if ($isAdmin)<input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">@endif
     <div class="row g-2 align-items-end mb-3">
         
         <!-- Search Input -->
@@ -66,6 +82,7 @@
             </div>
         @endif
         
+        @unless ($isAdmin)
         <div class="col-md-4">
             <label class="form-label small mb-1 text-muted">Status</label>
             <select name="status" class="form-select" data-change="submit">
@@ -74,15 +91,18 @@
                 <option value="voided" @selected(request('status') === 'voided')>Voided</option>
             </select>
         </div>
+        @endunless
     </div>
 </form>
 
 <div class="card mb-3"><div class="card-body d-flex flex-wrap gap-4">
-    <div><div class="text-muted small">Completed receipts</div><div class="fs-5 fw-bold">{{ $totals['count'] }}</div></div>
-    <div><div class="text-muted small">Total</div><div class="fs-5 fw-bold">₱{{ number_format($totals['sum'], 2) }}</div></div>
+    <div><div class="text-muted small">{{ $archived ? 'Voided receipts' : 'Completed receipts' }}</div><div class="fs-5 fw-bold">{{ $totals['count'] }}</div></div>
+    <div><div class="text-muted small">{{ $archived ? 'Voided value (excluded from sales)' : 'Total' }}</div><div class="fs-5 fw-bold">₱{{ number_format($totals['sum'], 2) }}</div></div>
     
     <div class="text-muted small align-self-end">
-        @if($period === 'all_time')
+        @if($exactLookup)
+            Exact receipt lookup across all dates
+        @elseif($period === 'all_time')
             Showing All Time
         @else
             {{ $from->format('M d, Y') }} to {{ $to->format('M d, Y') }}
@@ -92,7 +112,7 @@
 
 <div class="card mb-3"><div class="table-responsive" role="region" aria-label="Receipts" tabindex="0">
 <table class="table table-striped align-middle mb-0">
-    <thead><tr><th>Receipt</th><th>Date and time</th><th>Cashier</th><th class="text-end">Pieces</th><th class="text-end">Total</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <thead><tr><th>Receipt</th><th>Date and time</th><th>Cashier</th><th class="text-end">Pieces</th><th class="text-end">Total</th><th>Payment</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
     <tbody>
     @forelse ($sales as $s)
         <tr>
@@ -101,6 +121,7 @@
             <td>{{ $s->cashier->name ?? '-' }}</td>
             <td class="text-end">{{ (int) $s->items_sum_quantity }}</td>
             <td class="text-end">₱{{ number_format($s->total, 2) }}</td>
+            <td class="small">{{ \App\Support\ReceiptPayment::label($s->payments, (float) $s->total) }}</td>
             <td>
                 @if ($s->status === 'voided')
                     <span class="badge bg-danger" title="{{ $s->void_reason }}">Voided</span>
@@ -111,7 +132,7 @@
             </td>
             <td class="text-end">
                 <div class="d-flex justify-content-end gap-1">
-                    <a class="btn btn-sm btn-outline-secondary py-1 px-2" href="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">View Receipt</a>
+                    <a class="btn btn-sm btn-outline-secondary py-1 px-2" href="{{ !$isAdmin && $s->user_id !== auth()->id() ? URL::temporarySignedRoute('pos.receipt', now()->addMinutes(10), ['sale' => $s->id, 'copy' => 1, 'viewer' => auth()->id()]) : route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">View Receipt</a>
                     
                     @if($isAdmin && $s->status === 'completed' && !in_array($s->id, $exchangeIds))
                         <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" data-action="void-sale" data-sale-id="{{ $s->id }}" data-receipt="{{ $s->receipt_no }}">Void</button>
@@ -120,7 +141,7 @@
             </td>
         </tr>
     @empty
-        <tr><td colspan="7" class="text-muted">No receipts found.</td></tr>
+        <tr><td colspan="8" class="text-muted">No receipts found.</td></tr>
     @endforelse
     </tbody>
 </table>

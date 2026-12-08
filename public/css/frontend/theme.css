@@ -172,3 +172,59 @@ body.sc-app { background: var(--sc-paper) !important; color: var(--sc-text); fon
 .sc-avatar-photo { object-fit: cover; }
 .sc-avatar-preview { width: 110px; height: 110px; font-size: 46px; background: var(--avatar-color); }
 .av-swatch { background: var(--avatar-color); }
+
+/* Shared dropdown and native date controls. */
+.sc-app select,
+.sc-app input[type='date'],
+.sc-app input[type='datetime-local'],
+.sc-app input[type='month'],
+.sc-app input[type='time'] {
+    color: var(--sc-text);
+    background-color: var(--sc-surface);
+    border-radius: 9px;
+    font-family: var(--bs-body-font-family);
+    font-size: .875rem;
+    min-height: 42px;
+    accent-color: var(--sc-accent);
+    color-scheme: light;
+}
+[data-bs-theme='dark'] .sc-app select,
+[data-bs-theme='dark'] .sc-app input[type='date'],
+[data-bs-theme='dark'] .sc-app input[type='datetime-local'],
+[data-bs-theme='dark'] .sc-app input[type='month'],
+[data-bs-theme='dark'] .sc-app input[type='time'] { color-scheme: dark; }
+.sc-app select:not([multiple]):not(.is-invalid):not(.is-valid) {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23a94740' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right .85rem center;
+    background-size: 16px;
+}
+[data-bs-theme='dark'] .sc-app select:not([multiple]):not(.is-invalid):not(.is-valid) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23f0aaa0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.sc-app select option { color: var(--sc-text); background: var(--sc-surface); }
+.sc-app select:focus,
+.sc-app input[type='date']:focus,
+.sc-app input[type='datetime-local']:focus,
+.sc-app input[type='month']:focus,
+.sc-app input[type='time']:focus {
+    border-color: var(--sc-accent-text);
+    box-shadow: 0 0 0 3px var(--sc-accent-soft);
+}
+.sc-app select:disabled,
+.sc-app input[type='date']:disabled,
+.sc-app input[type='datetime-local']:disabled,
+.sc-app input[type='month']:disabled,
+.sc-app input[type='time']:disabled { background-color: var(--bs-tertiary-bg); cursor: not-allowed; opacity: .7; }
+.sc-app input[type='date']::-webkit-calendar-picker-indicator,
+.sc-app input[type='datetime-local']::-webkit-calendar-picker-indicator,
+.sc-app input[type='month']::-webkit-calendar-picker-indicator,
+.sc-app input[type='time']::-webkit-calendar-picker-indicator { cursor: pointer; padding: 4px; border-radius: 5px; }
+.sc-app .dropdown-menu { background-color: var(--sc-surface); color: var(--sc-text); }
+.sc-app .dropdown-item { color: var(--sc-text); }
+.sc-app .dropdown-item:hover,
+.sc-app .dropdown-item:focus { color: var(--sc-text); background-color: var(--sc-accent-soft); }
+.sc-app .dropdown-item.active,
+.sc-app .dropdown-item:active { color: #fff; background-color: var(--sc-accent); }

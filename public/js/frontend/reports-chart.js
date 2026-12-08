@@ -1,4 +1,10 @@
 const frontend_reports_chart = JSON.parse(document.currentScript.previousElementSibling.textContent);
+const reportsCurrency = new Intl.NumberFormat('en-PH', {
+    style: 'currency',
+    currency: 'PHP',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
 
     const reportsChart = new Chart(document.getElementById('rangeChart'), {
         type: 'line',
@@ -6,6 +12,7 @@ const frontend_reports_chart = JSON.parse(document.currentScript.previousElement
             // FIX APPLIED HERE: Sorting by date so it reads Left (oldest) to Right (newest)
             labels: frontend_reports_chart.labels,
             datasets: [{
+                label: 'Sales',
                 data: frontend_reports_chart.totals,
                 borderColor: '#B5483F',
                 backgroundColor: 'rgba(181,72,63,0.15)',
@@ -13,7 +20,24 @@ const frontend_reports_chart = JSON.parse(document.currentScript.previousElement
                 tension: 0.3,
             }],
         },
-        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } },
+        options: {
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: item => 'Sales: ' + reportsCurrency.format(item.parsed.y),
+                    },
+                },
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: value => reportsCurrency.format(value),
+                    },
+                },
+            },
+        },
     });
     window.applyFrontendChartTheme(reportsChart);
 

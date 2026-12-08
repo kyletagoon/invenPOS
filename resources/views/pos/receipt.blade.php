@@ -28,9 +28,10 @@
     </div>
 
     <div class="sep"></div>
-    Receipt: {{ $sale->receipt_no }}<br>
+    <strong class="receipt-number">Receipt: {{ $sale->receipt_no }}</strong><br>
     Date: {{ $sale->created_at->format('d/m/Y h:i:s a') }}<br>
-    Cashier: {{ $sale->cashier->name ?? '-' }}
+    Cashier: {{ $sale->cashier->name ?? '-' }}<br>
+    <strong class="receipt-payment-method">Payment: {{ \App\Support\ReceiptPayment::label($sale->payments, (float) $sale->total) }}</strong>
     @if ($sale->status === 'voided')
         <br><strong>*** VOIDED ***</strong>
     @endif
@@ -82,7 +83,7 @@
             <span>{{ ucfirst(str_replace('_', ' ', $p->m_payment)) }}:</span>
             <span>₱{{ number_format($p->amount, 2) }}</span>
         </div>
-        @if($p->reference_no)<div  class="view-font-size-9px-overflow-wrap-anywhere">Ref: {{ $p->reference_no }}</div>@endif
+        @if($p->reference_no)<div  class="view-font-size-9px-overflow-wrap-anywhere">Ref: {{ auth()->user()->hasRole('admin') ? $p->reference_no : \App\Support\PaymentReference::masked($p->reference_no) }}</div>@endif
     @endforeach
     @if ($sale->payments->isEmpty() && $change == 0)
         <div>No payment due</div>

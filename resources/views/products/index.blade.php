@@ -4,13 +4,15 @@
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/frontend/products-index.css') }}">
 
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="sc-inventory-heading mb-3">
     <div><div class="sc-eyebrow">Catalog</div><h2 class="mb-1">Inventory</h2><p class="text-muted mb-0">Manage products, pricing, and stock availability.</p></div>
-    <div class="d-flex gap-2">
+    <div class="sc-inventory-heading-actions">
+        @unless($archived)
         <button type="button" class="btn btn-primary d-flex align-items-center gap-2" data-action="scan-restock">
-            @include('partials.qr-icon', ['size' => 20]) Scan to Restock
+            @include('partials.qr-icon', ['size' => 20]) {{ auth()->user()->hasRole('admin') ? 'Scan to add stock' : 'Scan to request restock' }}
         </button>
         <a href="{{ route('products.create') }}" class="btn btn-success">Add product</a>
+        @endunless
     </div>
 </div>
 
@@ -21,6 +23,16 @@
     <div class="alert alert-danger">{{ session('error') }}</div>
 @endif
 
+@if ($errors->any())
+    <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+@endif
+@role('admin')
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Inventory lists">
+    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('products.index', array_merge(request()->except(['tab', 'page']), ['tab' => 'current'])) }}">Current</a>
+    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('products.index', array_merge(request()->except(['tab', 'page']), ['tab' => 'archive'])) }}">Archive</a>
+</nav>
+@if ($archived)<p class="text-muted small">Archived products retain their history. Restore brings them back as inactive for review; stock quantities do not change.</p>@endif
+@endrole
 <div class="sc-inventory-summary" aria-label="Inventory summary">
     <div><span>Matching products</span><strong>{{ number_format($products->total()) }}</strong></div>
     <div><span>Stock units · this page</span><strong>{{ number_format($products->getCollection()->sum('p_quantity')) }}</strong></div>
@@ -29,15 +41,16 @@
 </div>
 
 <!-- FILTER BAR & VIEW TOGGLE -->
-<form method="GET" class="row g-2 mb-4 align-items-end sc-filter-bar">
-    <div class="col-md-3">
+<form method="GET" class="sc-filter-bar sc-inventory-filters mb-4">
+    <input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">
+    <div class="sc-inventory-search">
         <label class="form-label small mb-1 text-muted">Search</label>
         <div class="input-group">
             <input type="text" name="q" value="{{ $q }}" class="form-control" placeholder="Product name or SKU">
             <button type="submit" class="btn btn-dark">Search</button>
         </div>
     </div>
-    <div class="col-md-4">
+    <div class="sc-inventory-category">
         <label class="form-label small mb-1 text-muted">Category</label>
         <select name="category_id" class="form-select" data-change="submit">
             <option value="">All categories</option>
@@ -46,11 +59,11 @@
             @endforeach
         </select>
     </div>
-    <div class="col-md-2">
-        <a href="{{ route('products.index') }}" class="btn btn-outline-secondary w-100">Clear Filters</a>
+    <div class="sc-inventory-clear">
+        <a href="{{ route('products.index', ['tab' => $archived ? 'archive' : 'current']) }}" class="btn btn-outline-secondary w-100">Clear filters</a>
     </div>
-    <div class="col-md-1 d-flex justify-content-end">
-        <div class="btn-group view-toggle" role="group">
+    <div class="sc-inventory-view">
+        <div class="btn-group view-toggle" role="group" aria-label="Inventory display">
             <button type="button" class="btn btn-outline-dark active" id="btnListView" data-action="product-view" data-view="list" title="List View">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-list-ul" viewBox="0 0 16 16">
                   <path fill-rule="evenodd" d="M5 11.5a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h9a.5.5 0 0 1 0 1h-9a.5.5 0 0 1-.5-.5m-3-1a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1m0 4a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1m0 4a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1"/>
@@ -96,6 +109,7 @@
                         <td>
                             <div class="fw-semibold text-dark">{{ $product->p_name }}</div>
                             <div class="text-muted small view-font-family-monospace" >{{ $product->sku }}</div>
+                            @unless($product->is_active)<span class="badge bg-secondary mt-1">{{ $archived ? 'Archived' : 'Inactive' }}</span>@endunless
                         </td>
                         <td>
                             @if($product->category)
@@ -113,16 +127,25 @@
                         </td>
                         <td class="text-end">
                             <div class="d-flex gap-1 justify-content-end flex-wrap">
-                                <!-- NEW: Restock Button -->
-                                <button type="button" class="btn btn-sm btn-outline-success py-2 px-3" data-action="restock" data-product-id="{{ $product->id }}" data-product-name="{{ $product->p_name }}" data-quantity="{{ $product->p_quantity }}" data-reorder="{{ $product->reorder_level }}">Restock</button>
+                                @if ($archived)
+                                    <form method="POST" action="{{ route('products.restore', $product) }}" data-confirm="Restore this product as inactive? Stock will not change." data-confirm-ok="Restore">
+                                        @csrf @method('PATCH')
+                                        <button class="btn btn-sm btn-outline-dark">Restore</button>
+                                    </form>
+                                @else
+<!-- NEW: Restock Button -->
+                                <button type="button" class="btn btn-sm btn-outline-success py-2 px-3" data-action="restock" data-product-id="{{ $product->id }}" data-product-name="{{ $product->p_name }}" data-quantity="{{ $product->p_quantity }}" data-reorder="{{ $product->reorder_level }}">{{ auth()->user()->hasRole('admin') ? 'Add stock' : 'Request restock' }}</button>
                                 
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-2 px-3" data-action="product-label" data-product-id="{{ $product->id }}">Label</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary py-2 px-3" data-action="product-label" data-product-id="{{ $product->id }}">Print QR label</button>
+                                @role('admin')
                                 <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary py-2 px-3">Edit</a>
-                                <form action="{{ route('products.destroy', $product) }}" method="POST" class="d-inline" data-confirm="Delete this product?" data-confirm-ok="Delete">
+                                <form action="{{ route('products.archive', $product) }}" method="POST" class="d-inline" data-confirm="Archive this product? It must have zero stock and no pending requests. Its history will be preserved." data-confirm-ok="Archive">
                                     @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger py-2 px-3">Delete</button>
+                                    @method('PATCH')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger py-2 px-3">Archive</button>
                                 </form>
+                                @endrole
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -162,6 +185,7 @@
                         <h6 class="fw-bold text-dark text-truncate mb-0" title="{{ $product->p_name }}">{{ $product->p_name }}</h6>
                     </div>
                     <div class="text-muted small mb-2 view-font-family-monospace" >{{ $product->sku }}</div>
+                    @unless($product->is_active)<div class="mb-2"><span class="badge bg-secondary">{{ $archived ? 'Archived' : 'Inactive' }}</span></div>@endunless
                     
                     <div class="mb-3">
                         @if($product->category)
@@ -177,16 +201,25 @@
                             <span class="badge bg-light text-dark border fs-6">{{ $product->p_quantity }} pcs</span>
                         </div>
                         <div class="d-flex gap-1 flex-wrap">
-                            <!-- NEW: Grid Restock Button -->
-                            <button type="button" class="btn btn-sm btn-outline-success w-100 mb-1" data-action="restock" data-product-id="{{ $product->id }}" data-product-name="{{ $product->p_name }}" data-quantity="{{ $product->p_quantity }}" data-reorder="{{ $product->reorder_level }}">Restock</button>
+                            @if ($archived)
+                                    <form method="POST" action="{{ route('products.restore', $product) }}" data-confirm="Restore this product as inactive? Stock will not change." data-confirm-ok="Restore">
+                                        @csrf @method('PATCH')
+                                        <button class="btn btn-sm btn-outline-dark">Restore</button>
+                                    </form>
+                                @else
+<!-- NEW: Grid Restock Button -->
+                            <button type="button" class="btn btn-sm btn-outline-success w-100 mb-1" data-action="restock" data-product-id="{{ $product->id }}" data-product-name="{{ $product->p_name }}" data-quantity="{{ $product->p_quantity }}" data-reorder="{{ $product->reorder_level }}">{{ auth()->user()->hasRole('admin') ? 'Add stock' : 'Request restock' }}</button>
                             
-                            <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" data-action="product-label" data-product-id="{{ $product->id }}">Label</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" data-action="product-label" data-product-id="{{ $product->id }}">Print QR label</button>
+                            @role('admin')
                             <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary flex-grow-1">Edit</a>
-                            <form action="{{ route('products.destroy', $product) }}" method="POST" class="d-inline flex-grow-1" data-confirm="Delete this product?" data-confirm-ok="Delete">
+                            <form action="{{ route('products.archive', $product) }}" method="POST" class="d-inline flex-grow-1" data-confirm="Archive this product? It must have zero stock and no pending requests. Its history will be preserved." data-confirm-ok="Archive">
                                 @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger w-100">Del</button>
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-sm btn-outline-danger w-100">Archive</button>
                             </form>
+                            @endrole
+                                @endif
                         </div>
                     </div>
                 </div>
@@ -205,35 +238,41 @@
 </div>
 
 <!-- QUICK RESTOCK MODAL -->
-<div class="modal fade" id="restockModal" tabindex="-1">
+<div class="modal fade" id="restockModal" tabindex="-1" data-scan-title="{{ auth()->user()->hasRole('admin') ? 'Scan to add stock' : 'Scan to request restock' }}">
     <div class="modal-dialog modal-dialog-centered">
         <form data-unsaved="restock entry" method="POST" id="restockForm" class="modal-content">
             @csrf
             <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title">Quick Restock</h5>
+                <h5 class="modal-title">{{ auth()->user()->hasRole('admin') ? 'Add stock' : 'Request restock' }}</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="alert alert-info py-2 mb-3" id="restockProductInfo"></div>
-                
+                <div class="rounded border p-3 mb-4 bg-body-tertiary" id="restockProductInfo"></div>
+                @unless(auth()->user()->hasRole('admin'))
+                    <input type="hidden" name="reorder_level" id="restockReorderLevel" readonly>
+                @endunless
                 <div class="row g-3">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Quantity to Add</label>
-                        <input type="number" name="quantity" min="1" class="form-control form-control-lg text-center" placeholder="e.g. 5" required>
+                    <div class="{{ auth()->user()->hasRole('admin') ? 'col-md-6' : 'col-12' }}">
+                        <label for="restockQuantity" class="form-label fw-semibold">Quantity to add</label>
+                        <input id="restockQuantity" type="number" name="quantity" min="1" step="1" class="form-control" placeholder="Enter number of pieces" required>
                     </div>
+                    @role('admin')
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Low Stock Alert Level</label>
-                        <input type="number" name="reorder_level" id="restockReorderLevel" @readonly(!auth()->user()->hasRole('admin')) min="0" class="form-control form-control-lg text-center" required>
-                        <div class="form-text small text-center mt-1">Alert me when stock drops to this number.</div>
+                        <label for="restockReorderLevel" class="form-label fw-semibold">Low-stock alert level</label>
+                        <input type="number" name="reorder_level" id="restockReorderLevel" min="0" step="1" class="form-control" required>
+                        <div class="form-text">Alert when stock drops to this quantity.</div>
                     </div>
+                    @endrole
                 </div>
-
-                <label class="form-label mt-3 fw-semibold">Notes (Optional)</label>
-                <input type="text" name="notes" class="form-control" placeholder="e.g. Supplier delivery, found in storage">
+                <label for="restockNotes" class="form-label mt-3 fw-semibold">Notes (optional)</label>
+                <textarea id="restockNotes" name="notes" maxlength="255" rows="3" class="form-control" placeholder="Example: Supplier delivery or stock found in storage"></textarea>
+                @unless(auth()->user()->hasRole('admin'))
+                    <p class="small text-muted mt-3 mb-0">Stock is added after an admin approves your request.</p>
+                @endunless
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary">{{ auth()->user()->hasRole('admin') ? 'Add Stock' : 'Request Stock' }}</button>
+                <button type="submit" class="btn btn-primary">{{ auth()->user()->hasRole('admin') ? 'Add stock' : 'Request restock' }}</button>
             </div>
         </form>
     </div>
@@ -244,7 +283,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header py-2">
-                <h6 class="modal-title mb-0">Print Label</h6>
+                <h6 class="modal-title mb-0">Print QR label</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4">

@@ -59,7 +59,7 @@
         @endif
         @foreach($exchange->payments as $payment)
         <div class="flex"><span>{{ ucfirst(str_replace('_', ' ', $payment->m_payment)) }} top-up:</span><span>₱{{ number_format($payment->amount, 2) }}</span></div>
-        @if($payment->reference_no)<div>Reference: {{ $payment->reference_no }}</div>@endif
+        @if($payment->reference_no)<div>Reference: {{ auth()->user()->hasRole('admin') ? $payment->reference_no : \App\Support\PaymentReference::masked($payment->reference_no) }}</div>@endif
         @endforeach
         @if($exchange->top_up_amount > 0)
         <div class="flex"><span>Received:</span><span>₱{{ number_format($exchange->amount_received, 2) }}</span></div>

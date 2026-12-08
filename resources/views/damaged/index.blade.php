@@ -10,7 +10,15 @@
 @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
 
-<div class="card mb-4 shadow-sm border-0"><div class="card-body">
+@role('admin')
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Damage record lists">
+    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('damaged.index') }}">Current</a>
+    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('damaged.index', ['tab' => 'archive']) }}">Archive</a>
+</nav>
+<p class="small text-muted">Archiving preserves the record and does not change stock again.</p>
+@endrole
+
+<div class="card mb-4 shadow-sm border-0 {{ $archived ? 'd-none' : '' }}"><div class="card-body">
     
     <div class="mb-4 bg-light p-2 rounded border">
         <div class="form-check form-switch mb-0">
@@ -115,6 +123,7 @@
     </form>
 </div></div>
 
+
 <div class="card shadow-sm border-0">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -150,10 +159,10 @@
                         <td>{{ $item->user?->name ?? '-' }}</td>
                         <td class="text-end">
                             @role('admin')
-                            <form action="{{ route('damaged.destroy', $item->id) }}" method="POST" class="d-inline" data-confirm="Delete this record? This cannot be undone." data-confirm-ok="Delete">
+                            <form action="{{ route($archived ? 'damaged.restore' : 'damaged.archive', $item->id) }}" method="POST" class="d-inline" data-confirm="{{ $archived ? 'Restore this record to the Current tab?' : 'Archive this record? Stock will not change.' }}" data-confirm-ok="{{ $archived ? 'Restore' : 'Archive' }}">
                                 @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Record">Delete</button>
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-sm btn-outline-danger" @disabled(! $archived && $item->status === 'pending')>{{ $archived ? 'Restore' : 'Archive' }}</button>
                             </form>
                             @endrole
                         </td>
