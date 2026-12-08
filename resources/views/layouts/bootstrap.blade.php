@@ -50,7 +50,7 @@ $frontend_theme_init = [
         @if ($showSidebar)
         <button type="button" class="btn btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Open navigation">☰</button>
         @endif
-        <div><div class="sc-eyebrow">Style Scout PH · InvenPOS</div><div class="sc-topbar-title">@yield('title', 'InvenPOS')</div></div>
+        <div class="sc-eyebrow">Style Scout PH · InvenPOS</div>
     </div>
     <div class="sc-topbar-actions">
             @if ($showBell)
