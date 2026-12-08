@@ -433,7 +433,7 @@
                     type="number"
                     min="0"
                     step="0.01"
-                    class="form-control form-control-lg text-end fw-bold fs-3"
+                    class="form-control form-control-lg text-start fw-bold fs-3"
                     placeholder="₱0.00"
                 >
 
