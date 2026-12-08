@@ -338,7 +338,7 @@ function splitMethodUsed(method, type = '') {
     (method !== 'other' || line.other.trim().toLowerCase() === type.trim().toLowerCase()));
 }
 function splitMethodUnavailable(method, type = '') {
-  return (method === 'cash' && pay.lines.length > 0) || splitMethodUsed(method, type);
+  return splitMethodUsed(method, type);
 }
 
 function renderPay() {
@@ -354,13 +354,13 @@ function renderPay() {
     </div>`).join('');
 
   el('methodBar').innerHTML = PAYMENT_TYPES.map(({method, name}, index) =>
-    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" ${splitMethodUnavailable(method, method === 'other' ? name : '') ? `disabled title="${method === 'cash' ? 'Cash is unavailable for split payments' : 'Already added to split payments'}"` : ''} onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
+    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" ${splitMethodUnavailable(method, method === 'other' ? name : '') ? `disabled title="Already added to split payments"` : ''} onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
 
-  const hasAvailableSplitMethod = PAYMENT_TYPES.some(({method, name}) => method !== 'cash' && !splitMethodUsed(method, method === 'other' ? name : ''));
+  const hasAvailableSplitMethod = PAYMENT_TYPES.some(({method, name}) => !splitMethodUsed(method, method === 'other' ? name : ''));
   el('paySplitHelp').textContent = pay.lines.length && !hasAvailableSplitMethod
-    ? 'All available non-cash methods have been used. Remove a payment to adjust its amount.'
+    ? 'All available payment methods have been used. Remove a payment to adjust its amount.'
     : pay.lines.length
-    ? 'Choose an unused non-cash method. Methods already added and Cash are unavailable.'
+    ? 'Choose an unused payment method. Only methods already added are unavailable.'
     : 'Enter the amount received, then choose Add split to pay the balance with another method.';
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
@@ -396,7 +396,6 @@ function selectPaymentType(index) {
 }
 
 function setPayMethod(m, type = '') {
-  if (m === 'cash' && pay.lines.length) return payFail('Cash is unavailable for split payments. Choose a non-cash method.');
   if (splitMethodUsed(m, type)) return payFail('This payment method is already added. Choose another method or remove its existing payment.');
   window.PaymentReceipt?.reset();
   pay.method = m; pay.ref = ''; pay.other = type;
@@ -469,7 +468,7 @@ el('splitBtn').addEventListener('click', () => {
   pay.amount = ''; pay.ref = '';
   el('payAmount').value = ''; el('payRef').value = '';
   payFail('');
-  const nextMethod = PAYMENT_TYPES.findIndex(({method, name}) => method !== 'cash' && !splitMethodUsed(method, method === 'other' ? name : ''));
+  const nextMethod = PAYMENT_TYPES.findIndex(({method, name}) => !splitMethodUsed(method, method === 'other' ? name : ''));
   if (nextMethod >= 0) selectPaymentType(nextMethod);
   else {
     pay.method = ''; pay.other = ''; el('payOther').value = '';
