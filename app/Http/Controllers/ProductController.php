@@ -7,23 +7,34 @@ use App\Http\Requests\ProductRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\StockRequest;
+use App\Services\ProductArchiveService;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-class ProductController extends Controller
+class ProductController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [new Middleware('role:admin', only: ['edit', 'update', 'destroy', 'archive', 'restore'])];
+    }
+
     public function index(Request $request)
     {
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:200'],
+        $filters = $request->validate(['tab' => ['nullable', 'in:current,archive'], 'q' => ['nullable', 'string', 'max:200'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id']]);
+        $archived = ($filters['tab'] ?? 'current') === 'archive';
+        abort_if($archived && ! $request->user()->hasRole('admin'), 403);
         $q = $filters['q'] ?? null;
         $categoryId = isset($filters['category_id']) ? (int) $filters['category_id'] : null;
-        $products = Product::with('category')->search($q)->inCategory($categoryId)
+        $products = Product::with('category')->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->current())->search($q)->inCategory($categoryId)
             ->orderBy('p_name')->paginate(20)->withQueryString();
         $categories = Category::orderBy('category_name')->get();
 
-        return view('products.index', compact('products', 'categories', 'q', 'categoryId'));
+        return view('products.index', compact('products', 'categories', 'q', 'categoryId', 'archived'));
     }
 
     public function create()
@@ -36,22 +47,26 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request, StockRequestSubmitter $stockRequests)
     {
-        $validated = $request->safe()->except(['sku', 'barcode']);
+        $validated = $request->safe()->except(['sku', 'barcode', 'submission_note']);
+        $submissionNote = trim((string) $request->validated('submission_note', ''));
 
         $validated['unit'] = 'pc';
-        $openingRequest = $request->user()->hasRole('admin') ? 0 : (int) $validated['p_quantity'];
-        if ($openingRequest > 0) {
+        $needsApproval = ! $request->user()->hasRole('admin');
+        $openingRequest = $needsApproval ? (int) $validated['p_quantity'] : 0;
+        if ($needsApproval) {
             $validated['p_quantity'] = 0;
+            $validated['is_active'] = false;
         }
 
         if ($request->hasFile('image')) {
             $validated['image_path'] = $request->file('image')->store('products', 'public');
         }
 
-        DB::transaction(function () use ($validated, $request, $stockRequests, $openingRequest) {
+        DB::transaction(function () use ($validated, $request, $stockRequests, $openingRequest, $needsApproval, $submissionNote) {
             $product = Product::create($validated);
-            if ($openingRequest > 0) {
-                $stockRequests->submit($product, $request->user(), $openingRequest, 'Opening quantity when product was added');
+            if ($needsApproval) {
+                $stockRequest = $stockRequests->submit($product, $request->user(), $openingRequest, $submissionNote !== '' ? $submissionNote : 'New product: suggested price and opening stock require admin approval');
+                $stockRequest->update(['is_new_product' => true]);
             } elseif ($product->p_quantity > 0) {
                 StockMovement::create(['product_id' => $product->id, 'user_id' => $request->user()->id,
                     'movement_type' => 'purchase', 'quantity_change' => $product->p_quantity,
@@ -59,13 +74,14 @@ class ProductController extends Controller
             }
         });
 
-        return redirect()->route('products.index')->with('success', $openingRequest > 0
-            ? 'Product created. Opening stock is pending admin approval.'
+        return redirect()->route('products.index')->with('success', $needsApproval
+            ? 'Product submitted. Price and starting stock need admin approval before it can be sold.'
             : 'Product created successfully.');
     }
 
     public function edit(Product $product)
     {
+        abort_if($product->archived_at, 404);
         $categories = Category::orderBy('category_name')->get();
 
         return view('products.form', compact('product', 'categories'));
@@ -73,7 +89,8 @@ class ProductController extends Controller
 
     public function update(ProductRequest $request, Product $product)
     {
-        $validated = $request->safe()->except(['sku', 'barcode', 'p_quantity']);
+        abort_if($product->archived_at, 404);
+        $validated = $request->safe()->except(['sku', 'barcode', 'p_quantity', 'submission_note']);
 
         if ($request->hasFile('image')) {
             if ($product->image_path) {
@@ -87,24 +104,37 @@ class ProductController extends Controller
         return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }
 
-    public function destroy(Product $product)
+    public function archive(Request $request, Product $product, ProductArchiveService $archives)
     {
-        if ($product->image_path) {
-            Storage::disk('public')->delete($product->image_path);
-        }
-        $product->delete();
+        $archives->archive($product, $request->user());
 
-        return redirect()->route('products.index')->with('success', 'Product deleted successfully.');
+        return back()->with('success', 'Product archived. Its photo and transaction history are preserved.');
+    }
+
+    public function restore(Request $request, Product $product, ProductArchiveService $archives)
+    {
+        $archives->restore($product, $request->user());
+
+        return back()->with('success', 'Product restored as inactive. Review it in Current inventory before activating it.');
+    }
+
+    public function destroy(Request $request, Product $product, ProductArchiveService $archives)
+    {
+        return $this->archive($request, $product, $archives);
     }
 
     public function lookup(Request $request)
     {
         $q = $request->query('q');
         $product = $request->filled('id')
-            ? Product::find($request->integer('id'))
-            : Product::where(fn ($query) => $query->where('sku', $q)->orWhere('barcode', $q))->first();
+            ? Product::current()->find($request->integer('id'))
+            : Product::current()->where(fn ($query) => $query->where('sku', $q)->orWhere('barcode', $q))->first();
         if (! $product) {
             return response()->json(['error' => 'Product not found'], 404);
+        }
+
+        if (! $request->user()->hasRole('admin')) {
+            $product->makeHidden('cost_price');
         }
 
         return response()->json($product);
@@ -112,6 +142,11 @@ class ProductController extends Controller
 
     public function addStock(Request $request, Product $product, StockRequestSubmitter $stockRequests)
     {
+        abort_if($product->archived_at, 404);
+        if (StockRequest::productNeedsApproval($product->id)) {
+            return back()->with('error', 'Approve the new product and its starting stock through Stock approvals first.');
+        }
+
         $validated = $request->validate([
             'quantity' => ['required', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:255'],
@@ -126,6 +161,7 @@ class ProductController extends Controller
 
         DB::transaction(function () use ($product, $validated, $request) {
             $locked = Product::lockForUpdate()->findOrFail($product->id);
+            abort_if($locked->archived_at, 404);
             $changes = ['p_quantity' => $locked->p_quantity + $validated['quantity']];
             if (array_key_exists('reorder_level', $validated)) {
                 $changes['reorder_level'] = $validated['reorder_level'];

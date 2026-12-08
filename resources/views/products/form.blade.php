@@ -2,29 +2,33 @@
 @section('title', $product->exists ? 'Edit Product' : 'Add Product')
 
 @section('content')
-<div class="mx-auto view-max-width-640px" >
-    <h2>{{ $product->exists ? 'Edit Product' : 'Add Product' }}</h2>
+@php
+    $isAdmin = auth()->user()->hasRole('admin');
+    $needsApproval = $product->exists && \App\Models\StockRequest::productNeedsApproval($product->id);
+@endphp
+<div class="mx-auto view-max-width-640px">
+    <h2>{{ $product->exists ? 'Edit Product' : ($isAdmin ? 'Add Product' : 'Submit New Product') }}</h2>
 
     @if ($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
+        <div class="alert alert-danger"><ul class="mb-0">
+            @foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+        </ul></div>
+    @endif
+
+    @if (!$isAdmin)
+        <div class="alert alert-info">An admin must confirm the selling price and starting stock before this product becomes available in POS.</div>
+    @elseif ($needsApproval)
+        <div class="alert alert-warning">This product requires approval. Review its price and starting stock in <a href="{{ route('stock-requests.index') }}">Stock approvals</a>.</div>
     @endif
 
     <form data-unsaved="product details" method="POST" enctype="multipart/form-data"
           action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}">
         @csrf
-        @if ($product->exists)
-            @method('PUT')
-        @endif
+        @if ($product->exists) @method('PUT') @endif
 
         <div class="mb-3">
-            <label class="form-label">Name of Product</label>
-            <input type="text" name="p_name" class="form-control" value="{{ old('p_name', $product->p_name) }}" required>
+            <label for="p_name" class="form-label">Name of Product</label>
+            <input id="p_name" type="text" name="p_name" maxlength="100" class="form-control" value="{{ old('p_name', $product->p_name) }}" required>
         </div>
 
         @if ($product->exists)
@@ -46,77 +50,71 @@
         </div>
 
         <div class="row">
-            @role('admin')
+            @if ($isAdmin)
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Cost price</label>
-                    <input type="number" step="0.01" min="0" name="cost_price" class="form-control" placeholder="0.00"
-                           value="{{ old('cost_price', $product->exists ? $product->cost_price : '') }}" required>
-                    <div class="form-text">What the store paid for it.</div>
+                    <label for="cost_price" class="form-label">Cost price</label>
+                    <input id="cost_price" type="number" step="0.01" min="0" name="cost_price" class="form-control" placeholder="0.00" value="{{ old('cost_price', $product->exists ? $product->cost_price : '') }}" required>
+                    <div class="form-text">What the store paid for it. Only admins can see this field.</div>
                 </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Selling price</label>
-                    <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
-                           value="{{ old('selling_price', $product->exists ? $product->selling_price : '') }}" required>
-                    <div class="form-text">What the customer pays.</div>
-                </div>
-            @else
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Selling price</label>
-                    @if ($product->exists)
-                        <input type="text" class="form-control" value="{{ number_format($product->selling_price, 2) }}" readonly disabled>
-                        <div class="form-text">Only an admin can change the price of an existing product.</div>
-                    @else
-                        <input type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00"
-                               value="{{ old('selling_price') }}" required>
-                        <div class="form-text">What the customer pays. An admin can correct it later.</div>
-                    @endif
-                </div>
-            @endrole
+            @endif
+            <div class="col-md-6 mb-3">
+                <label for="selling_price" class="form-label">{{ $isAdmin ? 'Selling price' : 'Suggested selling price' }}</label>
+                <input id="selling_price" type="number" step="0.01" min="0" name="selling_price" class="form-control" placeholder="0.00" value="{{ old('selling_price', $product->exists ? $product->selling_price : '') }}" required>
+                <div class="form-text">{{ $isAdmin ? 'What the customer pays.' : 'The admin will review and confirm the final selling price.' }}</div>
+            </div>
         </div>
 
-        <!-- HIDE QUANTITY & REORDER IF EDITING -->
         @if (!$product->exists)
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Starting Quantity (pieces)</label>
-                    <input type="number" min="0" name="p_quantity" class="form-control" placeholder="How many pieces in stock"
-                           value="{{ old('p_quantity') }}" required>
+                    <label for="p_quantity" class="form-label">{{ $isAdmin ? 'Starting Quantity (pieces)' : 'Requested starting quantity (pieces)' }}</label>
+                    <input id="p_quantity" type="number" min="0" step="1" name="p_quantity" class="form-control" placeholder="How many pieces in stock" value="{{ old('p_quantity') }}" required>
                 </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Reorder level</label>
-                    <input type="number" min="0" name="reorder_level" class="form-control" placeholder="5"
-                           value="{{ old('reorder_level', 5) }}" required>
-                    <div class="form-text">Low-stock alert starts at this many pieces.</div>
-                </div>
+                @if ($isAdmin)
+                    <div class="col-md-6 mb-3">
+                        <label for="reorder_level" class="form-label">Reorder level</label>
+                        <input id="reorder_level" type="number" min="0" step="1" name="reorder_level" class="form-control" value="{{ old('reorder_level', 5) }}" required>
+                        <div class="form-text">Low-stock alert starts at this many pieces.</div>
+                    </div>
+                @endif
             </div>
         @else
             <div class="alert alert-warning py-2 mb-3">
-                <i class="bi bi-info-circle"></i> To add stock, use the <a href="{{ route('products.index', ['restock' => $product->id]) }}">Add stock</a> action. To remove stock, use the <strong>Damaged Items</strong> page.
+                To add stock, use the <a href="{{ route('products.index', ['restock' => $product->id]) }}">Add stock</a> action. To remove stock, use the <strong>Damaged Items</strong> page.
             </div>
         @endif
 
         <div class="mb-3">
-            <label class="form-label">Description</label>
-            <textarea name="description" class="form-control" rows="3">{{ old('description', $product->description) }}</textarea>
+            <label for="description" class="form-label">Description</label>
+            <textarea id="description" name="description" maxlength="1000" class="form-control" rows="3">{{ old('description', $product->description) }}</textarea>
         </div>
 
+        @if (!$isAdmin && !$product->exists)
+            <div class="mb-3">
+                <label for="submission_note" class="form-label">Note to admin (optional)</label>
+                <textarea id="submission_note" name="submission_note" maxlength="255" class="form-control" rows="3" placeholder="Example: New delivery received. Please confirm the suggested price.">{{ old('submission_note') }}</textarea>
+                <div class="form-text">Up to 255 characters. This note will be saved with your request.</div>
+            </div>
+        @endif
+
         <div class="mb-3">
-            <label class="form-label">Photo</label>
-            <input type="file" name="image" accept="image/*" class="form-control">
+            <label for="image" class="form-label">Photo</label>
+            <input id="image" type="file" name="image" accept="image/*" class="form-control">
             @if ($product->image_url)
-                <img src="{{ $product->image_url }}" class="mt-2 rounded view-height-80px"  alt="">
+                <img src="{{ $product->image_url }}" class="mt-2 rounded view-height-80px" alt="{{ $product->p_name }}">
             @endif
         </div>
 
-        <div class="form-check mb-3">
-            <input type="checkbox" name="is_active" value="1" id="is_active" class="form-check-input" @checked(old('is_active', $product->exists ? $product->is_active : true))>
-            <label class="form-check-label" for="is_active">Active</label>
-            <div class="form-text">Untick when this item is finished. Inactive products leave the POS and the low-stock alerts.</div>
-        </div>
+        @if ($isAdmin && !$needsApproval)
+            <div class="form-check mb-3">
+                <input type="checkbox" name="is_active" value="1" id="is_active" class="form-check-input" @checked(old('is_active', $product->exists ? $product->is_active : true))>
+                <label class="form-check-label" for="is_active">Active</label>
+                <div class="form-text">Inactive products leave the POS and low-stock alerts.</div>
+            </div>
+        @endif
 
-        <button type="submit" class="btn btn-success">Save</button>
+        <button type="submit" class="btn btn-success">{{ $isAdmin ? 'Save' : 'Submit for Approval' }}</button>
         <a href="{{ route('products.index') }}" class="btn btn-secondary">Cancel</a>
     </form>
 </div>
-
 @endsection

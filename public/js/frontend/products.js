@@ -39,7 +39,7 @@
 
     // --- RESTOCK LOGIC ---
     function scanToRestock() {
-        InvenScan.open('Scan Product to Restock', code => {
+        InvenScan.open(document.getElementById('restockModal').dataset.scanTitle, code => {
             fetch(`/products/lookup?q=${encodeURIComponent(code)}`)
                 .then(res => res.json())
                 .then(data => {
@@ -53,8 +53,26 @@
     // NEW: Function to open modal directly without scanning
     function openRestockModal(id, name, qty, reorder) {
         document.getElementById('restockForm').action = `/products/${id}/add-stock`;
-        document.getElementById('restockProductInfo').textContent = `${name} — Current stock: ${qty} pcs`;
-        document.getElementById('restockReorderLevel').value = reorder;
+        const info = document.getElementById('restockProductInfo');
+        const reorderField = document.getElementById('restockReorderLevel');
+        reorderField.value = reorder;
+        const title = document.createElement('div');
+        title.className = 'fw-semibold mb-1';
+        title.textContent = name;
+        const stock = document.createElement('div');
+        stock.className = 'small text-muted';
+        stock.textContent = `Current stock: ${qty} ${Number(qty) === 1 ? 'piece' : 'pieces'}`;
+        info.replaceChildren(title, stock);
+        if (reorderField.readOnly) {
+            const level = document.createElement('div');
+            level.id = 'restockReorderDisplay';
+            level.className = 'small text-muted';
+            level.textContent = `Low-stock alert: ${reorder} ${Number(reorder) === 1 ? 'piece' : 'pieces'}`;
+            const note = document.createElement('div');
+            note.className = 'small text-muted mt-2';
+            note.textContent = 'Alert level is set by an admin.';
+            info.append(level, note);
+        }
         bootstrap.Modal.getOrCreateInstance(document.getElementById('restockModal')).show();
     }
 

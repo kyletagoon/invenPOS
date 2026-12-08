@@ -16,9 +16,11 @@ class DashboardDataService
         private ReportService $reports,
         private ActivityService $activity,
         private CashService $cash,
+        private DashboardSalesOverview $overview,
+        private PaymentLedger $payments,
     ) {}
 
-    public function for(User $user): array
+    public function for(User $user, array $salesFilters = []): array
     {
         $isAdmin = $user->hasRole('admin');
 
@@ -31,10 +33,9 @@ class DashboardDataService
         $data = [
             'isAdmin' => $isAdmin,
             'greeting' => $greeting,
-            'stockUnits' => (int) Product::where('is_active', true)->sum('p_quantity'),
+            'stockUnits' => (int) Product::available()->sum('p_quantity'),
             'lowStockTotal' => Product::lowStock()->count(),
             'lowStock' => Product::lowStock()->with('category')->orderBy('p_quantity')->limit(5)->get(),
-            'cashToday' => $this->cash->figures(today()),
         ];
 
         if ($isAdmin) {
@@ -43,7 +44,8 @@ class DashboardDataService
 
             $data += [
                 'today' => $this->reports->summary($from, $to),
-                'week' => $this->reports->lastDays(7),
+                'cashToday' => $this->cash->figures(today()),
+                'week' => $this->overview->for($salesFilters),
                 'pendingApprovals' => StockRequest::where('status', 'pending')->count(),
                 'expensesToday' => (float) Expense::active()->whereDate('expense_date', now()->toDateString())->sum('amount'),
                 'team' => $people->map(fn (User $p) => ['user' => $p, 's' => $summaries[$p->id]]),
@@ -58,6 +60,10 @@ class DashboardDataService
             $data += [
                 'mine' => $this->activity->summary($user, $from, $to),
                 'myFeed' => $this->activity->feed($user, $from, $to, 8),
+                'myCashCollected' => (float) $this->payments->query($from, $to)
+                    ->whereRaw(PaymentLedger::USER.' = ?', [$user->id])
+                    ->where('payments.m_payment', 'cash')
+                    ->sum('payments.amount'),
                 'myRemitted' => (float) Remittance::where('user_id', $user->id)->whereBetween('remitted_at', [$from, $to])->sum('amount'),
                 'myPending' => StockRequest::where('requested_by', $user->id)->where('status', 'pending')->count(),
             ];

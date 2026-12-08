@@ -21,6 +21,7 @@ class Product extends Model
             'cost_price' => 'decimal:2',
             'selling_price' => 'decimal:2',
             'is_active' => 'boolean',
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -73,8 +74,18 @@ class Product extends Model
         return $query->when($categoryId, fn (Builder $q) => $q->where('category_id', $categoryId));
     }
 
+    public function scopeCurrent(Builder $query): Builder
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query->current()->where('is_active', true);
+    }
+
     public function scopeLowStock(Builder $query): Builder
     {
-        return $query->where('is_active', true)->whereColumn('p_quantity', '<=', 'reorder_level');
+        return $query->available()->whereColumn('p_quantity', '<=', 'reorder_level');
     }
 }

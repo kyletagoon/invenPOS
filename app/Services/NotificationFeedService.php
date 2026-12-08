@@ -5,118 +5,191 @@ namespace App\Services;
 use App\Models\Product;
 use App\Models\StockRequest;
 use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
-/** Queries and assembles the notification feed independently of HTTP responses. */
 class NotificationFeedService
 {
     public function for(User $user): array
     {
-        $isAdmin = $user->hasRole('admin');
+        $notices = $user->notifications()
+            ->reorder()->orderByRaw('CASE WHEN read_at IS NULL THEN 0 ELSE 1 END')
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(15)->get()
+            ->map(fn ($notice) => [
+                'id' => $notice->id,
+                'type' => $notice->data['type'] ?? 'info',
+                'title' => $notice->data['title'] ?? 'Notification',
+                'body' => $notice->data['body'] ?? '',
+                'url' => $notice->data['url'] ?? '#',
+                'time_raw' => $notice->created_at,
+                'ago' => $notice->created_at->diffForHumans(),
+                'unread' => $notice->read_at === null,
+                'unique_id' => 'db_'.$notice->id,
+            ]);
 
-        $notifications = collect();
+        $items = $notices->concat($this->dynamicItems($user))->map(function ($item) {
+            $item['priority'] = match ($item['type']) {
+                'out' => 3,
+                'low', 'pending' => 2,
+                default => 1,
+            };
+            $item['priority_label'] = match ($item['priority']) {
+                3 => 'Urgent', 2 => 'Action needed', default => 'Update',
+            };
 
-        // ---------------------------------------------------------
-        // 1. DAMAGED ITEMS (Laravel Database Notifications)
-        // ---------------------------------------------------------
-        $dbNotifications = $user->notifications()->take(15)->get()->map(function ($notification) {
-            return [
-                'id' => $notification->id,
-                'type' => $notification->data['type'] ?? 'info',
-                'title' => $notification->data['title'] ?? 'Notification',
-                'body' => $notification->data['body'] ?? '',
-                'url' => $notification->data['url'] ?? '#',
-                'time_raw' => $notification->created_at,
-                'ago' => $notification->created_at->diffForHumans(),
-                'unread' => is_null($notification->read_at),
-                'unique_id' => 'db_'.$notification->id,
-            ];
-        });
-        $notifications = $notifications->concat($dbNotifications);
+            return $item;
+        })->sort(function ($a, $b) {
+            return ((int) $b['unread'] <=> (int) $a['unread'])
+                ?: ($b['time_raw']->getTimestampMs() <=> $a['time_raw']->getTimestampMs())
+                ?: ($b['priority'] <=> $a['priority'])
+                ?: strcmp($a['unique_id'], $b['unique_id']);
+        })->take(20)->values();
 
-        // ---------------------------------------------------------
-        // 2. LOW STOCK (Dynamic query - Admin only)
-        // ---------------------------------------------------------
-        if ($isAdmin) {
-            $lowStocks = Product::where('is_active', true)
-                ->whereColumn('p_quantity', '<=', 'reorder_level')
-                ->take(10)
-                ->get()
-                ->map(function ($product) {
-                    return [
-                        'id' => $product->id,
-                        'type' => 'low',
-                        'title' => 'Low Stock Alert',
-                        'body' => "{$product->p_name} only has {$product->p_quantity} pieces left.",
-                        'url' => route('low-stock.index'),
-                        'time_raw' => now(), // Low stock doesn't have a specific time, use now
-                        'ago' => 'Needs attention',
-                        'unread' => true,
-                        'unique_id' => 'low_'.$product->id,
-                    ];
-                });
-            $notifications = $notifications->concat($lowStocks);
-        }
-
-        // ---------------------------------------------------------
-        // 3. STOCK REQUESTS (Dynamic query)
-        // ---------------------------------------------------------
-        $requestsQuery = StockRequest::with('product:id,p_name');
-        if ($isAdmin) {
-            $requestsQuery->where('status', 'pending');
-        } else {
-            $requestsQuery->where('requested_by', $user->id)->where('status', '!=', 'pending');
-            $requestsQuery->orderByRaw('COALESCE(reviewed_at, created_at) DESC');
-        }
-
-        $requests = $requestsQuery->latest()->take(10)->get()->map(function ($req) use ($isAdmin) {
-            $eventTime = $isAdmin ? $req->created_at : ($req->reviewed_at ?? $req->created_at);
-            return [
-                'id' => $req->id,
-                'type' => $isAdmin ? 'pending' : ($req->status === 'approved' ? 'approved' : 'rejected'),
-                'title' => 'Stock Request '.ucfirst($req->status),
-                'body' => 'Requested '.sprintf('%+d', $req->quantity_change).' for '.($req->product?->p_name ?? 'a product'),
-                'url' => route('stock-requests.index'),
-                'time_raw' => $eventTime,
-                'ago' => $eventTime->diffForHumans(),
-                'unread' => $isAdmin || $req->requester_read_at === null,
-                'unique_id' => 'req_'.$req->id,
-            ];
-        });
-        $notifications = $notifications->concat($requests);
-
-        // ---------------------------------------------------------
-        // 4. SORT AND FORMAT
-        // ---------------------------------------------------------
-        // Sort by the raw time (newest first) and take the top 20
-        $sorted = $notifications->sortByDesc('time_raw')->take(20)->values();
-
-        // Calculate total unread count
-        $unreadCount = $sorted->where('unread', true)->count();
-
-        // Remove the raw time before sending to frontend
-        $finalItems = $sorted->map(function ($item) {
+        $unread = $items->where('unread', true)->count();
+        $items = $items->map(function ($item) {
+            $item['timestamp'] = $item['time_raw']->copy()->utc()->toIso8601String();
             unset($item['time_raw']);
 
             return $item;
         });
 
-        return ['unread' => $unreadCount, 'items' => $finalItems];
+        return [
+            'unread' => $unread,
+            'items' => $items,
+            'is_admin' => $user->hasRole('admin'),
+            'requests_url' => route('stock-requests.index'),
+            'low_stock_url' => $user->hasRole('admin') ? route('low-stock.index') : null,
+        ];
     }
 
-    public function markSeen(User $user, ?array $notificationIds = null, array $requestIds = []): void
+    private function dynamicItems(User $user): Collection
     {
-        $notifications = $user->unreadNotifications();
-        if ($notificationIds !== null) {
-            $notifications->whereKey($notificationIds);
+        $admin = $user->hasRole('admin');
+        $items = collect();
+
+        if ($admin) {
+            $items = Product::where('is_active', true)
+                ->whereColumn('p_quantity', '<=', 'reorder_level')
+                ->get(['id', 'p_name', 'p_quantity', 'reorder_level', 'updated_at', 'created_at'])
+                ->map(function ($product) {
+                    $time = $product->updated_at ?? $product->created_at;
+
+                    return [
+                        'id' => $product->id,
+                        'type' => $product->p_quantity <= 0 ? 'out' : 'low',
+                        'title' => $product->p_quantity <= 0 ? 'Out of stock' : 'Low Stock Alert',
+                        'body' => "{$product->p_name} only has {$product->p_quantity} pieces left.",
+                        'url' => route('low-stock.index'),
+                        'time_raw' => $time,
+                        'ago' => $time->diffForHumans(),
+                        'unread' => true,
+                        'unique_id' => 'low_'.$product->id,
+                        'version' => hash('sha256', implode('|', [
+                            $product->id, $time->format('Y-m-d H:i:s.u'),
+                            $product->p_quantity, $product->reorder_level,
+                        ])),
+                    ];
+                });
         }
-        $notifications->update(['read_at' => now()]);
+
+        $query = StockRequest::with('product:id,p_name');
+        if ($admin) {
+            $query->where('status', StockRequest::PENDING);
+        } else {
+            $query->where('requested_by', $user->id)
+                ->whereIn('status', [StockRequest::APPROVED, StockRequest::REJECTED])
+                ->orderByRaw('CASE WHEN requester_read_at IS NULL THEN 0 ELSE 1 END')
+                ->orderByRaw('COALESCE(reviewed_at, created_at) DESC')->limit(20);
+        }
+        $requests = $query->get()->map(function ($request) use ($admin) {
+            $time = $admin ? $request->created_at : ($request->reviewed_at ?? $request->created_at);
+            $kind = $request->is_new_product ? 'Product Request ' : 'Stock Request ';
+
+            return [
+                'id' => $request->id,
+                'type' => $admin ? 'pending' : $request->status,
+                'title' => $kind.ucfirst($request->status),
+                'body' => 'Requested '.sprintf('%+d', $request->quantity_change).' for '.($request->product?->p_name ?? 'a product'),
+                'url' => route('stock-requests.index'),
+                'time_raw' => $time,
+                'ago' => $time->diffForHumans(),
+                'unread' => $admin || $request->requester_read_at === null,
+                'unique_id' => 'req_'.$request->id,
+                'version' => hash('sha256', implode('|', [
+                    $request->id, $request->status,
+                    $request->updated_at?->format('Y-m-d H:i:s.u'), $request->quantity_change,
+                ])),
+            ];
+        });
+        $items = $items->concat($requests)->values();
+
+        if ($admin && $items->isNotEmpty()) {
+            $reads = collect();
+            foreach ($items->pluck('unique_id')->chunk(400) as $keys) {
+                $reads = $reads->merge(DB::table('notification_reads')->where('user_id', $user->id)
+                    ->whereIn('notification_key', $keys->all())->pluck('version', 'notification_key'));
+            }
+            $items = $items->map(function ($item) use ($reads) {
+                $item['unread'] = $reads->get($item['unique_id']) !== $item['version'];
+
+                return $item;
+            });
+        }
+
+        return $items;
+    }
+
+    public function markSeen(User $user, ?array $notificationIds = null, array $requestIds = [], array $dynamicReads = []): void
+    {
+        $notices = $user->unreadNotifications();
+        if ($notificationIds !== null) {
+            $notices->whereKey($notificationIds);
+        }
+        $notices->update(['read_at' => now()]);
 
         if ($requestIds && ! $user->hasRole('admin')) {
-            StockRequest::where('requested_by', $user->id)
-                ->whereKey($requestIds)
+            StockRequest::where('requested_by', $user->id)->whereKey($requestIds)
                 ->whereIn('status', [StockRequest::APPROVED, StockRequest::REJECTED])
-                ->whereNull('requester_read_at')
-                ->toBase()->update(['requester_read_at' => now()]);
+                ->whereNull('requester_read_at')->toBase()->update(['requester_read_at' => now()]);
+        }
+        if ($dynamicReads && $user->hasRole('admin')) {
+            $current = $this->dynamicItems($user)->keyBy('unique_id');
+            $items = collect($dynamicReads)->filter(function ($read) use ($current) {
+                return isset($current[$read['unique_id']])
+                    && hash_equals($current[$read['unique_id']]['version'], $read['version']);
+            });
+            $this->saveReads($user, $items);
+        }
+    }
+
+    public function markAllRead(User $user): void
+    {
+        $cutoff = now();
+        DB::transaction(function () use ($user, $cutoff) {
+            $user->unreadNotifications()->where('created_at', '<=', $cutoff)->update(['read_at' => $cutoff]);
+            if (! $user->hasRole('admin')) {
+                StockRequest::where('requested_by', $user->id)
+                    ->whereIn('status', [StockRequest::APPROVED, StockRequest::REJECTED])
+                    ->whereNull('requester_read_at')
+                    ->whereRaw('COALESCE(reviewed_at, created_at) <= ?', [$cutoff])
+                    ->toBase()->update(['requester_read_at' => $cutoff]);
+            } else {
+                $items = $this->dynamicItems($user)->filter(fn ($item) => $item['time_raw']->lte($cutoff));
+                $this->saveReads($user, $items);
+            }
+        });
+    }
+
+    private function saveReads(User $user, Collection $items): void
+    {
+        $rows = $items->map(fn ($item) => [
+            'user_id' => $user->id,
+            'notification_key' => $item['unique_id'],
+            'version' => $item['version'],
+            'read_at' => now(),
+        ])->unique('notification_key')->values();
+        foreach ($rows->chunk(200) as $chunk) {
+            DB::table('notification_reads')->upsert($chunk->all(), ['user_id', 'notification_key'], ['version', 'read_at']);
         }
     }
 }

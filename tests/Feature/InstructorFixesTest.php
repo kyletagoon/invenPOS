@@ -18,6 +18,7 @@ use App\Support\ReportPeriod;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use PhpOffice\PhpSpreadsheet\Calculation\Calculation;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -139,7 +140,7 @@ class InstructorFixesTest extends TestCase
 
     public function test_staff_restock_changes_quantity_only_after_admin_approval(): void
     {
-        $staff = $this->user('cashier');
+        $staff = $this->user('employee');
         $admin = $this->user();
         $product = $this->product();
         $note = str_repeat('a', 255);
@@ -166,9 +167,9 @@ class InstructorFixesTest extends TestCase
         $this->assertSame(255, mb_strlen(StockMovement::sole()->notes));
     }
 
-    public function test_employee_forms_save_but_cannot_override_admin_prices(): void
+    public function test_employee_can_add_products_but_cannot_edit_existing_products(): void
     {
-        $u = $this->user('cashier');
+        $u = $this->user('employee');
         $p = $this->product();
         $this->actingAs($u)->post('/products', ['p_name' => 'New', 'selling_price' => 100, 'p_quantity' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
         $created = Product::where('p_name', 'New')->sole();
@@ -176,7 +177,7 @@ class InstructorFixesTest extends TestCase
         $this->assertDatabaseHas('stock_requests', [
             'product_id' => $created->id, 'requested_by' => $u->id, 'quantity_change' => 1, 'status' => StockRequest::PENDING,
         ]);
-        $this->put('/products/'.$p->id, ['p_name' => $p->p_name, 'cost_price' => 1, 'selling_price' => 1, 'reorder_level' => 1, 'is_active' => 1])->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/products/'.$p->id, ['p_name' => $p->p_name, 'cost_price' => 1, 'selling_price' => 1, 'reorder_level' => 1, 'is_active' => 1])->assertForbidden();
         $this->assertSame('100.00', $p->fresh()->selling_price);
         $this->assertSame('20.00', $p->fresh()->cost_price);
         $this->post('/products/'.$p->id.'/add-stock', ['quantity' => 1, 'reorder_level' => 99])->assertRedirect();
@@ -203,7 +204,7 @@ class InstructorFixesTest extends TestCase
         $admin = $this->user();
         $p = $this->product();
         $s = $this->sale($admin, $p);
-        $this->actingAs($this->user('cashier'))->post('/pos/void/'.$s->id, ['void_reason' => 'Test'])->assertForbidden();
+        $this->actingAs($this->user('employee'))->post('/pos/void/'.$s->id, ['void_reason' => 'Test'])->assertForbidden();
         $this->actingAs($admin)->postJson('/sales/'.$s->id.'/void', [])->assertStatus(422);
         $this->post('/sales/'.$s->id.'/void', ['void_reason' => 'Test'])->assertRedirect();
         $this->assertSame('voided', $s->fresh()->status);
@@ -237,7 +238,7 @@ class InstructorFixesTest extends TestCase
         $day->setCellValue('B2', 150);
         $day->setCellValue('C2', null);
         $day->setCellValue('H2', 3);
-        \PhpOffice\PhpSpreadsheet\Calculation\Calculation::getInstance($day->getParent())->clearCalculationCache();
+        Calculation::getInstance($day->getParent())->clearCalculationCache();
         $this->assertEquals(450, $day->getCell('K2')->getCalculatedValue());
         $this->assertEquals(420, $day->getCell('M4')->getCalculatedValue());
     }
@@ -299,7 +300,7 @@ class InstructorFixesTest extends TestCase
         $s->update(['status' => 'on_credit']);
         $r = $this->actingAs($u)->get('/receipts')->assertOk();
         $this->assertSame(0, $r->viewData('sales')->count());
-        $cashier = $this->user('cashier');
+        $cashier = $this->user('employee');
         $old = $this->sale($cashier, $p);
         $old->forceFill(['created_at' => now()->subDays(20)])->save();
         $r = $this->actingAs($cashier)->get('/receipts?period=6_months')->assertOk();

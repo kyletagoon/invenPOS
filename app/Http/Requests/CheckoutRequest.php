@@ -12,7 +12,7 @@ class CheckoutRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->hasAnyRole(['admin', 'employee']) ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -209,8 +209,7 @@ class CheckoutRequest extends FormRequest
 
         foreach ($discounts as $discount) {
             $allowed = $approved->contains(
-                fn (DiscountPreset $preset) =>
-                    $preset->type === $discount['type']
+                fn (DiscountPreset $preset) => $preset->type === $discount['type']
                     && (float) $preset->value === (float) $discount['value']
             );
 
@@ -227,11 +226,9 @@ class CheckoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'payments.*.reference_no.required_if' =>
-                'Enter the full reference number for "Other".',
+            'payments.*.reference_no.required_if' => 'Enter the full reference number for "Other".',
 
-            'payments.*.other_type.required_if' =>
-                'Please specify the payment type for "Other".',
+            'payments.*.other_type.required_if' => 'Please specify the payment type for "Other".',
         ];
     }
 }

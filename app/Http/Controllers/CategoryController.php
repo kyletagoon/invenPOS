@@ -13,12 +13,12 @@ class CategoryController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
-        return [new Middleware('role:admin', only: ['destroy'])];
+        return [new Middleware('role:admin', except: ['index'])];
     }
 
     public function index(): View
     {
-        $categories = Category::withCount('products')->orderBy('category_name')->paginate(15);
+        $categories = Category::withCount(['products' => fn ($query) => $query->current()])->orderBy('category_name')->paginate(15);
 
         return view('categories.index', compact('categories'));
     }

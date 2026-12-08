@@ -26,6 +26,14 @@
     <script src="{{ asset('js/frontend/users.js') }}"></script>
 @endif
 
+@if ($errors->any())
+    <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+@endif
+<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="User lists">
+    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" @if(! $archived) aria-current="page" @endif href="{{ route('admin.users.index') }}">Current</a>
+    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" @if($archived) aria-current="page" @endif href="{{ route('admin.users.index', ['tab' => 'archive']) }}">Archive</a>
+</nav>
+<p class="text-muted small">{{ $archived ? 'Former employees. Restoring an account keeps it inactive until you activate it.' : 'Active users appear first, followed by inactive users.' }}</p>
 <div class="card shadow-sm border-0 rounded-4">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -39,7 +47,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($users as $user)
+                @forelse ($users as $user)
                     <tr>
                         <td class="ps-4 py-3">
                             <div class="d-flex align-items-center gap-3">
@@ -67,7 +75,7 @@
                             <div class="d-flex flex-column gap-1">
                                 <span class="d-flex align-items-center gap-2">
                                     <span class="rounded-circle {{ $user->is_active ? 'bg-success' : 'bg-secondary' }} view-width-8px-height-8px" ></span>
-                                    <span class="small text-muted">{{ $user->is_active ? 'Active' : 'Inactive' }}</span>
+                                    <span class="small text-muted">{{ $archived ? 'Archived' : ($user->is_active ? 'Active' : 'Inactive') }}</span>
                                 </span>
                                 @if ($user->must_change_password)
                                     <span class="d-flex align-items-center gap-2">
@@ -83,35 +91,38 @@
                         </td>
                         
                         <td class="text-end pe-4">
-                            <div class="d-flex justify-content-end align-items-center gap-3">
+                            <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
                                 @if ($user->id !== auth()->id())
                                     
-                                    @if ($user->email)
-                                        <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" class="m-0 p-0"
-                                              data-confirm="Generate a new PIN for {{ $user->name }} and email it?" data-confirm-ok="Generate PIN" data-confirm-class="btn-dark">
+                                    @if ($archived)
+                                        <form method="POST" action="{{ route('admin.users.restore', $user) }}" data-confirm="Restore this account as inactive?" data-confirm-ok="Restore">
                                             @csrf @method('PATCH')
-                                            <button class="btn btn-link text-decoration-none text-muted p-0 small fw-semibold">Reset PIN</button>
+                                            <button class="btn btn-sm btn-outline-dark">Restore</button>
+                                        </form>
+                                    @else
+                                        @if ($user->email)
+                                            <form method="POST" action="{{ route('admin.users.reset-pin', $user) }}" data-confirm="Generate a new PIN for {{ $user->name }}?" data-confirm-ok="Generate PIN">
+                                                @csrf @method('PATCH')
+                                                <button class="btn btn-sm btn-outline-secondary">Reset PIN</button>
+                                            </form>
+                                        @endif
+                                        <form method="POST" action="{{ route('admin.users.toggle', $user) }}" data-confirm="{{ $user->is_active ? 'Deactivate' : 'Activate' }} this account?" data-confirm-ok="Confirm">
+                                            @csrf @method('PATCH')
+                                            <button class="btn btn-sm btn-outline-secondary">{{ $user->is_active ? 'Deactivate' : 'Activate' }}</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('admin.users.archive', $user) }}" data-confirm="Archive {{ $user->name }} and block login? Their history will be preserved." data-confirm-ok="Archive">
+                                            @csrf @method('PATCH')
+                                            <button class="btn btn-sm btn-outline-danger">Archive</button>
                                         </form>
                                     @endif
-
-                                    <form method="POST" action="{{ route('admin.users.toggle', $user) }}" class="m-0 p-0">
-                                        @csrf @method('PATCH')
-                                        <button class="btn btn-link text-decoration-none text-muted p-0 small fw-semibold">
-                                            {{ $user->is_active ? 'Deactivate' : 'Activate' }}
-                                        </button>
-                                    </form>
-
-                                    <form method="POST" action="{{ route('admin.users.destroy', $user) }}" class="m-0 p-0"
-                                          data-confirm="Delete {{ $user->name }}? This cannot be undone." data-confirm-ok="Delete">
-                                        @csrf @method('DELETE')
-                                        <button class="btn btn-link text-decoration-none text-danger p-0 small fw-semibold">Delete</button>
-                                    </form>
 
                                 @endif
                             </div>
                         </td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr><td colspan="5" class="text-center text-muted py-4">No users in this list.</td></tr>
+                @endforelse
             </tbody>
         </table>
     </div>

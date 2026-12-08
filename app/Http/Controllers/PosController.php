@@ -19,7 +19,7 @@ class PosController extends Controller
 {
     public function index(PricingService $pricing)
     {
-        $products = Product::where('is_active', true)
+        $products = Product::available()
             ->with('category')
             ->orderBy('p_name')
             ->get();
@@ -51,13 +51,13 @@ class PosController extends Controller
             return response()->json([]);
         }
 
-        $exact = Product::where('is_active', true)
+        $exact = Product::available()
             ->where(fn ($w) => $w->where('barcode', $q)->orWhere('sku', $q))
             ->get();
 
         $products = $exact->isNotEmpty()
             ? $exact
-            : Product::where('is_active', true)
+            : Product::available()
                 ->where(fn ($w) => $w->where('p_name', 'like', "%{$q}%")->orWhere('sku', 'like', "%{$q}%"))
                 ->orderBy('p_name')
                 ->limit(10)
@@ -116,7 +116,10 @@ class PosController extends Controller
 
     public function receipt(Request $request, Sale $sale)
     {
-        abort_unless($request->user()->hasRole('admin') || $sale->user_id === $request->user()->id, 403);
+        $user = $request->user();
+        $authorizedLookup = $request->hasValidSignature()
+            && (string) $request->query('viewer') === (string) $user->id;
+        abort_unless($user->hasRole('admin') || $sale->user_id === $user->id || $authorizedLookup, 403);
         $sale->load('items', 'payments.receiptEvidence', 'cashier');
         $change = (float) $sale->cash_change;
 

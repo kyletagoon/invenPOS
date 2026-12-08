@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\StockRequest;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -31,11 +32,16 @@ class ProductRequest extends FormRequest
             $this->merge([
                 'reorder_level' => $existing?->reorder_level ?? 5,
                 'cost_price' => $existing?->cost_price ?? 0,
+                'is_active' => false,
             ]);
 
             if ($existing) {
                 $this->merge(['selling_price' => $existing->selling_price]);
             }
+        }
+
+        if ($existing && StockRequest::productNeedsApproval($existing->id)) {
+            $this->merge(['is_active' => false]);
         }
     }
 
@@ -53,6 +59,7 @@ class ProductRequest extends FormRequest
             'reorder_level' => ['required', 'integer', 'min:0'],
             'is_active' => ['boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'submission_note' => ['nullable', 'string', 'max:255'],
             'image' => ['nullable', 'image', 'max:5120'],
         ];
     }

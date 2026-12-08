@@ -21,6 +21,7 @@ class DamagedItem extends Model
 
     protected $casts = [
         'received_date' => 'date',
+        'archived_at' => 'datetime',
     ];
 
     public function product(): BelongsTo

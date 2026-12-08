@@ -4,7 +4,7 @@ const frontend_dashboard = JSON.parse(document.currentScript.previousElementSibl
         InvenScan.open('Scan a QR code', code => {
             code = String(code || '').trim();
 
-            if (/^R-\d{6,}$/i.test(code)) {
+            if (/^R-(?:\d{6,}|\d{8}-(?:C|E|M|CARD|BANK|O|N)-\d{4,})$/i.test(code)) {
                 window.appConfirm('Open receipt ' + code + ' or start an exchange?', () => {
                     window.location = frontend_dashboard.receiptsUrl + '?period=all_time&q=' + encodeURIComponent(code);
                 }, {

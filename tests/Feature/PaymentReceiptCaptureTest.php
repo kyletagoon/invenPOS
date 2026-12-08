@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\PaymentReference;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +29,7 @@ class PaymentReceiptCaptureTest extends TestCase
         Storage::fake('payment_receipts');
     }
 
-    private function user(string $role = 'cashier'): User
+    private function user(string $role = 'employee'): User
     {
         Role::findOrCreate($role, 'web');
         $u = User::factory()->create();
@@ -147,7 +148,8 @@ class PaymentReceiptCaptureTest extends TestCase
             $this->assertSame($u->id, $payment->manually_verified_by);
             $this->assertNotNull($payment->manually_verified_at);
             $this->assertNotNull($payment->reference_key);
-            $this->get($response->json('receipt_url'))->assertOk()->assertSee('payment receipt image')->assertSee('Manually verified by cashier')->assertSee($reference);
+            $this->get($response->json('receipt_url'))->assertOk()->assertSee('payment receipt image')->assertSee('Manually verified by cashier')
+                ->assertSee(PaymentReference::masked($payment->reference_no))->assertDontSee($reference);
         }
         $this->assertSame(5, Sale::count());
         $this->assertSame(15, $p->fresh()->p_quantity);

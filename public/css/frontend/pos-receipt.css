@@ -54,3 +54,5 @@
     .receipt .center { text-align: center; }
     .receipt .name { word-break: break-word; }
     .receipt svg { max-width: 100%; height: auto; }
+
+.receipt-number, .receipt-payment-method { overflow-wrap: anywhere; }

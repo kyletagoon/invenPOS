@@ -38,3 +38,20 @@ a.stat { display: block; text-decoration: none; color: inherit; }
 .sc-dashboard-stats .sc-stat-expenses { --c: #6c757d; }
 @media (max-width: 1199.98px) { .sc-dashboard-stats-admin, .sc-dashboard-stats-staff { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 575.98px) { .sc-dashboard-stats { gap: 10px; } .sc-dashboard-stats-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sc-dashboard-stats-admin > div:first-child { grid-column: span 2; grid-row: auto; } .sc-dashboard-stats .val { font-size: 1.5rem; } }
+
+/* Sales overview controls and chart. */
+.sc-sales-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 18px; }
+.sc-sales-total { display: flex; flex-direction: column; text-align: right; }
+.sc-sales-total strong { color: var(--sc-accent-text); font-size: 1.35rem; }
+.sc-sales-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 18px; padding: 14px; border: 1px solid var(--sc-line); border-radius: 12px; background: var(--sc-paper); }
+.sc-sales-period { flex: 1 1 160px; }
+.sc-sales-dates { display: flex; flex: 2 1 300px; flex-wrap: wrap; gap: 12px; }
+.sc-sales-dates > div { flex: 1 1 130px; min-width: 0; }
+.sc-sales-chart { position: relative; height: 280px; min-width: 0; }
+@media (max-width: 575.98px) {
+    .sc-sales-filters { padding: 12px; }
+    .sc-sales-filters > .btn { width: 100%; }
+    .sc-sales-dates { flex-basis: 100%; }
+    .sc-sales-chart { height: 240px; }
+    .sc-sales-total { text-align: left; }
+}

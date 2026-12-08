@@ -38,7 +38,7 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', EnsurePasswordChanged::class])
+    ->middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
     ->name('dashboard');
 
 Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
@@ -62,17 +62,21 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::patch('/users/{user}/reset-pin', [UserController::class, 'resetPin'])->name('users.reset-pin');
+        Route::patch('/users/{user}/archive', [UserController::class, 'archive'])->name('users.archive');
+        Route::patch('/users/{user}/restore', [UserController::class, 'restore'])->name('users.restore');
         Route::patch('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
         Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 
 Route::get('/ui/{page}', function (string $page) {
     return view('ui.'.$page);
-})->where('page', '[a-z0-9-]+')->middleware(['auth', EnsurePasswordChanged::class]);
+})->where('page', '[a-z0-9-]+')->middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee']);
 
-Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
+Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])->group(function () {
     Route::get('/products/lookup', [ProductController::class, 'lookup'])->name('products.lookup');
     Route::post('/products/{product}/add-stock', [ProductController::class, 'addStock'])->name('products.add-stock');
+    Route::patch('/products/{product}/archive', [ProductController::class, 'archive'])->name('products.archive');
+    Route::patch('/products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
     Route::resource('products', ProductController::class)->except('show');
     Route::get('/products/{product}/label', [LabelController::class, 'show'])->name('products.label');
     Route::resource('categories', CategoryController::class)->except('show');
@@ -106,6 +110,8 @@ Route::middleware(['auth', EnsurePasswordChanged::class])->group(function () {
     // Damaged products
     Route::get('/damaged', [DamagedItemController::class, 'index'])->name('damaged.index');
     Route::post('/damaged', [DamagedItemController::class, 'store'])->name('damaged.store');
+    Route::patch('/damaged/{damagedItem}/archive', [DamagedItemController::class, 'archive'])->name('damaged.archive');
+    Route::patch('/damaged/{damagedItem}/restore', [DamagedItemController::class, 'restore'])->name('damaged.restore');
     Route::delete('/damaged/{damagedItem}', [DamagedItemController::class, 'destroy'])->name('damaged.destroy');
 
     // Activity (employees see their own, admins can pick anyone)

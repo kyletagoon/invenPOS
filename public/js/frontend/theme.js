@@ -1,6 +1,18 @@
 const frontend_theme = JSON.parse(document.currentScript.previousElementSibling.textContent);
 
 (function () {
+    // Load the shared controls only after their styles are available.
+    const scriptUrl = document.currentScript.src;
+    const controlsStyle = document.createElement('link');
+    controlsStyle.rel = 'stylesheet';
+    controlsStyle.href = new URL('../../css/frontend/controls.css', scriptUrl).href;
+    controlsStyle.addEventListener('load', () => {
+        const controlsScript = document.createElement('script');
+        controlsScript.src = new URL('./controls.js', scriptUrl).href;
+        document.head.appendChild(controlsScript);
+    }, {once: true});
+    document.head.appendChild(controlsStyle);
+
     const root = document.documentElement;
     const buttons = document.querySelectorAll('[data-theme-toggle]');
     const KEY = frontend_theme.storageKey;

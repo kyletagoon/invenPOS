@@ -17,6 +17,8 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'current_password' => $this->input('email') !== $this->user()->email
+                ? ['required', 'current_password'] : ['nullable'],
             'name' => ['required', 'string', 'max:255'],
             'email' => [
                 'required',

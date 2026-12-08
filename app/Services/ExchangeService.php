@@ -129,7 +129,7 @@ class ExchangeService
                 $newLines = [];
                 foreach (collect($items)->groupBy('product_id') as $productId => $rows) {
                     $product = $lockedProducts->get($productId);
-                    if (! $product || ! $product->is_active) {
+                    if (! $product || $product->archived_at || ! $product->is_active) {
                         $this->fail('A replacement product is unavailable.');
                     }
                     $qty = 0;
