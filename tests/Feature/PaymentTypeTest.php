@@ -14,6 +14,29 @@ class PaymentTypeTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_added_maya_requires_digits_at_checkout(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::findOrCreate('admin'));
+        $employee = User::factory()->create();
+        $employee->assignRole(Role::findOrCreate('employee'));
+        $this->actingAs($admin)->post('/account/payment-types', ['payment_type' => 'Maya'])->assertRedirect('/dashboard');
+        $this->assertDatabaseHas('payment_types', ['name_key' => 'MAYA', 'name' => 'Maya']);
+        $this->actingAs($employee)->get('/pos')->assertOk()->assertSee('Maya')->assertSee('paymentTypes');
+        $product = Product::create(['p_name' => 'Bag', 'selling_price' => 100, 'p_quantity' => 2, 'is_active' => true]);
+        $payload = [
+            'client_uuid' => (string) Str::uuid(), 'items' => [['product_id' => $product->id, 'quantity' => 1]],
+            'payments' => [['method' => 'maya', 'amount' => 100,
+                'reference_no' => 'MAYA123456', 'manually_verified' => true]],
+        ];
+        $this->postJson('/pos/checkout', $payload)->assertUnprocessable()->assertJsonValidationErrors('payments');
+        $this->assertSame(0, Sale::count());
+        $this->assertSame(2, $product->fresh()->p_quantity);
+        $payload['payments'][0]['reference_no'] = '001234567890';
+        $this->postJson('/pos/checkout', $payload)->assertOk();
+        $this->assertDatabaseHas('payments', ['m_payment' => 'maya', 'reference_no' => '001234567890']);
+    }
+
     public function test_admin_adds_a_choice_for_employee_checkout_and_exchanges(): void
     {
         $admin = User::factory()->create();

@@ -244,11 +244,30 @@ class ExchangeTopupTest extends TestCase
         $this->assertSame('Store Wallet · 00123456789', Exchange::firstOrFail()->payments->firstOrFail()->reference_no);
     }
 
+    public function test_maya_reference_requires_digits_for_exchange_topups(): void
+    {
+        $sale = $this->sale($this->product(100));
+        $new = $this->product(250);
+        $data = $this->data($sale, $new) + ['payment' => [
+            'method' => 'maya', 'amount' => 50,
+            'reference_no' => '00123456789', 'manually_verified' => true,
+        ]];
+        foreach (['MAYA1234', '123-456', '123 456', '12345', str_repeat('1', 41)] as $reference) {
+            $invalid = $data;
+            $invalid['payment']['reference_no'] = $reference;
+            $this->post(route('exchange.store'), $invalid)->assertSessionHasErrors('payments');
+        }
+        $this->assertSame(0, Exchange::count());
+        $this->assertSame(10, $new->fresh()->p_quantity);
+        $this->post(route('exchange.store'), $data)->assertSessionHasNoErrors();
+        $this->assertSame('00123456789', Exchange::firstOrFail()->payments->firstOrFail()->reference_no);
+    }
+
     public function test_all_supported_electronic_methods_share_reference_registry_with_pos(): void
     {
         foreach (['maya', 'card', 'bank_transfer', 'other'] as $index => $method) {
             $sale = $this->sale($this->product(100));
-            $payment = ['method' => $method, 'amount' => 50, 'reference_no' => $method === 'other' ? '00123456789' : 'PROVIDER123456'.$index, 'manually_verified' => true];
+            $payment = ['method' => $method, 'amount' => 50, 'reference_no' => in_array($method, ['maya', 'other'], true) ? '00123456789' : 'PROVIDER123456'.$index, 'manually_verified' => true];
             if ($method === 'other') {
                 $payment['other_type'] = 'PayPal';
             }

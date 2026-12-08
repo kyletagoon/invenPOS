@@ -123,7 +123,7 @@ if (dataNode) {
         $('exchangeOtherBox').classList.toggle('d-none', method !== 'other');
         $('exchangePayment').querySelectorAll('input,select').forEach(input => { input.disabled = !needed; });
         $('exchangeReference').disabled = !needed || !electronic;
-        const digitsOnly = method === 'gcash' || method === 'other';
+        const digitsOnly = ['gcash', 'maya', 'other'].includes(method);
         $('exchangeReference').inputMode = digitsOnly ? 'numeric' : 'text';
         $('exchangeReference').placeholder = digitsOnly ? 'Full reference (digits only)' : '';
         $('exchangeVerified').disabled = !needed || !electronic;

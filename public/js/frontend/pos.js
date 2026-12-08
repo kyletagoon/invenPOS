@@ -374,7 +374,7 @@ function renderPay() {
   const isRef = REF_METHODS.includes(pay.method);
   el('otherBox').classList.toggle('d-none', pay.method !== 'other');
   const pr = el('payRef');
-  const digitsOnly = pay.method === 'gcash' || pay.method === 'other';
+  const digitsOnly = ['gcash', 'maya', 'other'].includes(pay.method);
   pr.inputMode = digitsOnly ? 'numeric' : 'text';
   pr.maxLength = 40;
   pr.placeholder = digitsOnly ? 'Full reference (digits only)' : 'Full reference from the payment receipt';
@@ -447,7 +447,7 @@ function validateEntry() {
   if (pay.method === 'other' && !pay.other.trim()) return 'Please specify the payment type for "Other".';
   if (REF_METHODS.includes(pay.method)) {
     const ref = pay.ref.trim();
-    if ((pay.method === 'gcash' || pay.method === 'other') && !/^[0-9]{6,40}$/.test(pay.ref)) return 'Enter the full payment reference using 6–40 digits only.';
+    if (['gcash', 'maya', 'other'].includes(pay.method) && !/^[0-9]{6,40}$/.test(pay.ref)) return 'Enter the full payment reference using 6–40 digits only.';
     if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test(ref.replace(/\s+/g,''))) return 'Enter the full payment reference (6–40 letters, digits, or reference separators).';
     const type = pay.other.trim().toLowerCase();
     if (pay.lines.some(l => l.method === pay.method && l.ref.replace(/[^a-z0-9]/gi,'').toUpperCase() === ref.replace(/[^a-z0-9]/gi,'').toUpperCase() && (l.other || '').toLowerCase() === type)) return 'That reference number is already added to this sale.';

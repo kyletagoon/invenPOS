@@ -99,7 +99,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->actingAs($u);
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $payment = ['method' => $method, 'amount' => 100,
-                'reference_no' => in_array($method, ['gcash', 'other'], true) ? '001234567890' : 'FULL-1234567890'.$index, 'manually_verified' => true];
+                'reference_no' => in_array($method, ['gcash', 'maya', 'other'], true) ? '001234567890' : 'FULL-1234567890'.$index, 'manually_verified' => true];
             if ($method === 'other') {
                 $payment['other_type'] = 'PayPal';
             }
@@ -115,15 +115,17 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->get('/pos')->assertOk()->assertDontSee('id="receiptCapture"', false)->assertDontSee('Upload receipt');
     }
 
-    public function test_checkout_rejects_fractional_centavos_and_mixed_gcash_references(): void
+    public function test_checkout_rejects_fractional_centavos_and_mixed_wallet_references(): void
     {
         $this->actingAs($this->user());
         $product = $this->product();
         $items = [['product_id' => $product->id, 'quantity' => 1]];
-        foreach (['12ABC345', '123-456', '123 456'] as $reference) {
-            $this->postJson('/pos/checkout', ['items' => $items, 'payments' => [[
-                'method' => 'gcash', 'reference_no' => $reference, 'amount' => 100, 'manually_verified' => true,
-            ]]])->assertUnprocessable()->assertJsonValidationErrors('payments');
+        foreach (['gcash', 'maya'] as $method) {
+            foreach (['12ABC345', '123-456', '123 456', '12345', str_repeat('1', 41)] as $reference) {
+                $this->postJson('/pos/checkout', ['items' => $items, 'payments' => [[
+                    'method' => $method, 'reference_no' => $reference, 'amount' => 100, 'manually_verified' => true,
+                ]]])->assertUnprocessable()->assertJsonValidationErrors('payments');
+            }
         }
         $this->postJson('/pos/checkout', ['items' => $items, 'payments' => [['method' => 'cash', 'amount' => 100.005]]])
             ->assertUnprocessable()->assertJsonValidationErrors('payments.0.amount');
@@ -137,7 +139,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $p = $this->product();
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $proof = $this->proof($u, $method, $method === 'other' ? 'PayPal' : null);
-            $reference = in_array($method, ['gcash', 'other'], true) ? '001234567890' : 'AB-1234567890'.$index;
+            $reference = in_array($method, ['gcash', 'maya', 'other'], true) ? '001234567890' : 'AB-1234567890'.$index;
             $payload = $this->payload($p, $proof, $method, $reference);
             if ($method === 'other') {
                 $payload['payments'][0]['other_type'] = 'PayPal';
@@ -176,10 +178,10 @@ class PaymentReceiptCaptureTest extends TestCase
     {
         $u = $this->user();
         $p = $this->product();
-        $first = $this->proof($u, 'maya');
-        $this->postJson('/pos/checkout', $this->payload($p, $first, 'maya', 'AB-1234567890'))->assertOk();
-        $second = $this->proof($u, 'maya');
-        $this->postJson('/pos/checkout', $this->payload($p, $second, 'maya', 'ab 1234567890'))->assertStatus(422);
+        $first = $this->proof($u, 'card');
+        $this->postJson('/pos/checkout', $this->payload($p, $first, 'card', 'AB-1234567890'))->assertOk();
+        $second = $this->proof($u, 'card');
+        $this->postJson('/pos/checkout', $this->payload($p, $second, 'card', 'ab 1234567890'))->assertStatus(422);
         $this->assertSame(1, Sale::count());
         $this->assertSame(19, $p->fresh()->p_quantity);
     }
