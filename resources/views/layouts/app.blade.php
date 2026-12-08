@@ -14,6 +14,7 @@
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/unsaved-changes.js'])
         <link rel="stylesheet" href="{{ asset('css/frontend/brand.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/frontend/input-fields.css') }}">
         <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
     </head>
     <body class="font-sans antialiased">

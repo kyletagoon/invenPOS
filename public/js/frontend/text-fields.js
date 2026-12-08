@@ -5,6 +5,17 @@
         return ['text', 'search', 'email', 'tel', 'url', 'password'].includes(field.type);
     }
 
+    // A focused number field must not change its value while the user scrolls.
+    // Leave unfocused fields, other controls and browser zoom alone.
+    document.addEventListener('wheel', event => {
+        const field = event.target;
+        if (field instanceof HTMLInputElement && field.type === 'number' &&
+            field === document.activeElement && !field.disabled && !field.readOnly &&
+            !event.ctrlKey && event.deltaY !== 0) {
+            event.preventDefault();
+        }
+    }, { capture: true, passive: false });
+
     document.addEventListener('beforeinput', event => {
         if (event.target.matches?.('#payRef[inputmode="numeric"], #exchangeReference[inputmode="numeric"]') &&
             event.data && /[^0-9]/.test(event.data)) {

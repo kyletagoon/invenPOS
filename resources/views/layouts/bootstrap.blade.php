@@ -28,6 +28,7 @@ $frontend_theme_init = [
     <link rel="stylesheet" href="{{ asset('css/dark-fix.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/theme.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/view-utilities.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/frontend/input-fields.css') }}">
     <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
 </head>
 <body class="sc-app" data-page="{{ request()->route()?->getName() }}">

@@ -8,6 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/frontend/login.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/view-utilities.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/frontend/input-fields.css') }}">
     <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
 </head>
 <body class="sc-login{{ request()->routeIs('login') ? ' sc-login-page' : (request()->is('/') ? ' sc-welcome-page' : '') }}">
