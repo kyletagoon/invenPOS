@@ -361,7 +361,7 @@ function renderPay() {
     ? 'All available non-cash methods have been used. Remove a payment to adjust its amount.'
     : pay.lines.length
     ? 'Choose an unused non-cash method. Methods already added and Cash are unavailable.'
-    : 'For split payments, choose GCash, Maya, or another non-cash method.';
+    : 'Enter the amount received, then choose Add split to pay the balance with another method.';
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
   el('payExact').classList.toggle('d-none', pay.method !== 'cash');
@@ -458,7 +458,6 @@ function validateEntry() {
 }
 
 el('splitBtn').addEventListener('click', () => {
-  if (pay.method === 'cash') return payFail('To split this payment, choose a non-cash method first.');
   if (splitMethodUsed(pay.method, pay.other)) return payFail('This payment method is already added. Choose another method.');
   const err = validateEntry();
   if (err) return payFail(err);
