@@ -11,7 +11,7 @@ if (bridge && confirmed) {
         confirmed.disabled = !electronic;
         const blocked = bridge.pending() || (electronic && !confirmed.checked);
         $('proceed').disabled = blocked;
-        $('splitBtn').disabled = blocked;
+        $('splitBtn').disabled = blocked || !electronic;
     }
     function invalidate() { confirmed.checked = false; render(); }
     ['payRef', 'payAmount', 'payOther'].forEach(id => $(id).addEventListener('input', invalidate));

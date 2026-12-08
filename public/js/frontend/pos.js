@@ -347,7 +347,11 @@ function renderPay() {
     </div>`).join('');
 
   el('methodBar').innerHTML = PAYMENT_TYPES.map(({method, name}, index) =>
-    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
+    `<button type="button" class="btn btn-sm ${pay.method === method && (method !== 'other' || pay.other === name) ? 'btn-danger fw-bold' : 'btn-outline-secondary'}" ${method === 'cash' && pay.lines.length ? 'disabled title="Cash is unavailable for split payments"' : ''} onclick="selectPaymentType(${index})">${esc(name)}</button>`).join('');
+
+  el('paySplitHelp').textContent = pay.lines.length
+    ? 'Split payment is active. Choose a non-cash method; Cash is unavailable.'
+    : 'For split payments, choose GCash, Maya, or another non-cash method.';
 
   el('bills').style.display = pay.method === 'cash' ? '' : 'none';
   el('payExact').classList.toggle('d-none', pay.method !== 'cash');
@@ -382,6 +386,7 @@ function selectPaymentType(index) {
 }
 
 function setPayMethod(m, type = '') {
+  if (m === 'cash' && pay.lines.length) return payFail('Cash is unavailable for split payments. Choose a non-cash method.');
   window.PaymentReceipt?.reset();
   pay.method = m; pay.ref = ''; pay.other = type;
   el('payRef').value = ''; el('payOther').value = type;
@@ -442,6 +447,7 @@ function validateEntry() {
 }
 
 el('splitBtn').addEventListener('click', () => {
+  if (pay.method === 'cash') return payFail('To split this payment, choose a non-cash method first.');
   const err = validateEntry();
   if (err) return payFail(err);
   const amt = r2(parseFloat(pay.amount));

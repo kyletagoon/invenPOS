@@ -421,6 +421,7 @@
                     id="methodBar"
                     class="d-flex flex-wrap gap-2 mb-3"
                 ></div>
+                <p id="paySplitHelp" class="small text-muted" role="status" aria-live="polite"></p>
 
                 <label
                     for="payAmount"
