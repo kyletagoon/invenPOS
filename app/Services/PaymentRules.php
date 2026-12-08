@@ -49,9 +49,9 @@ class PaymentRules
             }
 
             $rawReference = (string) ($p['reference_no'] ?? '');
-            if ($method === 'gcash' && !preg_match('/\A[0-9]{6,40}\z/', $rawReference)) {
+            if (($method === 'gcash' || $isOther) && ! preg_match('/\A[0-9]{6,40}\z/', $rawReference)) {
                 throw ValidationException::withMessages([
-                    'payments' => 'Enter the full GCash reference using 6–40 digits only.',
+                    'payments' => "Enter the full {$label} reference using 6–40 digits only.",
                 ]);
             }
             $ref = PaymentReference::clean($rawReference);

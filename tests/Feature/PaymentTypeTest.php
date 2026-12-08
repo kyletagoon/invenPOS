@@ -33,12 +33,21 @@ class PaymentTypeTest extends TestCase
         $this->actingAs($employee)->post('/account/payment-types', ['payment_type' => 'Another'])->assertForbidden();
         $this->get('/pos')->assertOk()->assertSee('Store Wallet')->assertSee('paymentTypes');
         $product = Product::create(['p_name' => 'Bag', 'selling_price' => 100, 'p_quantity' => 2, 'is_active' => true]);
+        foreach (['WALLET123', '123-456', '123 456', '12345', str_repeat('1', 41)] as $invalidReference) {
+            $this->postJson('/pos/checkout', [
+                'client_uuid' => (string) Str::uuid(), 'items' => [['product_id' => $product->id, 'quantity' => 1]],
+                'payments' => [['method' => 'other', 'other_type' => 'Store Wallet', 'amount' => 100,
+                    'reference_no' => $invalidReference, 'manually_verified' => true]],
+            ])->assertUnprocessable()->assertJsonValidationErrors('payments');
+        }
+        $this->assertSame(0, Sale::count());
+        $this->assertSame(2, $product->fresh()->p_quantity);
         $this->postJson('/pos/checkout', [
             'client_uuid' => (string) Str::uuid(), 'items' => [['product_id' => $product->id, 'quantity' => 1]],
             'payments' => [['method' => 'other', 'other_type' => 'Store Wallet', 'amount' => 100,
-                'reference_no' => 'WALLET123', 'manually_verified' => true]],
+                'reference_no' => '001234567890', 'manually_verified' => true]],
         ])->assertOk();
-        $this->assertDatabaseHas('payments', ['m_payment' => 'other', 'reference_no' => 'Store Wallet · WALLET123']);
+        $this->assertDatabaseHas('payments', ['m_payment' => 'other', 'reference_no' => 'Store Wallet · 001234567890']);
         $this->get('/exchange?receipt='.Sale::sole()->receipt_no)->assertOk()->assertSee('<option value="Store Wallet">', false);
         $export = app(\App\Services\DailySheetExport::class);
         $day = today();

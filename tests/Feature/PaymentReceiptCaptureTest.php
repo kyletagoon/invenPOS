@@ -99,7 +99,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $this->actingAs($u);
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $payment = ['method' => $method, 'amount' => 100,
-                'reference_no' => $method === 'gcash' ? '001234567890' : 'FULL-1234567890'.$index, 'manually_verified' => true];
+                'reference_no' => in_array($method, ['gcash', 'other'], true) ? '001234567890' : 'FULL-1234567890'.$index, 'manually_verified' => true];
             if ($method === 'other') {
                 $payment['other_type'] = 'PayPal';
             }
@@ -137,7 +137,7 @@ class PaymentReceiptCaptureTest extends TestCase
         $p = $this->product();
         foreach (['gcash', 'maya', 'bank_transfer', 'card', 'other'] as $index => $method) {
             $proof = $this->proof($u, $method, $method === 'other' ? 'PayPal' : null);
-            $reference = $method === 'gcash' ? '001234567890' : 'AB-1234567890'.$index;
+            $reference = in_array($method, ['gcash', 'other'], true) ? '001234567890' : 'AB-1234567890'.$index;
             $payload = $this->payload($p, $proof, $method, $reference);
             if ($method === 'other') {
                 $payload['payments'][0]['other_type'] = 'PayPal';
