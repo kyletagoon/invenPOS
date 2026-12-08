@@ -50,17 +50,16 @@
         ->all();
 @endphp
 
-<div class="mb-3 sc-pos-heading">
-    <div class="sc-eyebrow">Checkout</div>
-    <h2 class="mb-1">Point of sale</h2>
-    <p class="text-muted mb-0">
-        Build a basket and complete the customer’s purchase.
-    </p>
-</div>
-
 <div class="row g-3 sc-pos-layout">
     <!-- Products -->
     <div class="col-lg-7">
+        <div class="mb-3 sc-pos-heading">
+            <div class="sc-eyebrow">Checkout</div>
+            <h2 class="mb-1">Point of sale</h2>
+            <p class="text-muted mb-0">
+                Build a basket and complete the customer’s purchase.
+            </p>
+        </div>
         <div class="card shadow-sm border-0 sc-pos-products">
             <div class="card-body">
                 <div class="input-group input-group-lg mb-2">

@@ -46,8 +46,10 @@
     .sc-app[data-page='pos.index'] .sc-topbar { flex-shrink: 0; }
     .sc-app[data-page='pos.index'] .sc-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 18px; padding-bottom: 32px; }
     .sc-pos-heading { flex-shrink: 0; }
-    .sc-pos-layout { flex: 0 1 620px; min-height: 0; }
+    .sc-pos-layout { flex: 0 1 720px; min-height: 0; }
     .sc-pos-layout > [class*='col-'] { display: flex; min-height: 0; height: 100%; }
+    .sc-pos-layout > .col-lg-7 { flex-direction: column; }
+    .sc-pos-products { flex: 1; }
     .sc-pos-products, .sc-pos-sale { width: 100%; min-height: 0; }
     .sc-pos-products > .card-body, .sc-pos-sale > .card-body { display: flex; flex-direction: column; min-height: 0; padding: 16px !important; }
     .sc-pos-products .input-group, .sc-pos-products #scanNote { flex-shrink: 0; }
