@@ -338,6 +338,7 @@ function renderPay() {
   el('payDue').textContent = '₱' + dueNow().toFixed(2);
   el('payOrderTotal').textContent = '₱' + totals().total.toFixed(2);
   el('payAddedTotal').textContent = '₱' + pay.lines.reduce((sum, line) => sum + line.amount, 0).toFixed(2);
+  el('payEmpty').classList.toggle('d-none', pay.lines.length > 0);
   el('payLines').innerHTML = pay.lines.map((l, i) => `
     <div class="sc-payment-line">
       <div class="sc-payment-copy"><strong>${METHODS[l.method]}${l.method === 'other' && l.other ? ': ' + esc(l.other) : ''}</strong>${l.ref ? `<small class="text-muted">Reference: ${esc(l.ref)}</small>` : ''}</div>
@@ -370,14 +371,9 @@ function renderPay() {
 function renderDiff() {
   const diff = r2(dueNow() - (parseFloat(pay.amount) || 0));
   const cash = pay.method === 'cash';
-  el('payDiff').textContent = '₱' + (cash ? Math.abs(diff) : Math.max(0, diff)).toFixed(2);
-  el('payLabel').textContent = cash ? (diff > 0 ? 'Remaining' : 'Change') : 'Remaining balance';
-
-  if (diff <= 0) {
-      el('payDiff').className = 'fs-3 fw-bold text-success';
-  } else {
-      el('payDiff').className = 'fs-3 fw-bold text-danger';
-  }
+  el('payDiff').textContent = cash ? '₱' + Math.max(0, -diff).toFixed(2) : 'Verify received funds';
+  el('payLabel').textContent = cash ? 'Change to return' : 'Before proceeding';
+  el('payDiff').className = cash ? 'fw-bold sc-payment-change-value' : 'fw-semibold small';
 }
 
 function selectPaymentType(index) {
@@ -408,7 +404,7 @@ el('bills').innerHTML = BILLS.map(b => `<div class="col-4"><button type="button"
 el('payAmount').addEventListener('input', e => { pay.amount = e.target.value; payFail(''); renderDiff(); });
 el('payRef').addEventListener('input', e => { pay.ref = e.target.value; payFail(''); });
 el('payOther').addEventListener('input', e => { pay.other = e.target.value; payFail(''); });
-el('payClear').addEventListener('click', e => { e.preventDefault(); pay.amount = ''; el('payAmount').value = ''; window.PaymentReceipt?.invalidate(); renderDiff(); });
+el('payClear').addEventListener('click', e => { e.preventDefault(); pay.amount = ''; el('payAmount').value = ''; window.PaymentReceipt?.invalidate(); renderDiff(); el('payAmount').focus(); });
 el('payExact').addEventListener('click', () => { pay.amount = dueNow().toFixed(2); el('payAmount').value = pay.amount; window.PaymentReceipt?.invalidate(); payFail(''); renderDiff(); });
 
 function openPay() {

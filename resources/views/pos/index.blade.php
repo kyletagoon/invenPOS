@@ -370,27 +370,16 @@
 </div>
 
 <!-- Payment window -->
-<div
-    class="modal fade"
-    id="payModal"
-    tabindex="-1"
-    data-bs-backdrop="static"
->
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+<div class="modal fade" id="payModal" tabindex="-1" data-bs-backdrop="static" aria-labelledby="paymentTitle">
+    <div class="modal-dialog modal-dialog-centered sc-payment-dialog">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold">Payment</h5>
-
-                <button
-                    type="button"
-                    class="btn-close"
-                    data-bs-dismiss="modal"
-                    aria-label="Close"
-                ></button>
+            <div class="modal-header">
+                <h5 class="modal-title" id="paymentTitle">Payment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-
-            <div class="modal-body">
-                <div class="text-center mb-3">
+            <div class="modal-body sc-payment-body">
+                <section class="sc-payment-left" aria-label="Payment summary">
+                <div class="sc-payment-balance">
                     <div class="small fw-bold text-muted text-uppercase">
                         Remaining balance
                     </div>
@@ -413,6 +402,8 @@
                     </div>
                 </dl>
 
+                <h6 class="small fw-semibold mb-2">Split payments</h6>
+                <p id="payEmpty" class="sc-payment-empty">No payments added yet. Enter an amount, then choose Add split to use another payment method.</p>
                 <div id="payLines" class="mb-3"></div>
 
                 <p
@@ -423,6 +414,9 @@
                     aria-atomic="true"
                 ></p>
 
+
+                </section>
+                <section class="sc-payment-entry" aria-label="Payment entry">
                 <div
                     id="methodBar"
                     class="d-flex flex-wrap gap-2 mb-3"
@@ -433,25 +427,19 @@
                     class="small fw-bold text-uppercase"
                 >Amount received</label>
 
+                <div class="sc-payment-amount-entry">
                 <input
                     id="payAmount"
                     type="number"
                     min="0"
                     step="0.01"
-                    class="form-control form-control-lg text-center fw-bold fs-3"
+                    class="form-control form-control-lg text-end fw-bold fs-3"
                     placeholder="₱0.00"
                 >
 
-                <div class="d-flex justify-content-between small mt-1">
-                    <span class="text-muted">Type or tap the amount</span>
-
-                    <a
-                        href="#"
-                        id="payClear"
-                        class="text-danger fw-bold"
-                    >Clear</a>
+                    <button type="button" id="payClear" class="btn btn-outline-secondary">Clear amount</button>
                 </div>
-
+                <p class="small text-muted sc-payment-entry-help">Type or tap the amount</p>
                 <div id="refBox" class="mt-3 d-none">
                     <div class="alert alert-warning small py-2" role="note">
                         <strong>Manual verification required.</strong>
@@ -536,35 +524,23 @@
                     class="btn bill-btn w-100 mt-4 shadow-sm"
                 >EXACT AMOUNT</button>
 
-                <div class="d-flex justify-content-between align-items-center mt-4 p-3 bg-light rounded">
-                    <span class="fs-5 fw-bold" id="payLabel">
-                        Remaining
-                    </span>
-
-                    <strong class="fs-3 fw-bold" id="payDiff">
-                        ₱0.00
-                    </strong>
-                </div>
-
                 <div
                     role="alert"
                     id="payError"
                     class="text-danger small mt-2 text-center fw-bold"
                 ></div>
+
+                </section>
             </div>
-
-            <div class="modal-footer border-0 pt-0 d-flex gap-2">
-                <button
-                    type="button"
-                    id="splitBtn"
-                    class="btn btn-outline-secondary"
-                >Add split</button>
-
-                <button
-                    type="button"
-                    id="proceed"
-                    class="btn btn-danger btn-lg flex-fill fw-bold"
-                >PROCEED</button>
+            <div class="modal-footer sc-payment-footer">
+                <div class="sc-payment-change" role="status" aria-live="polite" aria-atomic="true">
+                    <span id="payLabel" class="text-muted">Change to return</span>
+                    <strong id="payDiff">₱0.00</strong>
+                </div>
+                <div class="sc-payment-actions">
+                    <button type="button" id="splitBtn" class="btn btn-outline-secondary">Add split</button>
+                    <button type="button" id="proceed" class="btn btn-danger fw-bold">PROCEED</button>
+                </div>
             </div>
         </div>
     </div>

@@ -83,3 +83,45 @@
     .sc-payment-copy { grid-column: 1 / -1; }
     .sc-payment-remove { justify-self: end; }
 }
+
+/* Wide payment layout keeps routine cash entry and actions in view. */
+#payModal .sc-payment-dialog { max-width: 960px; width: calc(100% - 32px); margin: 16px auto; min-height: calc(100% - 32px); }
+#payModal .modal-content { max-height: calc(100dvh - 32px); }
+#payModal .modal-header { padding: 12px 20px; flex-shrink: 0; }
+#payModal .sc-payment-body { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.7fr); padding: 0; min-height: 0; overflow-y: auto; }
+.sc-payment-left { padding: 20px; background: var(--bs-tertiary-bg); border-right: 1px solid var(--sc-line); min-width: 0; }
+.sc-payment-entry { padding: 16px 20px; min-width: 0; }
+.sc-payment-balance { margin-bottom: 16px; }
+.sc-payment-empty { padding: 12px; border: 1px dashed var(--sc-line); border-radius: 9px; color: var(--sc-muted); font-size: .8125rem; line-height: 1.6; }
+#payModal #payDue { font-size: clamp(1.8rem, 3.8vw, 2.5rem); line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin-top: 6px; }
+#payModal .sc-payment-summary { background: transparent; border-width: 1px 0; border-radius: 0; padding: 14px 0; }
+#payModal #payLines { max-height: 190px; overflow-y: auto; }
+#payModal .sc-payment-line { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+#payModal .sc-payment-copy { grid-column: 1 / -1; }
+#payModal .sc-payment-remove { justify-self: end; }
+#payModal #methodBar { margin-bottom: 12px !important; }
+#payModal #methodBar .btn { min-height: 40px; }
+.sc-payment-amount-entry { display: flex; align-items: stretch; gap: 10px; }
+#payModal #payAmount { min-width: 0; flex: 1; min-height: 48px; }
+#payModal #payClear { min-height: 48px; min-width: 116px; padding: 8px 12px; white-space: nowrap; }
+.sc-payment-entry-help { margin: 4px 0 8px; }
+#payModal #bills { margin-top: -8px !important; }
+#payModal .bill-btn { min-height: 44px; font-size: 1.05rem; padding: 8px; }
+#payModal #payExact { margin-top: 16px !important; background: transparent; color: var(--sc-accent-text); border-color: var(--sc-accent-text); box-shadow: none !important; }
+#payModal #payExact:hover { background: var(--sc-accent-soft); }
+#payModal #payError:empty { display: none; }
+#payModal .sc-payment-footer { justify-content: space-between; flex-shrink: 0; padding: 12px 20px; gap: 12px; border-top: 1px solid var(--sc-line); }
+.sc-payment-change { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; }
+.sc-payment-change-value { font-size: 1.4rem; }
+.sc-payment-actions { display: flex; gap: 10px; }
+#payModal .sc-payment-actions .btn { min-height: 44px; }
+#payModal #proceed { min-width: 180px; }
+#payModal #qrImg { max-width: 110px; max-height: 110px; object-fit: contain; }
+@media (max-width: 767.98px) {
+    #payModal .sc-payment-body { grid-template-columns: 1fr; }
+    .sc-payment-left { border-right: 0; border-bottom: 1px solid var(--sc-line); }
+    #payModal #payLines { max-height: 140px; }
+    .sc-payment-actions { width: 100%; }
+    #payModal #proceed { flex: 1; min-width: 0; }
+    #payModal #payClear { min-width: 100px; }
+}
