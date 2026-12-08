@@ -40,6 +40,31 @@
 .sc-app #charge { min-height: 54px; margin-top: 22px !important; }
 .sc-app #total { font-size: 2rem !important; }
 
+/* Keep the desktop checkout within the viewport as the basket grows. */
+@media (min-width: 992px) and (min-height: 600px) {
+    .sc-app[data-page='pos.index'] .sc-workspace { height: 100dvh; display: flex; flex-direction: column; }
+    .sc-app[data-page='pos.index'] .sc-topbar { flex-shrink: 0; }
+    .sc-app[data-page='pos.index'] .sc-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 18px; padding-bottom: 32px; }
+    .sc-pos-heading { flex-shrink: 0; }
+    .sc-pos-layout { flex: 0 1 620px; min-height: 0; }
+    .sc-pos-layout > [class*='col-'] { display: flex; min-height: 0; height: 100%; }
+    .sc-pos-products, .sc-pos-sale { width: 100%; min-height: 0; }
+    .sc-pos-products > .card-body, .sc-pos-sale > .card-body { display: flex; flex-direction: column; min-height: 0; padding: 16px !important; }
+    .sc-pos-products .input-group, .sc-pos-products #scanNote { flex-shrink: 0; }
+    .sc-pos-products #chips { flex-shrink: 0; max-height: 90px; overflow-y: auto; }
+    .sc-pos-products #grid { flex: 1; min-height: 0; overflow-y: auto; align-content: flex-start; }
+    .sc-pos-sale > .card-body > :first-child { flex-shrink: 0; }
+    .sc-pos-sale #cart { flex: 1; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+    .sc-pos-sale-summary { flex-shrink: 0; }
+    .sc-pos-sale-summary hr { margin-block: 12px; }
+    .sc-pos-sale-summary #charge { margin-top: 10px !important; }
+}
+/* On shorter desktop screens, use one scroll area for the whole sale panel. */
+@media (min-width: 992px) and (min-height: 600px) and (max-height: 750px) {
+    .sc-pos-sale > .card-body { overflow-y: auto; overscroll-behavior-y: contain; }
+    .sc-pos-sale #cart { flex: 0 0 auto; overflow-y: visible; scrollbar-gutter: auto; }
+}
+
 .sc-payment-summary { display: grid; gap: 8px; padding: 14px 16px; margin-bottom: 16px; background: var(--bs-tertiary-bg); border: 1px solid var(--sc-line); border-radius: 10px; }
 .sc-payment-summary > div { display: flex; justify-content: space-between; gap: 16px; }
 .sc-payment-summary dt { font-weight: 500; color: var(--sc-muted); }

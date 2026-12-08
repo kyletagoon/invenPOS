@@ -50,7 +50,7 @@
         ->all();
 @endphp
 
-<div class="mb-3">
+<div class="mb-3 sc-pos-heading">
     <div class="sc-eyebrow">Checkout</div>
     <h2 class="mb-1">Point of sale</h2>
     <p class="text-muted mb-0">
@@ -58,10 +58,10 @@
     </p>
 </div>
 
-<div class="row g-3">
+<div class="row g-3 sc-pos-layout">
     <!-- Products -->
     <div class="col-lg-7">
-        <div class="card shadow-sm border-0">
+        <div class="card shadow-sm border-0 sc-pos-products">
             <div class="card-body">
                 <div class="input-group input-group-lg mb-2">
                     <input
@@ -98,7 +98,7 @@
 
     <!-- Current sale -->
     <div class="col-lg-5">
-        <div class="card shadow-sm border-0">
+        <div class="card shadow-sm border-0 sc-pos-sale">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
@@ -121,9 +121,13 @@
 
                 <div
                     id="cart"
+                    role="region"
+                    aria-label="Current sale items"
+                    tabindex="0"
                     class="view-max-height-400px-overflow-y-auto-padding-right-5px"
                 ></div>
 
+                <div class="sc-pos-sale-summary">
                 <hr>
 
                 <div class="d-flex justify-content-between mb-2">
@@ -171,6 +175,7 @@
                     class="btn btn-danger btn-lg w-100 mt-2 fw-bold"
                     disabled
                 >Charge ₱0.00</button>
+                </div>
             </div>
         </div>
     </div>
