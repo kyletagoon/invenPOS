@@ -136,12 +136,13 @@ $frontend_theme_init = [
 </div>
 @endauth
 
-<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true" aria-labelledby="cfmTitle" aria-describedby="cfmText cfmReview">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content border-0 shadow">
             <div class="modal-body pt-4 text-center">
                 <h5 class="mb-2" id="cfmTitle">Please confirm</h5>
-                <div class="text-muted" id="cfmText"></div>
+                <div class="text-muted text-break" id="cfmText"></div>
+                <dl id="cfmReview" class="text-start small mt-3 mb-0 d-none"></dl>
             </div>
             <div class="modal-footer justify-content-center border-0 pt-0 pb-4">
                 <button type="button" class="btn btn-outline-secondary px-4" id="cfmCancel" data-bs-dismiss="modal">Cancel</button>
@@ -153,7 +154,7 @@ $frontend_theme_init = [
 
 <script src="{{ asset('vendor/bootstrap/5.3.3/bootstrap.bundle.min.js') }}"></script>
 
-<script src="{{ asset('js/frontend/confirm.js') }}"></script>
+<script src="{{ asset('js/frontend/confirm.js') }}?v={{ filemtime(public_path('js/frontend/confirm.js')) }}"></script>
 
 @auth
 @php

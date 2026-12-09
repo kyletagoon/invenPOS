@@ -215,6 +215,7 @@ if (dataNode) {
     });
     form.addEventListener('focusin', event => { if (event.target.matches('.return-qty, .replacement-qty')) event.target.select(); });
     form.addEventListener('click', event => { if (event.target.closest('.remove-replacement')) { event.target.closest('.replacement-row').remove(); update(); } });
+    form.addEventListener('review:prepare', event => { update(); if ($('submitBtn').disabled) event.preventDefault(); });
     form.addEventListener('submit', event => { update(); if ($('submitBtn').disabled) { event.preventDefault(); return; } submitting = true; $('submitBtn').disabled = true; });
     function registerExchangeWarning() {
         window.UnsavedChanges.register('exchange', {

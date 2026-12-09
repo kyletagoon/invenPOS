@@ -68,7 +68,7 @@
                         <button class="btn btn-sm btn-outline-success">Restore</button>
                     </form>
                     @else
-                    <form method="POST" action="{{ route('discounts.toggle', $p) }}" class="d-inline">
+                    <form method="POST" action="{{ route('discounts.toggle', $p) }}" class="d-inline" data-review="static" data-review-title="{{ $p->is_active ? 'Hide discount?' : 'Show discount?' }}" data-review-message="{{ $p->is_active ? 'Hide' : 'Show' }} {{ $p->name }} in the POS discount shortcuts? Previous sales are unchanged." data-review-ok="{{ $p->is_active ? 'Hide' : 'Show' }}" data-review-class="{{ $p->is_active ? 'btn-danger' : 'btn-success' }}">
                         @csrf @method('PATCH')
                         <button class="btn btn-sm btn-outline-secondary">{{ $p->is_active ? 'Hide' : 'Show' }}</button>
                     </form>

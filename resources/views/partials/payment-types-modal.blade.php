@@ -25,7 +25,7 @@
                 <div class="tab-content">
                     <div class="tab-pane {{ ! $paymentArchiveTab ? 'show active' : '' }}" id="currentPaymentTypes" role="tabpanel" aria-labelledby="currentPaymentsTab">
                         @forelse ($currentPaymentTypes as $type)
-                            <form method="POST" action="{{ route('payment-types.archive', $type->name_key) }}" class="d-flex justify-content-between align-items-center mb-2" data-payment-type-confirm="Archive this payment type? Existing payments are preserved.">
+                            <form method="POST" action="{{ route('payment-types.archive', $type->name_key) }}" class="d-flex justify-content-between align-items-center mb-2" data-review="static" data-review-title="Archive payment type?" data-review-message="Archive {{ $type->name }}? It will not be available for new payments. Existing transactions will remain unchanged." data-review-ok="Archive">
                                 @csrf @method('PATCH')
                                 <span>{{ $type->name }}</span>
                                 <button class="btn btn-sm btn-outline-danger" aria-label="Archive {{ $type->name }}" @disabled($currentPaymentTypes->count() <= 1)>Archive</button>
@@ -47,7 +47,7 @@
                     <div class="tab-pane {{ $paymentArchiveTab ? 'show active' : '' }}" id="archivedPaymentTypes" role="tabpanel" aria-labelledby="archivedPaymentsTab">
                         <p class="small text-muted">Archived payment types cannot be used for new payments. Past transactions remain unchanged.</p>
                         @forelse ($archivedPaymentTypes as $type)
-                            <form method="POST" action="{{ route('payment-types.restore', $type->name_key) }}" class="d-flex justify-content-between align-items-center mb-2" data-payment-type-confirm="Restore this payment type?">
+                            <form method="POST" action="{{ route('payment-types.restore', $type->name_key) }}" class="d-flex justify-content-between align-items-center mb-2" data-review="static" data-review-title="Restore payment type?" data-review-message="Restore {{ $type->name }}? It will be available for new payments again." data-review-ok="Restore" data-review-class="btn-success">
                                 @csrf @method('PATCH')
                                 <span>{{ $type->name }}</span>
                                 <button class="btn btn-sm btn-outline-success" aria-label="Restore {{ $type->name }}">Restore</button>

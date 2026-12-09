@@ -93,7 +93,7 @@
                                         <button type="button" class="btn btn-dark btn-sm px-3" data-bs-toggle="modal" data-bs-target="#approval-{{ $r->id }}">Review product</button>
                                     @else
                                         <div class="d-flex justify-content-end gap-2">
-                                            <form method="POST" action="{{ route('stock-requests.approve', $r) }}">
+                                            <form method="POST" action="{{ route('stock-requests.approve', $r) }}" data-review="static" data-review-title="Approve stock request?" data-review-message="Approve stock change of {{ sprintf('%+d', $r->quantity_change) }} pieces for {{ $r->product?->p_name ?? 'Product unavailable' }}? This will apply the requested stock change." data-review-ok="Approve stock" data-review-class="btn-success">
                                                 @csrf @method('PATCH')
                                                 <button type="submit" class="btn btn-success btn-sm">Approve stock</button>
                                             </form>

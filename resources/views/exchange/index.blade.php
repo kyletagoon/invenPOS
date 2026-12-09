@@ -15,7 +15,7 @@
 </form>
 @if($sale)
 <link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
-<form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm">
+<form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm" data-review="exchange" data-review-title="Confirm exchange?" data-review-message="Review the amounts before completing this exchange. Inventory and transaction records will be updated." data-review-ok="Confirm exchange">
     @csrf
     <input type="hidden" name="client_uuid" value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}">
     <input type="hidden" name="original_sale_id" value="{{ $sale->id }}">

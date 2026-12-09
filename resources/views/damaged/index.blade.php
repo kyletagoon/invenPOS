@@ -29,7 +29,7 @@
         </div>
     </div>
 
-    <form data-unsaved="damaged-stock entry" method="POST" action="{{ route('damaged.store') }}" class="row g-3">
+    <form data-review="damage" data-review-title="Submit damaged item report?" data-review-message="{{ auth()->user()->hasRole('admin') ? 'This will record the damaged items and apply the selected stock action.' : 'This will record the report. Any stock deduction requires administrator approval.' }}" data-review-ok="Submit report" data-review-class="btn-success" data-unsaved="damaged-stock entry" method="POST" action="{{ route('damaged.store') }}" class="row g-3">
         @csrf
         
         <!-- EXISTING PRODUCT -->

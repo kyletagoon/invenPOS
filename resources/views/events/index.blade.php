@@ -148,7 +148,7 @@
                         <button class="btn btn-sm btn-outline-success">Restore</button>
                     </form>
                     @else
-                    <form method="POST" action="{{ route('events.toggle', $ev) }}" class="d-inline">
+                    <form method="POST" action="{{ route('events.toggle', $ev) }}" class="d-inline" data-review="static" data-review-title="{{ $ev->is_active ? 'Turn off event?' : 'Turn on event?' }}" data-review-message="{{ $ev->is_active ? 'Turn off' : 'Turn on' }} {{ $ev->name }}? This may change prices for new POS sales according to the event schedule." data-review-ok="{{ $ev->is_active ? 'Turn off' : 'Turn on' }}" data-review-class="{{ $ev->is_active ? 'btn-danger' : 'btn-success' }}">
                         @csrf @method('PATCH')
                         <button class="btn btn-sm btn-outline-secondary">{{ $ev->is_active ? 'Turn off' : 'Turn on' }}</button>
                     </form>
