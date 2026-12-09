@@ -19,9 +19,10 @@
         summary.classList.toggle('d-none', !o.details?.length);
         for (const [label, value] of o.details || []) {
             const term = document.createElement('dt');
+            term.className = 'col-5 text-break mb-0';
             term.textContent = label;
             const description = document.createElement('dd');
-            description.className = 'text-break mb-2';
+            description.className = 'col-7 text-break mb-0';
             description.textContent = value;
             summary.append(term, description);
         }
