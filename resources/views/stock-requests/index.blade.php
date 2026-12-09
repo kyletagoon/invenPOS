@@ -49,7 +49,7 @@
     <div class="table-responsive" role="region" aria-label="Product and stock requests" tabindex="0">
         <table class="table table-hover align-middle mb-0 approval-table">
             <thead><tr>
-                <th>Date</th><th>Product</th><th>Requested by</th><th class="text-end">Quantity</th><th>Status</th>
+                <th>Date</th><th>Product</th><th>Requested by</th><th class="text-end">Quantity</th><th>Status</th><th>Reason / Remarks</th>
                 @if ($isAdmin)<th class="text-end">Actions</th>@endif
             </tr></thead>
             <tbody>
@@ -66,12 +66,8 @@
                                 @if ($r->status === 'pending')
                                     <div class="small text-muted mt-1">Suggested: ₱{{ number_format($r->product?->selling_price ?? 0, 2) }}</div>
                                 @endif
-                                @if ($r->reason)
-                                    <details class="small mt-1 approval-note"><summary class="text-muted">Submission note</summary><div class="mt-1 approval-review-note">{{ $r->reason }}</div></details>
-                                @endif
                             @else
                                 <span class="badge bg-secondary">{{ $r->quantity_change >= 0 ? 'Stock addition' : 'Stock removal' }}</span>
-                                @if ($r->reason)<div class="small text-muted mt-1 approval-note">{{ $r->reason }}</div>@endif
                             @endif
                         </td>
                         <td class="approval-person">{{ $r->requester?->name ?? '-' }}</td>
@@ -84,9 +80,11 @@
                             @elseif ($r->status === 'approved')<span class="badge bg-success">Approved</span>
                             @else<span class="badge bg-danger">Rejected</span>@endif
                             @if ($r->reviewer)<div class="small text-muted mt-1 approval-note">by {{ $r->reviewer->name }}</div>@endif
-                            @if ($r->review_note)
-                                <details class="small mt-1 approval-note"><summary class="text-muted">Review note</summary><div class="mt-1 approval-review-note">{{ $r->review_note }}</div></details>
-                            @endif
+                        </td>
+                        <td class="small approval-note approval-review-note">
+                            @if (filled($r->reason))<div><strong>Submission:</strong> {{ $r->reason }}</div>@endif
+                            @if (filled($r->review_note))<div><strong>Review:</strong> {{ $r->review_note }}</div>@endif
+                            @if (blank($r->reason) && blank($r->review_note))—@endif
                         </td>
                         @if ($isAdmin)
                             <td class="text-end approval-actions">
@@ -109,7 +107,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isAdmin ? 6 : 5 }}" class="text-center text-muted py-5">No requests yet.</td></tr>
+                    <tr><td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-center text-muted py-5">No requests yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -133,6 +133,7 @@
                     <th>Product</th>
                     <th class="text-center">Qty</th>
                     <th>Reason</th>
+                    <th>Remarks</th>
                     <th>Status</th>
                     <th>Recorded by</th>
                     <th class="text-end">Actions</th>
@@ -145,6 +146,7 @@
                         <td class="fw-semibold">{{ $item->product?->p_name ?? '-' }}</td>
                         <td class="text-center">{{ $item->quantity }}</td>
                         <td>{{ $item->reason ?: '-' }}</td>
+                        <td style="overflow-wrap: anywhere; white-space: pre-wrap; min-width: 10rem;">{{ $item->notes ?? '—' }}</td>
                         <td>
                             @if($item->status === 'deducted')
                                 <span class="badge bg-danger">Removed from Stock</span>
@@ -168,7 +170,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-center text-muted py-4">No damaged items recorded.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">No damaged items recorded.</td></tr>
                 @endforelse
             </tbody>
         </table>

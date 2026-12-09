@@ -47,6 +47,7 @@ class DamagedItemController extends Controller
             'new_product_category_id' => ['nullable', 'exists:categories,id'],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'reason' => ['required', 'string', 'max:200'],
+            'notes' => ['nullable', 'string', 'max:200'],
             'custom_reason' => ['required_if:reason,Other', 'nullable', 'string', 'max:200'],
             'received_date' => ['required', 'date', 'before_or_equal:today'],
             'stock_action' => ['required', 'in:log_only,deduct'],
@@ -99,6 +100,7 @@ class DamagedItemController extends Controller
                     'user_id' => $user->id,
                     'quantity' => $data['quantity'],
                     'reason' => $finalReason,
+                    'notes' => $data['notes'] ?? null,
                     'status' => $status,
                     'received_date' => $data['received_date'],
                 ]);

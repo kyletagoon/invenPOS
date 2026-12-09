@@ -117,6 +117,9 @@
                     </div>
                     
                     @if ($e['detail'])<div class="small text-muted mt-1">{{ $e['detail'] }}</div>@endif
+                    @if (filled($e['remarks'] ?? null))
+                        <div class="small mt-1" style="overflow-wrap: anywhere; white-space: pre-wrap;"><strong>Remarks:</strong> {{ $e['remarks'] }}</div>
+                    @endif
                 </div>
                 
                 <div class="fw-semibold text-end flex-shrink-0 view-min-width-80px" >

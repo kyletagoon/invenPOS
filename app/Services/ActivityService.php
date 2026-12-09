@@ -184,6 +184,7 @@ class ActivityService
                 'type' => 'exchange',
                 'title' => 'Exchanged items from '.($ex->sale?->receipt_no ?? 'a sale'),
                 'detail' => $detail,
+                'remarks' => $ex->reason,
                 'amount' => (float) $ex->top_up_amount,
                 'url' => route('exchange.memo', $ex->id),
             ]);
@@ -213,6 +214,7 @@ class ActivityService
                 'type' => 'stock',
                 'title' => 'Requested '.sprintf('%+d', $r->quantity_change).' stock for '.($r->product?->p_name ?? 'a product'),
                 'detail' => 'Status: '.ucfirst($r->status),
+                'remarks' => implode(' | ', array_filter([filled($r->reason) ? 'Submission: '.$r->reason : null, filled($r->review_note) ? 'Review: '.$r->review_note : null])),
                 'amount' => null,
                 'url' => null,
             ]);
@@ -255,6 +257,7 @@ class ActivityService
                 'time' => $d->created_at,
                 'type' => 'damaged',
                 'title' => 'Recorded damaged: '.($d->product?->p_name ?? 'a product'),
+                'remarks' => $d->notes,
                 'detail' => $d->quantity.' '.((int) $d->quantity === 1 ? 'pc' : 'pcs').($d->reason ? ' - '.$d->reason : ''),
                 'amount' => null,
                 'url' => null,
