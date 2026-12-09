@@ -15,6 +15,7 @@ class DamagedItem extends Model
         'user_id',
         'quantity',
         'reason',
+        'notes',
         'status', // <--- MUST BE HERE
         'received_date',
     ];

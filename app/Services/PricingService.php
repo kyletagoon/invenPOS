@@ -16,7 +16,7 @@ class PricingService
     {
         $events = Event::query()
             ->when($withRelations, fn ($query) => $query->with(['categories', 'products']))
-            ->where('is_active', true)
+            ->whereNull('archived_at')->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('starts_on')->orWhereDate('starts_on', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ends_on')->orWhereDate('ends_on', '>=', today()))
             ->orderBy('id')

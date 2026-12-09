@@ -112,7 +112,7 @@
 
 <div class="card mb-3"><div class="table-responsive" role="region" aria-label="Receipts" tabindex="0">
 <table class="table table-striped align-middle mb-0">
-    <thead><tr><th>Receipt</th><th>Date and time</th><th>Cashier</th><th class="text-end">Pieces</th><th class="text-end">Total</th><th>Payment</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+    <thead><tr><th>Receipt</th><th>Date and time</th><th>Cashier</th><th class="text-end">Pieces</th><th class="text-end">Total</th><th>Payment</th><th>Status</th>@if ($archived)<th>Reason / Remarks</th>@endif<th class="text-end">Actions</th></tr></thead>
     <tbody>
     @forelse ($sales as $s)
         <tr>
@@ -130,6 +130,9 @@
                 @endif
                 @if (in_array($s->id, $exchangeIds))<span class="badge bg-primary">Already exchanged</span>@endif
             </td>
+            @if ($archived)
+                <td class="small" style="min-width: 12rem; max-width: 24rem; overflow-wrap: anywhere; white-space: pre-wrap;">{{ filled($s->void_reason) ? $s->void_reason : '—' }}</td>
+            @endif
             <td class="text-end">
                 <div class="d-flex justify-content-end gap-1">
                     <a class="btn btn-sm btn-outline-secondary py-1 px-2" href="{{ !$isAdmin && $s->user_id !== auth()->id() ? URL::temporarySignedRoute('pos.receipt', now()->addMinutes(10), ['sale' => $s->id, 'copy' => 1, 'viewer' => auth()->id()]) : route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}">View Receipt</a>
@@ -141,7 +144,7 @@
             </td>
         </tr>
     @empty
-        <tr><td colspan="8" class="text-muted">No receipts found.</td></tr>
+        <tr><td colspan="{{ $archived ? 9 : 8 }}" class="text-muted">No receipts found.</td></tr>
     @endforelse
     </tbody>
 </table>

@@ -22,6 +22,13 @@ class DailyStockCounts
         return DB::table('daily_stock_counts')->where('count_date', $day->toDateString())->first();
     }
 
+    public function correctionsBetween(Carbon $from, Carbon $to): Collection
+    {
+        return DB::table('stock_count_corrections')
+            ->whereBetween('count_date', [$from->toDateString(), $to->toDateString()])
+            ->orderByDesc('created_at')->orderByDesc('id')->get();
+    }
+
     public function save(Carbon $day, array $counts, ?float $cash, int $revision, ?string $reason, \App\Models\User $user): void
     {
         $date = $day->toDateString();

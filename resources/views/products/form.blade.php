@@ -21,7 +21,7 @@
         <div class="alert alert-warning">This product requires approval. Review its price and starting stock in <a href="{{ route('stock-requests.index') }}">Stock approvals</a>.</div>
     @endif
 
-    <form data-unsaved="product details" method="POST" enctype="multipart/form-data"
+    <form @if (!$isAdmin && !$product->exists) data-review="product" data-review-title="Submit new product for approval?" data-review-message="An administrator will review the product before it becomes available in POS." data-review-ok="Submit for approval" data-review-class="btn-success" @endif data-unsaved="product details" method="POST" enctype="multipart/form-data"
           action="{{ $product->exists ? route('products.update', $product) : route('products.store') }}">
         @csrf
         @if ($product->exists) @method('PUT') @endif

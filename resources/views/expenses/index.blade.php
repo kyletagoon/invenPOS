@@ -92,7 +92,7 @@
 
 <table class="table table-striped align-middle">
     <thead>
-        <tr><th>Date</th><th>Category</th><th>Description</th><th>For</th><th>Recorded by</th><th class="text-end">Amount</th><th></th></tr>
+        <tr><th>Date</th><th>Category</th><th>Description</th><th>For</th><th>Recorded by</th><th class="text-end">Amount</th><th>Reason / Remarks</th><th>Actions</th></tr>
     </thead>
     <tbody>
         @forelse ($expenses as $e)
@@ -103,10 +103,11 @@
                 <td>{{ $e->beneficiary?->name ?? 'Store' }}</td>
                 <td>{{ $e->user?->name ?? '-' }}</td>
                 <td class="text-end">₱{{ number_format($e->amount, 2) }}</td>
+                <td style="min-width: 10rem; overflow-wrap: anywhere;">{{ $e->voided_at ? ($e->void_reason ?? '—') : '—' }}</td>
                 <td class="text-end">
                     @if ($e->voided_at)
                         <strong>Voided</strong> by {{ $e->voided_by_name }}
-                        <br>{{ $e->voided_at->format('M d, Y g:i A') }} · {{ $e->void_reason }}
+                        <br>{{ $e->voided_at->format('M d, Y g:i A') }}
                     @else
                         <details>
                             <summary class="text-danger">Void expense</summary>
@@ -120,7 +121,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="7" class="text-center text-muted py-4">No expenses in this range.</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">No expenses in this range.</td></tr>
         @endforelse
     </tbody>
 </table>

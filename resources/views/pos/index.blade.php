@@ -32,7 +32,7 @@
 @php
     $canCustomDiscount = auth()->user()->hasRole('admin');
 
-    $presets = \App\Models\DiscountPreset::where('is_active', true)
+    $presets = \App\Models\DiscountPreset::whereNull('archived_at')->where('is_active', true)
         ->orderByDesc('id')
         ->get();
 
@@ -556,9 +556,7 @@
         'eventPrices' => $eventPrices,
         'categories' => $categories,
         'paymentQr' => $payQr,
-        'paymentTypes' => \Illuminate\Support\Facades\DB::table('payment_types')
-            ->orderBy('name')
-            ->get(),
+        'paymentTypes' => \App\Support\PaymentTypes::current(),
     ];
 @endphp
 

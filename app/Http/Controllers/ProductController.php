@@ -32,7 +32,7 @@ class ProductController extends Controller implements HasMiddleware
         $categoryId = isset($filters['category_id']) ? (int) $filters['category_id'] : null;
         $products = Product::with('category')->when($archived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->current())->search($q)->inCategory($categoryId)
             ->orderBy('p_name')->paginate(20)->withQueryString();
-        $categories = Category::orderBy('category_name')->get();
+        $categories = Category::query()->when(! $archived, fn ($q) => $q->current())->orderBy('category_name')->get();
 
         return view('products.index', compact('products', 'categories', 'q', 'categoryId', 'archived'));
     }
@@ -40,7 +40,7 @@ class ProductController extends Controller implements HasMiddleware
     public function create()
     {
         $product = new Product;
-        $categories = Category::orderBy('category_name')->get();
+        $categories = Category::current()->orderBy('category_name')->get();
 
         return view('products.form', compact('product', 'categories'));
     }
@@ -63,6 +63,7 @@ class ProductController extends Controller implements HasMiddleware
         }
 
         DB::transaction(function () use ($validated, $request, $stockRequests, $openingRequest, $needsApproval, $submissionNote) {
+            Category::ensureCurrent([$validated['category_id'] ?? null]);
             $product = Product::create($validated);
             if ($needsApproval) {
                 $stockRequest = $stockRequests->submit($product, $request->user(), $openingRequest, $submissionNote !== '' ? $submissionNote : 'New product: suggested price and opening stock require admin approval');
@@ -82,7 +83,7 @@ class ProductController extends Controller implements HasMiddleware
     public function edit(Product $product)
     {
         abort_if($product->archived_at, 404);
-        $categories = Category::orderBy('category_name')->get();
+        $categories = Category::current()->orderBy('category_name')->get();
 
         return view('products.form', compact('product', 'categories'));
     }
@@ -92,14 +93,18 @@ class ProductController extends Controller implements HasMiddleware
         abort_if($product->archived_at, 404);
         $validated = $request->safe()->except(['sku', 'barcode', 'p_quantity', 'submission_note']);
 
-        if ($request->hasFile('image')) {
-            if ($product->image_path) {
-                Storage::disk('public')->delete($product->image_path);
+        DB::transaction(function () use ($product, $validated, $request) {
+            $locked = Product::lockForUpdate()->findOrFail($product->id);
+            abort_if($locked->archived_at, 404);
+            Category::ensureCurrent([array_key_exists('category_id', $validated) ? $validated['category_id'] : $locked->category_id]);
+            if ($request->hasFile('image')) {
+                if ($locked->image_path) {
+                    Storage::disk('public')->delete($locked->image_path);
+                }
+                $validated['image_path'] = $request->file('image')->store('products', 'public');
             }
-            $validated['image_path'] = $request->file('image')->store('products', 'public');
-        }
-
-        $product->update($validated);
+            $locked->update($validated);
+        });
 
         return redirect()->route('products.index')->with('success', 'Product updated successfully.');
     }

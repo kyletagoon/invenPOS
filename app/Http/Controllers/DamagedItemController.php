@@ -35,7 +35,7 @@ class DamagedItemController extends Controller
             'archived' => $archived,
             'items' => DamagedItem::with('product', 'user')->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))->latest('received_date')->latest('id')->paginate(15)->withQueryString(),
             'products' => Product::current()->orderBy('p_name')->get(['id', 'p_name', 'p_quantity', 'sku', 'barcode']),
-            'categories' => Category::orderBy('category_name')->get(),
+            'categories' => Category::current()->orderBy('category_name')->get(),
         ]);
     }
 
@@ -44,9 +44,10 @@ class DamagedItemController extends Controller
         $data = $request->validate([
             'product_id' => ['nullable', 'exists:products,id'],
             'new_product_name' => ['nullable', 'string', 'max:100'],
-            'new_product_category_id' => ['nullable', 'exists:categories,id'],
+            'new_product_category_id' => ['nullable', \Illuminate\Validation\Rule::exists('categories', 'id')->whereNull('archived_at')],
             'quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'reason' => ['required', 'string', 'max:200'],
+            'notes' => ['nullable', 'string', 'max:200'],
             'custom_reason' => ['required_if:reason,Other', 'nullable', 'string', 'max:200'],
             'received_date' => ['required', 'date', 'before_or_equal:today'],
             'stock_action' => ['required', 'in:log_only,deduct'],
@@ -66,6 +67,7 @@ class DamagedItemController extends Controller
 
                 // Get or Create the Product
                 if (! empty($data['new_product_name'])) {
+                    Category::ensureCurrent([$data['new_product_category_id'] ?? null], 'new_product_category_id');
                     $product = Product::create([
                         'p_name' => $data['new_product_name'],
                         'category_id' => $data['new_product_category_id'] ?? null,
@@ -99,6 +101,7 @@ class DamagedItemController extends Controller
                     'user_id' => $user->id,
                     'quantity' => $data['quantity'],
                     'reason' => $finalReason,
+                    'notes' => $data['notes'] ?? null,
                     'status' => $status,
                     'received_date' => $data['received_date'],
                 ]);

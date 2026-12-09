@@ -79,6 +79,8 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
     Route::patch('/products/{product}/restore', [ProductController::class, 'restore'])->name('products.restore');
     Route::resource('products', ProductController::class)->except('show');
     Route::get('/products/{product}/label', [LabelController::class, 'show'])->name('products.label');
+    Route::patch('/categories/{category}/archive', [CategoryController::class, 'archive'])->name('categories.archive');
+    Route::patch('/categories/{category}/restore', [CategoryController::class, 'restore'])->name('categories.restore');
     Route::resource('categories', CategoryController::class)->except('show');
 
     Route::post('/payment-evidence', [PaymentEvidenceController::class, 'store'])->middleware('throttle:30,1')->name('payment-evidence.store');
@@ -131,18 +133,24 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::patch('/expenses/{expense}/void', [ExpenseController::class, 'void'])->name('expenses.void');
 
     Route::post('/account/payment-types', [PaymentTypeController::class, 'store'])->name('payment-types.store');
+    Route::patch('/account/payment-types/{key}/archive', [PaymentTypeController::class, 'archive'])->name('payment-types.archive');
+    Route::patch('/account/payment-types/{key}/restore', [PaymentTypeController::class, 'restore'])->name('payment-types.restore');
     Route::delete('/account/payment-types/{key}', [PaymentTypeController::class, 'destroy'])->name('payment-types.destroy');
 
     // Discount shortcuts shown in the POS discount window
     Route::get('/discounts', [DiscountPresetController::class, 'index'])->name('discounts.index');
     Route::post('/discounts', [DiscountPresetController::class, 'store'])->name('discounts.store');
     Route::patch('/discounts/{discount}/toggle', [DiscountPresetController::class, 'toggle'])->name('discounts.toggle');
+    Route::patch('/discounts/{discount}/archive', [DiscountPresetController::class, 'archive'])->name('discounts.archive');
+    Route::patch('/discounts/{discount}/restore', [DiscountPresetController::class, 'restore'])->name('discounts.restore');
     Route::delete('/discounts/{discount}', [DiscountPresetController::class, 'destroy'])->name('discounts.destroy');
 
     // Store events (price events like "all items 99")
     Route::get('/events', [EventController::class, 'index'])->name('events.index');
     Route::post('/events', [EventController::class, 'store'])->name('events.store');
     Route::patch('/events/{event}/toggle', [EventController::class, 'toggle'])->name('events.toggle');
+    Route::patch('/events/{event}/archive', [EventController::class, 'archive'])->name('events.archive');
+    Route::patch('/events/{event}/restore', [EventController::class, 'restore'])->name('events.restore');
     Route::delete('/events/{event}', [EventController::class, 'destroy'])->name('events.destroy');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');

@@ -11,6 +11,7 @@ class DiscountPreset extends Model
     protected function casts(): array
     {
         return [
+            'archived_at' => 'datetime',
             'value'     => 'decimal:2',
             'is_active' => 'boolean',
         ];

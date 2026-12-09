@@ -13,12 +13,15 @@ use Illuminate\View\View;
 
 class EventController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $categories = Category::orderBy('category_name')->get();
+        $request->validate(['tab' => ['nullable', 'in:current,archive']]);
+        $archived = $request->query('tab') === 'archive';
+        $categories = Category::current()->orderBy('category_name')->get();
 
         return view('events.index', [
-            'events' => Event::with(['categories', 'products'])->orderByDesc('id')->paginate(15),
+            'archived' => $archived,
+            'events' => Event::with(['categories', 'products'])->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))->orderByDesc('id')->paginate(15)->withQueryString(),
             'categories' => $categories,
             'products' => Product::where('is_active', true)->orderBy('p_name')->get(['id', 'p_name', 'sku', 'category_id']),
         ]);
@@ -32,7 +35,7 @@ class EventController extends Controller
             'value' => ['required', 'numeric', 'gt:0', 'max:999999'],
             'scope' => ['required', 'in:all,categories,selected,category_tree,items'],
             'categories' => ['nullable', 'array'],
-            'categories.*' => ['integer', 'distinct', 'exists:categories,id'],
+            'categories.*' => ['integer', 'distinct', Rule::exists('categories', 'id')->whereNull('archived_at')],
             'products' => ['nullable', 'array'],
             'products.*' => ['integer', 'distinct', Rule::exists('products', 'id')->when($request->input('scope') === 'items', fn ($rule) => $rule->where('is_active', true))],
             'starts_on' => ['nullable', 'date'],
@@ -61,6 +64,7 @@ class EventController extends Controller
         }
 
         $event = DB::transaction(function () use ($data, $categories, $products) {
+            Category::ensureCurrent($categories, 'categories');
             $event = Event::create([
                 'name' => $data['name'],
                 'price_type' => $data['price_type'],
@@ -86,15 +90,50 @@ class EventController extends Controller
 
     public function toggle(Event $event): RedirectResponse
     {
-        $event->update(['is_active' => ! $event->is_active]);
+        $active = DB::transaction(function () use ($event) {
+            $locked = Event::lockForUpdate()->findOrFail($event->id);
+            abort_if($locked->archived_at, 404);
+            if (! $locked->is_active) {
+                Category::ensureCurrent($locked->categories()->pluck('categories.id')->all(), 'event');
+            }
+            $locked->update(['is_active' => ! $locked->is_active]);
 
-        return back()->with('status', $event->is_active ? 'Event turned on.' : 'Event turned off.');
+            return $locked->is_active;
+        }, 5);
+
+        return back()->with('status', $active ? 'Event turned on.' : 'Event turned off.');
+    }
+
+    public function archive(Event $event): RedirectResponse
+    {
+        DB::transaction(function () use ($event) {
+            $locked = Event::lockForUpdate()->findOrFail($event->id);
+            if (! $locked->archived_at) {
+                $locked->archived_at = now();
+                $locked->is_active = false;
+                $locked->save();
+            }
+        }, 5);
+
+        return back()->with('status', 'Event archived.');
+    }
+
+    public function restore(Event $event): RedirectResponse
+    {
+        DB::transaction(function () use ($event) {
+            $locked = Event::lockForUpdate()->findOrFail($event->id);
+            if ($locked->archived_at) {
+                $locked->archived_at = null;
+                $locked->is_active = false;
+                $locked->save();
+            }
+        }, 5);
+
+        return back()->with('status', 'Event restored as inactive.');
     }
 
     public function destroy(Event $event): RedirectResponse
     {
-        $event->delete();
-
-        return back()->with('status', 'Event deleted.');
+        return $this->archive($event);
     }
 }

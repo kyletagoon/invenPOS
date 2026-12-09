@@ -82,6 +82,7 @@
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#cash" type="button" role="tab">Cash drawer</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#epay" type="button" role="tab">E-payments</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#products" type="button" role="tab">Products</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#stock-corrections" type="button" role="tab">Stock corrections</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#expenses" type="button" role="tab">Expenses and voids</button></li>
 </ul>
 
@@ -234,6 +235,7 @@
                     <th class="text-end">Cash on hand</th>
                     <th class="text-end ps-4">Difference</th>
                     <th class="ps-4">Opened by</th>
+                    <th>Reason / Remarks</th>
                 </tr></thead>
                 <tbody>
                     @forelse ($cashDays as $d)
@@ -251,17 +253,34 @@
                                     <span class="text-muted">Matched</span>
                                 @else
                                     <span class="{{ $d['difference'] < 0 ? 'text-danger' : 'text-success' }} fw-semibold">{{ $d['difference'] > 0 ? '+' : '−' }}₱{{ number_format(abs($d['difference']), 2) }}</span>
-                                    @if ($d['note'])<div class="small text-muted view-white-space-normal" >{{ $d['note'] }}</div>@endif
                                 @endif
                             </td>
                             <td class="ps-4">{{ $d['user'] ?? '-' }}</td>
+                            <td style="min-width: 10rem; overflow-wrap: anywhere;">{{ $d['note'] ?? '—' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="text-muted">No opening balance was recorded in this range.</td></tr>
+                        <tr><td colspan="9" class="text-muted">No opening balance was recorded in this range.</td></tr>
                     @endforelse
                 </tbody>
             </table>
             </div>
+        </div></div>
+    </div>
+
+    {{-- Stock count audit history --}}
+    <div class="tab-pane fade" id="stock-corrections" role="tabpanel">
+        <div class="card"><div class="card-body">
+            <h5>Stock count correction history</h5>
+            <div class="table-responsive"><table class="table align-middle">
+                <thead><tr><th>Count date</th><th>Corrected at</th><th>Corrected by</th><th>Reason / Remarks</th></tr></thead>
+                <tbody>
+                    @forelse ($stockCorrections as $correction)
+                        <tr><td>{{ $correction->count_date }}</td><td>{{ $correction->created_at }}</td><td>{{ $correction->user_name }}</td><td style="overflow-wrap: anywhere; white-space: pre-wrap;">{{ filled($correction->reason) ? $correction->reason : '—' }}</td></tr>
+                    @empty
+                        <tr><td colspan="4" class="text-muted">No corrections in this range.</td></tr>
+                    @endforelse
+                </tbody>
+            </table></div>
         </div></div>
     </div>
 
@@ -360,6 +379,8 @@
                 <div class="modal-body" id="exportStockStep">
                     @if ($savedCount)
                         <input type="hidden" name="revision" value="{{ $savedCount->revision }}">
+                        <label class="form-label" for="correctionReason">Correction reason (optional)</label>
+                        <textarea class="form-control mb-3" id="correctionReason" name="correction_reason" maxlength="255" rows="2">{{ old('correction_reason') }}</textarea>
                     @endif
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">

@@ -5,14 +5,18 @@ namespace App\Http\Controllers;
 use App\Models\DiscountPreset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DiscountPresetController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $request->validate(['tab' => ['nullable', 'in:current,archive']]);
+        $archived = $request->query('tab') === 'archive';
         return view('discounts.index', [
-            'presets' => DiscountPreset::orderByDesc('id')->paginate(15),
+            'archived' => $archived,
+            'presets' => DiscountPreset::query()->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))->orderByDesc('id')->paginate(15)->withQueryString(),
         ]);
     }
 
@@ -36,15 +40,47 @@ class DiscountPresetController extends Controller
     /** Show or hide a shortcut in the POS window. */
     public function toggle(DiscountPreset $discount): RedirectResponse
     {
-        $discount->update(['is_active' => ! $discount->is_active]);
+        $active = DB::transaction(function () use ($discount) {
+            $locked = DiscountPreset::lockForUpdate()->findOrFail($discount->id);
+            abort_if($locked->archived_at, 404);
+            $locked->update(['is_active' => ! $locked->is_active]);
 
-        return back()->with('status', $discount->is_active ? 'Shortcut is now shown in POS.' : 'Shortcut is hidden from POS.');
+            return $locked->is_active;
+        }, 5);
+
+        return back()->with('status', $active ? 'Shortcut is now shown in POS.' : 'Shortcut is hidden from POS.');
+    }
+
+    public function archive(DiscountPreset $discount): RedirectResponse
+    {
+        DB::transaction(function () use ($discount) {
+            $locked = DiscountPreset::lockForUpdate()->findOrFail($discount->id);
+            if (! $locked->archived_at) {
+                $locked->archived_at = now();
+                $locked->is_active = false;
+                $locked->save();
+            }
+        }, 5);
+
+        return back()->with('status', 'Discount shortcut archived.');
+    }
+
+    public function restore(DiscountPreset $discount): RedirectResponse
+    {
+        DB::transaction(function () use ($discount) {
+            $locked = DiscountPreset::lockForUpdate()->findOrFail($discount->id);
+            if ($locked->archived_at) {
+                $locked->archived_at = null;
+                $locked->is_active = false;
+                $locked->save();
+            }
+        }, 5);
+
+        return back()->with('status', 'Discount shortcut restored as inactive.');
     }
 
     public function destroy(DiscountPreset $discount): RedirectResponse
     {
-        $discount->delete();
-
-        return back()->with('status', 'Discount shortcut deleted.');
+        return $this->archive($discount);
     }
 }
