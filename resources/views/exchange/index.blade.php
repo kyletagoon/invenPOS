@@ -102,7 +102,9 @@
                             $otherPayments = $availablePayments->filter(fn ($type) => \App\Support\PaymentTypes::method($type->name_key) === 'other');
                         @endphp
                         @foreach ($builtInPayments as $type)
-                            @php($method = \App\Support\PaymentTypes::method($type->name_key))
+                            @php
+                                $method = \App\Support\PaymentTypes::method($type->name_key);
+                            @endphp
                             <option value="{{ $method }}" @selected(old('payment.method', 'cash') === $method)>{{ $type->name }}</option>
                         @endforeach
                         @if ($otherPayments->isNotEmpty())
