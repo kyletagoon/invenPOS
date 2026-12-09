@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use DOMDocument;
+use DOMElement;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -58,6 +59,9 @@ class NavigationLabelsTest extends TestCase
 
         $links = [];
         foreach ($xpath->query('//nav[@aria-label="Main navigation"]//a') as $link) {
+            if (! $link instanceof DOMElement) {
+                $this->fail('Navigation links must be HTML elements.');
+            }
             $links[$link->getAttribute('href')] = mb_strtolower(trim($link->textContent));
         }
         $this->assertSame($role === 'admin' ? 15 : 10, count($links));
@@ -70,14 +74,18 @@ class NavigationLabelsTest extends TestCase
         foreach ($links as $url => $label) {
             $page = $this->get($url)->assertOk();
             $document = $this->xpath($page->getContent());
-            $this->assertSame($label, $this->text($document, '//div[@class="sc-topbar-title"]'), $url);
+            $this->assertSame(0, $document->query('//header//*[contains(concat(" ", normalize-space(@class), " "), " sc-topbar-title ")]')->length, $url);
             $this->assertSame($label.' - invenpos', $this->text($document, '//title'), $url);
             if ($url !== route('dashboard')) {
                 $this->assertSame($label, $this->text($document, '(//main//h2)[1]'), $url);
             }
             $active = $document->query('//nav[@aria-label="Main navigation"]//a[@aria-current="page"]');
             $this->assertSame(1, $active->length, $url);
-            $this->assertSame($url, $active->item(0)->getAttribute('href'), $url);
+            $activeLink = $active->item(0);
+            if (! $activeLink instanceof DOMElement) {
+                $this->fail('The active navigation link must be an HTML element.');
+            }
+            $this->assertSame($url, $activeLink->getAttribute('href'), $url);
         }
     }
 }
