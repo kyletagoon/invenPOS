@@ -204,7 +204,7 @@ class CheckoutRequest extends FormRequest
 
         // Check current database values, not values supplied by the browser.
         $approved = DiscountPreset::query()
-            ->where('is_active', true)
+            ->whereNull('archived_at')->where('is_active', true)
             ->get(['type', 'value']);
 
         foreach ($discounts as $discount) {

@@ -16,7 +16,7 @@ const frontend_categories = JSON.parse(document.currentScript.previousElementSib
         bootstrap.Modal.getOrCreateInstance(catEl).show();
     }
 
-    function openDelete(action, name) {
+    function openArchive(action, name) {
         document.getElementById('delForm').action = action;
         document.getElementById('delName').textContent = name;
         bootstrap.Modal.getOrCreateInstance(document.getElementById('delModal')).show();

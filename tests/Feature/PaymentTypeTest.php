@@ -44,7 +44,7 @@ class PaymentTypeTest extends TestCase
         $employee = User::factory()->create();
         $employee->assignRole(Role::findOrCreate('employee'));
         $this->actingAs($admin)->get('/dashboard')->assertSee('Add payment')->assertSee('id="addPaymentType"', false)
-            ->assertSee('Remove Cash')->assertSee('Remove GCash');
+            ->assertSee('Archive Cash')->assertSee('Archive GCash');
         $this->post('/account/payment-types', ['payment_type' => 'Store Wallet'])->assertRedirect('/dashboard');
         $this->get('/dashboard')->assertSee('Mode of payment successfully added');
         foreach (['store wallet', 'G-Cash'] as $duplicate) {
@@ -53,6 +53,7 @@ class PaymentTypeTest extends TestCase
         $this->assertDatabaseCount('payment_types', 3);
         $this->delete('/account/payment-types/CASH')->assertRedirect('/dashboard');
         $this->delete('/account/payment-types/GCASH')->assertRedirect('/dashboard');
+        $this->assertDatabaseCount('payment_types', 3);
         $this->actingAs($employee)->post('/account/payment-types', ['payment_type' => 'Another'])->assertForbidden();
         $this->get('/pos')->assertOk()->assertSee('Store Wallet')->assertSee('paymentTypes');
         $product = Product::create(['p_name' => 'Bag', 'selling_price' => 100, 'p_quantity' => 2, 'is_active' => true]);

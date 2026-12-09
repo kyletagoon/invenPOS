@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\PaymentTypes;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -162,6 +163,7 @@ class ExchangeService
                         $this->fail('Choose a payment method for the exchange top-up.');
                     }
                     $received = round((float) ($payment['amount'] ?? 0), 2);
+                    PaymentTypes::ensureNotArchived([$payment]);
                     $payments = $this->paymentRules->settle($this->paymentRules->checkReferences([$payment]), $topUp);
                 } elseif ((float) ($payment['amount'] ?? 0) > 0) {
                     $this->fail('This exchange needs no additional payment. Clear the payment amount.');

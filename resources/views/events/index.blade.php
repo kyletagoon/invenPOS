@@ -7,6 +7,8 @@
     <div class="text-muted">Price events for all items, whole categories or selected items. Cashiers see event prices in POS automatically.</div>
 </div>
 
+@include('partials.archive-tabs', ['archiveRoute' => 'events.index'])
+
 @if (session('status'))
     <div class="alert alert-success">{{ session('status') }}</div>
 @endif
@@ -14,6 +16,7 @@
     <div class="alert alert-danger"><ul class="mb-0">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
 @endif
 
+@unless ($archived)
 <div class="card mb-4"><div class="card-body">
     <h5>New event</h5>
     <form data-unsaved="new event" method="POST" action="{{ route('events.store') }}">
@@ -105,8 +108,10 @@
     </form>
 </div></div>
 
+@endunless
+
 <div class="card"><div class="card-body">
-    <h5>Your events</h5>
+    <h5>{{ $archived ? 'Archived events' : 'Your events' }}</h5>
     <div class="table-responsive">
     <table class="table align-middle mb-0">
         <thead><tr><th>Event</th><th>What happens</th><th>Applies to</th><th>When</th><th>Status</th><th></th></tr></thead>
@@ -114,7 +119,7 @@
         @forelse ($events as $ev)
             @php
                 $status = $ev->status();
-                $badge = ['Running' => 'success', 'Scheduled' => 'info', 'Ended' => 'secondary', 'Off' => 'secondary'][$status];
+                $badge = ['Running' => 'success', 'Scheduled' => 'info', 'Ended' => 'secondary', 'Off' => 'secondary', 'Archived' => 'secondary'][$status];
             @endphp
             <tr>
                 <td class="fw-semibold">{{ $ev->name }}</td>
@@ -137,18 +142,25 @@
                 </td>
                 <td><span class="badge bg-{{ $badge }}">{{ $status }}</span></td>
                 <td class="text-end">
+                    @if ($archived)
+                    <form method="POST" action="{{ route('events.restore', $ev) }}" class="d-inline" data-confirm="Restore this record as inactive?" data-confirm-ok="Restore">
+                        @csrf @method('PATCH')
+                        <button class="btn btn-sm btn-outline-success">Restore</button>
+                    </form>
+                    @else
                     <form method="POST" action="{{ route('events.toggle', $ev) }}" class="d-inline">
                         @csrf @method('PATCH')
                         <button class="btn btn-sm btn-outline-secondary">{{ $ev->is_active ? 'Turn off' : 'Turn on' }}</button>
                     </form>
-                    <form method="POST" action="{{ route('events.destroy', $ev) }}" class="d-inline" data-confirm="Delete this event?" data-confirm-ok="Delete">
-                        @csrf @method('DELETE')
-                        <button class="btn btn-sm btn-outline-danger">Delete</button>
+                    <form method="POST" action="{{ route('events.archive', $ev) }}" class="d-inline" data-confirm="Archive this record? Its history is preserved." data-confirm-ok="Archive">
+                        @csrf @method('PATCH')
+                        <button class="btn btn-sm btn-outline-danger">Archive</button>
                     </form>
+                    @endif
                 </td>
             </tr>
         @empty
-            <tr><td colspan="6" class="text-muted">No events yet.</td></tr>
+            <tr><td colspan="6" class="text-muted">{{ $archived ? 'No archived events.' : 'No events yet.' }}</td></tr>
         @endforelse
         </tbody>
     </table>
@@ -156,6 +168,7 @@
     <div class="mt-3">{{ $events->links() }}</div>
 </div></div>
 
+@unless ($archived)
 @php
     $selectionData = [
         'categories' => $categories->map(fn ($category) => ['id' => $category->id, 'name' => $category->category_name])->values(),
@@ -166,4 +179,5 @@
 <script type="application/json" id="eventSelectionData">@json($selectionData)</script>
 @vite('resources/js/event-selection.js')
 <script src="{{ asset('js/frontend/events.js') }}"></script>
+@endunless
 @endsection

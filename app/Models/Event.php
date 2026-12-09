@@ -13,6 +13,7 @@ class Event extends Model
     protected function casts(): array
     {
         return [
+            'archived_at' => 'datetime',
             'value' => 'decimal:2',
             'is_active' => 'boolean',
         ];
@@ -31,6 +32,9 @@ class Event extends Model
     /** Running, Scheduled, Ended or Off */
     public function status(): string
     {
+        if ($this->archived_at) {
+            return 'Archived';
+        }
         if (! $this->is_active) {
             return 'Off';
         }

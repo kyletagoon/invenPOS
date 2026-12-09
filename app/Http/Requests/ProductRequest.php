@@ -51,7 +51,7 @@ class ProductRequest extends FormRequest
             'p_name' => ['required', 'string', 'max:100'],
             'sku' => ['prohibited'],
             'barcode' => ['prohibited'],
-            'category_id' => ['nullable', 'exists:categories,id'],
+            'category_id' => ['nullable', \Illuminate\Validation\Rule::exists('categories', 'id')->whereNull('archived_at')],
             'unit' => ['required', 'in:pc'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'selling_price' => ['required', 'numeric', 'min:0'],

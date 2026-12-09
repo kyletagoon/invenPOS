@@ -1,5 +1,5 @@
 <datalist id="savedPaymentTypes">
-    @foreach (\Illuminate\Support\Facades\DB::table('payment_types')->orderBy('name')->pluck('name') as $name)
-        <option value="{{ $name }}"></option>
+    @foreach (\App\Support\PaymentTypes::current()->filter(fn ($type) => \App\Support\PaymentTypes::method($type->name_key) === 'other') as $type)
+        <option value="{{ $type->name }}"></option>
     @endforeach
 </datalist>

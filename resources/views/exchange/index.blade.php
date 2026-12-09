@@ -96,18 +96,27 @@
                 <div id="exchangePayment" class="border rounded p-3 mb-3 d-none">
                     <label for="exchangePaymentMethod" class="form-label small">Top-up payment method</label>
                     <select id="exchangePaymentMethod" name="payment[method]" class="form-select mb-2">
-                        <option value="cash" @selected(old('payment.method', 'cash') === 'cash')>Cash</option>
-                        <option value="gcash" @selected(old('payment.method') === 'gcash')>G-Cash</option>
-                        <option value="maya" @selected(old('payment.method') === 'maya')>Maya</option>
-                        <option value="bank_transfer" @selected(old('payment.method') === 'bank_transfer')>Bank transfer</option>
-                        <option value="card" @selected(old('payment.method') === 'card')>Card</option>
-                        <option value="other" @selected(old('payment.method') === 'other')>Other</option>
+                        @php
+                            $availablePayments = \App\Support\PaymentTypes::current();
+                            $builtInPayments = $availablePayments->filter(fn ($type) => \App\Support\PaymentTypes::method($type->name_key) !== 'other');
+                            $otherPayments = $availablePayments->filter(fn ($type) => \App\Support\PaymentTypes::method($type->name_key) === 'other');
+                        @endphp
+                        @foreach ($builtInPayments as $type)
+                            @php($method = \App\Support\PaymentTypes::method($type->name_key))
+                            <option value="{{ $method }}" @selected(old('payment.method', 'cash') === $method)>{{ $type->name }}</option>
+                        @endforeach
+                        @if ($otherPayments->isNotEmpty())
+                            <option value="other" @selected(old('payment.method', 'cash') === 'other')>Other saved payment type</option>
+                        @endif
+                        @if ($availablePayments->isEmpty())
+                            <option value="">No payment methods available</option>
+                        @endif
                     </select>
                     <label for="exchangePaymentAmount" class="form-label small">Amount received</label>
                     <input id="exchangePaymentAmount" name="payment[amount]" type="number" min="0.01" step="0.01" value="{{ old('payment.amount') }}" class="form-control mb-2">
                     <button type="button" id="exchangeExact" class="btn btn-outline-dark btn-sm w-100 mb-2">Exact amount</button>
                     <div id="exchangeOtherBox" class="d-none"><label for="exchangeOtherType" class="form-label small">Payment type</label>
-                        <input id="exchangeOtherType" name="payment[other_type]" list="savedPaymentTypes" maxlength="40" value="{{ old('payment.other_type') }}" placeholder="Choose or enter a payment type" class="form-control mb-2">
+                        <input id="exchangeOtherType" name="payment[other_type]" list="savedPaymentTypes" maxlength="40" value="{{ old('payment.other_type') }}" placeholder="Choose a saved payment type" class="form-control mb-2">
                         @include('partials.payment-type-options')
                     </div>
                     <div id="exchangeReferenceBox" class="d-none">

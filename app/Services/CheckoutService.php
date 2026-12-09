@@ -9,6 +9,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\PaymentTypes;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -48,6 +49,7 @@ class CheckoutService
                 // This store is non-VAT. Legacy VAT settings must not affect new sales.
                 $total = $base;
 
+                PaymentTypes::ensureNotArchived($data['payments'] ?? []);
                 $payments = $this->paymentRules->settle(
                     $this->paymentRules->checkReferences($data['payments'] ?? []),
                     $total

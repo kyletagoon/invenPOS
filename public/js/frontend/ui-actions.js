@@ -14,7 +14,7 @@ document.addEventListener('click', event => {
         case 'void-sale': openVoidModal(Number(data.saleId), data.receipt); break;
         case 'category-add': openCat('add', data.url, ''); break;
         case 'category-edit': openCat('edit', data.url, data.name); break;
-        case 'category-delete': openDelete(data.url, data.name); break;
+        case 'category-archive': openArchive(data.url, data.name); break;
         case 'scan-product': scanProduct(); break;
         case 'copy-pin': copyPin(); break;
     }

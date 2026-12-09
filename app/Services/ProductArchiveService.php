@@ -36,6 +36,7 @@ class ProductArchiveService
         DB::transaction(function () use ($product) {
             $locked = Product::lockForUpdate()->findOrFail($product->id);
             if ($locked->archived_at) {
+                \App\Models\Category::ensureCurrent([$locked->category_id], 'archive');
                 $locked->archived_at = null;
                 $locked->is_active = false;
                 $locked->save();

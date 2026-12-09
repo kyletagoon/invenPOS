@@ -39,7 +39,7 @@ class PosController extends Controller
             ];
         })->values();
 
-        $categories = Category::orderBy('category_name')->get(['id', 'category_name']);
+        $categories = Category::current()->orderBy('category_name')->get(['id', 'category_name']);
 
         return view('pos.index', compact('products', 'categories', 'eventPrices'));
     }

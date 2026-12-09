@@ -136,9 +136,11 @@ if (dataNode) {
         $('exchangeChange').textContent = money(!electronic && needed ? Math.max(0, received - state.due) / 100 : 0);
         let error = '';
         if (needed) {
-            if (!$('exchangePaymentAmount').checkValidity() || received < state.due) error = 'Enter enough payment to cover the top-up.';
+            if (!method) error = 'No payment methods are available. Ask an administrator to add one.';
+            else if (!$('exchangePaymentAmount').checkValidity() || received < state.due) error = 'Enter enough payment to cover the top-up.';
             else if (electronic && received !== state.due) error = 'Electronic payments must match the top-up exactly.';
             else if (method === 'other' && !$('exchangeOtherType').value.trim()) error = 'Enter the payment type.';
+            else if (method === 'other' && ![...$('savedPaymentTypes').querySelectorAll('option')].some(option => option.value.toLowerCase() === $('exchangeOtherType').value.trim().toLowerCase())) error = 'Choose an available payment type.';
             else if (digitsOnly && !/^[0-9]{6,40}$/.test($('exchangeReference').value)) error = 'Enter the full payment reference using 6–40 digits only.';
             else if (electronic && !/^[A-Za-z0-9][A-Za-z0-9._\/-]{5,39}$/.test($('exchangeReference').value.replace(/\s+/g, ''))) error = 'Enter the full payment reference (6–40 characters).';
             else if (electronic && !$('exchangeVerified').checked) error = 'Confirm received funds in the store account.';
