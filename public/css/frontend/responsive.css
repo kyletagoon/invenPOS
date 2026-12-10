@@ -26,8 +26,6 @@
     .sc-main .sc-row-actions .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     .sc-main .sc-summary-table > .table { min-width: 280px; }
     .sc-main .sc-summary-table td.text-end { white-space: nowrap; }
-    .sc-report-breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-    .sc-report-breakdowns > * { width: 100%; }
     .sc-app .sc-activity-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .sc-app .sc-activity-stats > * { width: 100%; }
     .sc-activity-stats .fw-bold { white-space: nowrap; font-size: clamp(1rem, 1.7vw, 1.4rem) !important; font-variant-numeric: tabular-nums; }

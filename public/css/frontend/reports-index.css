@@ -10,3 +10,17 @@
     .brk .amt { white-space: nowrap; font-variant-numeric: tabular-nums; }
     table.dc th, table.dc td { white-space: nowrap; }
     table.dc td.note { white-space: normal; min-width: 160px; }
+
+/* Size report cards by their content area, including space taken by navigation. */
+.sc-report-breakdowns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+.sc-report-breakdowns > *, .sc-report-breakdowns .card,
+.sc-report-breakdowns .card-body { min-width: 0; }
+.sc-report-breakdowns .sc-summary-table { max-width: 100%; overflow-x: auto; }
+.sc-app .sc-report-breakdowns .sc-summary-table > .table { min-width: 100%; }
+.sc-app .sc-report-breakdowns .table > :not(caption) > * > * { padding: 10px 8px; }
+.sc-report-breakdowns td.text-end { white-space: nowrap; font-variant-numeric: tabular-nums; }

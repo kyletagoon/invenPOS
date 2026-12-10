@@ -119,8 +119,8 @@
             </div>
         </div>
 
-        <div class="row g-3 sc-report-breakdowns">
-            <div class="col-lg-4">
+        <div class="sc-report-breakdowns">
+            <div class="sc-report-breakdown">
                 <div class="card h-100"><div class="card-body">
                     <h5>Sales by date</h5>
                     <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
@@ -135,7 +135,7 @@
                     </table></div>
                 </div></div>
             </div>
-            <div class="col-lg-4">
+            <div class="sc-report-breakdown">
                 <div class="card h-100"><div class="card-body">
                     <h5>Sales by staff</h5>
                     <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
@@ -150,7 +150,7 @@
                     </table></div>
                 </div></div>
             </div>
-            <div class="col-lg-4">
+            <div class="sc-report-breakdown">
                 <div class="card h-100"><div class="card-body">
                     <h5>Payment totals</h5>
                     <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
