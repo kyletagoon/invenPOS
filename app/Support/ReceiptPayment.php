@@ -44,7 +44,7 @@ class ReceiptPayment
 
     public static function filterOptions(): array
     {
-        $active = ['all' => 'All payments'];
+        $active = ['all' => 'All methods'];
         $archived = [];
         $configured = [];
         foreach (DB::table('payment_types')->orderBy('name')->get() as $type) {
@@ -66,7 +66,6 @@ class ReceiptPayment
                 $archived[$method] = strtoupper(str_replace('_', ' ', $method)).' (historical)';
             }
         }
-        $active['mixed'] = 'Mixed';
 
         return [$active, $archived];
     }
@@ -125,18 +124,18 @@ class ReceiptPayment
         return count($labels) > 1 ? 'MIXED: '.implode(' + ', $labels) : ($labels[0] ?? ($total === 0.0 ? 'NO PAYMENT DUE' : 'PAYMENT NOT RECORDED'));
     }
 
-    public static function filter(Builder $query, string $filter): void
+    public static function filter(Builder $query, string $method, string $arrangement = 'all'): void
     {
-        if ($filter === 'all') {
-            return;
-        }
         $identity = self::identitySql();
         $count = '(SELECT COUNT(DISTINCT '.$identity.') FROM payments WHERE payments.sale_id = sales.id AND payments.amount > 0)';
-        if ($filter === 'mixed') {
+        if ($arrangement === 'single') {
+            $query->whereRaw($count.' = 1');
+        } elseif ($arrangement === 'split') {
             $query->whereRaw($count.' > 1');
-        } else {
-            $key = str_starts_with($filter, 'type:') ? substr($filter, 5) : strtoupper(str_replace('_', '', $filter));
-            $query->whereRaw($count.' = 1')->whereHas('payments', fn ($payments) => $payments
+        }
+        if ($method !== 'all') {
+            $key = str_starts_with($method, 'type:') ? substr($method, 5) : strtoupper(str_replace('_', '', $method));
+            $query->whereHas('payments', fn ($payments) => $payments
                 ->whereRaw($identity.' = ?', [$key])->where('amount', '>', 0));
         }
     }

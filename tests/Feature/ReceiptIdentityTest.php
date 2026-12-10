@@ -117,7 +117,7 @@ class ReceiptIdentityTest extends TestCase
         $void = Sale::create(['user_id' => $admin->id, 'receipt_no' => 'R-000123', 'total' => 100, 'subtotal' => 100, 'status' => 'voided']);
         Payment::create(['sale_id' => $void->id, 'm_payment' => 'cash', 'amount' => 100]);
         $this->actingAs($admin);
-        foreach (['all' => 6, 'cash' => 2, 'gcash' => 2, 'mixed' => 1] as $filter => $count) {
+        foreach (['all' => 6, 'cash' => 3, 'gcash' => 3, 'mixed' => 1] as $filter => $count) {
             $this->assertCount($count, $this->get('/receipts?payment='.$filter)->assertOk()->viewData('sales'));
         }
         $this->assertCount(1, $this->get('/receipts?tab=archive&payment=cash')->assertOk()->viewData('sales'));

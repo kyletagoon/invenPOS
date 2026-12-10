@@ -63,15 +63,14 @@
     <!-- Filters -->
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
-            <label for="receiptPayment" class="form-label small mb-1 text-muted">Payment type</label>
+            <label for="receiptPayment" class="form-label small mb-1 text-muted">Payment method</label>
             <select id="receiptPayment" name="payment" class="form-select" data-change="submit"
                 @if(array_key_exists(request('payment', 'all'), $archivedPaymentFilters)) aria-describedby="receiptPaymentNote" @endif>
-                <option value="all" @selected(request('payment', 'all') === 'all')>All payments</option>
-                <option value="mixed" @selected(request('payment') === 'mixed')>Mixed payments</option>
-                @if(count($paymentFilters) > 2)
+                <option value="all" @selected(request('payment', 'all') === 'all')>All methods</option>
+                @if(count($paymentFilters) > 1)
                     <optgroup label="Active">
                         @foreach($paymentFilters as $key => $label)
-                            @if(!in_array($key, ['all', 'mixed'], true))
+                            @if($key !== 'all')
                                 <option value="{{ $key }}" @selected(request('payment') === $key)>{{ $label }}</option>
                             @endif
                         @endforeach
@@ -88,6 +87,14 @@
             @if(array_key_exists(request('payment', 'all'), $archivedPaymentFilters))
                 <p id="receiptPaymentNote" class="small text-muted mt-1 mb-0">This payment type is no longer available at checkout. Its past receipts are still searchable.</p>
             @endif
+        </div>
+        <div class="col-md-4">
+            <label for="receiptArrangement" class="form-label small mb-1 text-muted">Payment arrangement</label>
+            <select id="receiptArrangement" name="arrangement" class="form-select" data-change="submit">
+                <option value="all" @selected(request('arrangement', 'all') === 'all')>All arrangements</option>
+                <option value="single" @selected(request('arrangement') === 'single')>Single payment method</option>
+                <option value="split" @selected(request('arrangement') === 'split')>Split payment</option>
+            </select>
         </div>
         @if ($isAdmin)
             <div class="col-md-4">

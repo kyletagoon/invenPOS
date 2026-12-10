@@ -16,11 +16,16 @@ class ReceiptController extends Controller
 {
     public function index(Request $request): View
     {
+        // Keep old saved Mixed filter links working with the new arrangement field.
+        if ($request->input('payment') === 'mixed') {
+            $request->merge(['payment' => 'all', 'arrangement' => 'split']);
+        }
         [$paymentFilters, $archivedPaymentFilters] = ReceiptPayment::filterOptions();
         $request->validate([
             'q' => ['nullable', 'string', 'max:50'],
             'tab' => ['nullable', 'in:current,archive'],
             'payment' => ['nullable', Rule::in(array_keys($paymentFilters + $archivedPaymentFilters))],
+            'arrangement' => ['nullable', 'in:all,single,split'],
             'period' => ['nullable', 'string'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
@@ -67,7 +72,7 @@ class ReceiptController extends Controller
                 : $query->where('receipt_no', 'like', '%'.$q.'%');
         }
 
-        ReceiptPayment::filter($query, (string) $request->input('payment', 'all'));
+        ReceiptPayment::filter($query, (string) ($request->input('payment') ?: 'all'), (string) ($request->input('arrangement') ?: 'all'));
 
         $totals = [
             'count' => (clone $query)->where('status', Sale::STATUS_COMPLETED)->count(),

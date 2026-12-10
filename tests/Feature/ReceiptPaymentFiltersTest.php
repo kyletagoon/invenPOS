@@ -68,7 +68,7 @@ class ReceiptPaymentFiltersTest extends TestCase
         $mixed = $this->sale($admin, [['other', 'Shopee Pay · 345678', 50], ['other', 'Grab Pay · 456789', 50]]);
         $this->sale($admin, [['other', 'Grab Pay · 567890', 100]]);
         $this->actingAs($admin);
-        $this->assertSame([$single->id], $this->get('/receipts?period=all_time&payment=type:SHOPEEPAY')->assertOk()->viewData('sales')->modelKeys());
+        $this->assertSame([$single->id], $this->get('/receipts?period=all_time&payment=type:SHOPEEPAY&arrangement=single')->assertOk()->viewData('sales')->modelKeys());
         $this->assertSame([$mixed->id], $this->get('/receipts?period=all_time&payment=mixed')->assertOk()->viewData('sales')->modelKeys());
         $this->assertSame('SHOPEE PAY', ReceiptPayment::label($single->payments));
         $this->assertSame('MIXED: SHOPEE PAY + GRAB PAY', ReceiptPayment::label($mixed->payments));
@@ -82,7 +82,7 @@ class ReceiptPaymentFiltersTest extends TestCase
         $this->actingAs($this->user());
         DB::table('payment_types')->where('name_key', 'GCASH')->update(['archived_at' => now()]);
         $note = 'This payment type is no longer available at checkout. Its past receipts are still searchable.';
-        foreach (['all', 'cash', 'mixed', 'gcash'] as $selected) {
+        foreach (['all', 'cash', 'gcash'] as $selected) {
             $page = $this->get('/receipts?payment='.$selected)->assertOk();
             $html = $page->getContent();
             $document = new \DOMDocument;
@@ -92,6 +92,8 @@ class ReceiptPaymentFiltersTest extends TestCase
             libxml_use_internal_errors($previous);
             $xpath = new \DOMXPath($document);
             $this->assertSame(1, $xpath->query('//select[@name="payment"]')->length);
+            $this->assertSame(1, $xpath->query('//select[@name="arrangement"]')->length);
+            $this->assertSame(0, $xpath->query('//select[@name="payment"]//option[@value="mixed"]')->length);
             $this->assertSame(0, $xpath->query('//input[@name="payment"]')->length);
             $this->assertSame(1, $xpath->query('//select[@name="payment"]/option[@value="all"]')->length);
             $this->assertSame(1, $xpath->query('//optgroup[@label="Active"]/option[@value="cash"]')->length);
@@ -100,6 +102,38 @@ class ReceiptPaymentFiltersTest extends TestCase
             $this->assertSame($selected === 'gcash', str_contains($html, $note));
             $page->assertDontSee('Select an archived payment type');
         }
+    }
+
+    public function test_method_and_arrangement_filters_combine_without_losing_staff_scope_or_archives(): void
+    {
+        $staff = $this->user('employee');
+        $admin = $this->user();
+        $cash = $this->sale($staff, [['cash', null, 100]]);
+        $gcash = $this->sale($staff, [['gcash', '111111', 100]]);
+        $split = $this->sale($staff, [['cash', null, 50], ['gcash', '222222', 50]]);
+        $repeat = $this->sale($staff, [['gcash', '333333', 50], ['gcash', '444444', 50], ['cash', null, 0]]);
+        $void = $this->sale($staff, [['cash', null, 50], ['gcash', '555555', 50]], 'voided');
+        $foreign = $this->sale($admin, [['cash', null, 50], ['gcash', '666666', 50]]);
+        DB::table('payment_types')->where('name_key', 'GCASH')->update(['archived_at' => now()]);
+        $this->actingAs($staff);
+        foreach ([
+            ['gcash', 'all', [$gcash->id, $split->id, $repeat->id, $void->id]],
+            ['gcash', 'single', [$gcash->id, $repeat->id]],
+            ['gcash', 'split', [$split->id, $void->id]],
+            ['cash', 'single', [$cash->id]],
+            ['all', 'split', [$split->id, $void->id]],
+        ] as [$method, $arrangement, $expected]) {
+            $page = $this->get('/receipts?period=all_time&payment='.$method.'&arrangement='.$arrangement)->assertOk();
+            $this->assertEqualsCanonicalizing($expected, $page->viewData('sales')->modelKeys());
+            $this->assertNotContains($foreign->id, $page->viewData('sales')->modelKeys());
+        }
+        $this->getJson('/receipts?arrangement=invalid')->assertUnprocessable();
+        $this->actingAs($admin);
+        $page = $this->get('/receipts?period=all_time&tab=archive&payment=gcash&arrangement=split')->assertOk();
+        $this->assertSame([$void->id], $page->viewData('sales')->modelKeys());
+        $this->assertEquals(100, $page->viewData('totals')['sum']);
+        $legacy = $this->get('/receipts?period=all_time&payment=mixed')->assertOk();
+        $this->assertEqualsCanonicalizing([$split->id, $foreign->id], $legacy->viewData('sales')->modelKeys());
     }
 
     public function test_generic_other_history_is_not_offered_but_its_receipts_remain_visible(): void
