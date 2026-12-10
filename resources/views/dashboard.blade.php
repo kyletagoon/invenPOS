@@ -44,7 +44,7 @@
         <div class="sc-checkout-kicker">Sales counter</div>
         <h3 id="posLaunchTitle">Point of sale</h3>
         <p>Start a sale, take payment, and print a receipt.</p>
-        <a href="{{ route('pos.index') }}" class="btn sc-checkout-button">Start new sale <span aria-hidden="true">→</span></a>
+        <a href="{{ route('pos.index') }}" class="btn sc-checkout-button stretched-link">Start new sale <span aria-hidden="true">→</span></a>
     </section>
 
 {{-- Number cards (all clickable) --}}

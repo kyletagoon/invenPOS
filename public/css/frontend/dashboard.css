@@ -78,3 +78,6 @@ a.stat { display: block; text-decoration: none; color: inherit; }
 .sc-low-stock-name { flex: 1 1 130px; }
 .sc-dashboard-stats a.stat:focus-visible { outline: 3px solid var(--sc-accent); outline-offset: 4px; border-radius: 12px; }
 .sc-main h2 { overflow-wrap: anywhere; }
+
+.sc-checkout-panel:hover { border-color: #91453b; box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
+.sc-checkout-panel:focus-within { outline: 3px solid var(--sc-accent); outline-offset: 3px; }
