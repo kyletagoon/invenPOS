@@ -23,11 +23,12 @@
         <div class="col-md-4">
             <label class="form-label small mb-1 text-muted">Search Receipt</label>
             <div class="input-group">
-                <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt no." autocomplete="off" data-submit-enter>
+                <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt code, e.g. e1 or E-1" aria-describedby="receiptSearchHelp" maxlength="50" autocomplete="off" data-submit-enter>
                 <button type="button" id="rcScan" class="btn btn-dark" aria-label="Scan receipt QR code" title="Scan receipt QR code">
                     @include('partials.qr-icon')
                 </button>
             </div>
+            <div id="receiptSearchHelp" class="form-text">Short codes accept any case, with or without a dash. Results follow the selected dates and filters.</div>
         </div>
         
         <!-- Quick Select -->
@@ -139,6 +140,13 @@
         @endif
     </div>
 </div></div>
+
+@if($shortLookup && $sales->isEmpty() && $period !== 'all_time')
+<div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2" role="status">
+    <span>No matching receipt in this period. The same short code may be used on another date.</span>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ route('receipts.index', array_merge(request()->except(['period', 'from', 'to', 'page']), ['period' => 'all_time'])) }}">Search all dates</a>
+</div>
+@endif
 
 <div class="card mb-3"><div class="table-responsive" role="region" aria-label="Receipts" tabindex="0">
 <table class="table table-striped align-middle mb-0">

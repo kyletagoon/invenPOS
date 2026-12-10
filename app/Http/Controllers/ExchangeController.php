@@ -30,10 +30,7 @@ class ExchangeController extends Controller
         $lines = [];
         $error = null;
 
-        $receipt = strtoupper(trim((string) $request->query('receipt', '')));
-        if ($receipt !== '' && ctype_digit($receipt)) {
-            $receipt = 'R-'.str_pad($receipt, 6, '0', STR_PAD_LEFT);
-        }
+        $receipt = ReceiptLookup::normalize((string) $request->query('receipt', ''));
 
         if ($receipt !== '') {
             $receiptMatches = ReceiptLookup::query($receipt)->with('cashier', 'payments')

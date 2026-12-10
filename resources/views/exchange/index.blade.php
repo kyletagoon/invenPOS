@@ -9,11 +9,11 @@
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
-    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
+    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. e1 or E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
-<p id="receiptLookupHelp" class="small text-muted mb-4">Use C-1 for cash, E-1 for e-wallet, or M-1 for split payment. Use the number on the receipt; full receipt numbers and QR scans also work.</p>
+<p id="receiptLookupHelp" class="small text-muted mb-4">Use C1 for cash, E1 for e-wallet, or M1 for split payment. Uppercase, lowercase, and an optional dash all work (e1, E1, e-1, E-1). Use the number on the receipt; full receipt numbers and QR scans also work.</p>
 @if($receiptMatches && $receiptMatches->total() > 1)
     <section class="card mb-4" aria-labelledby="receiptMatchesTitle">
         <div class="card-body">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Exchange;
 use App\Models\Sale;
 use App\Models\User;
+use App\Support\ReceiptLookup;
 use App\Support\ReceiptPayment;
 use App\Support\ReportPeriod;
 use Illuminate\Http\Request;
@@ -39,10 +40,8 @@ class ReceiptController extends Controller
         abort_if(! $isAdmin && $request->query('tab') === 'archive', 403);
         $archived = $isAdmin && ($request->query('tab') === 'archive' || $request->input('status') === 'voided');
 
-        $q = strtoupper(trim((string) $request->input('q', '')));
-        if ($q !== '' && ctype_digit($q)) {
-            $q = 'R-'.str_pad($q, 6, '0', STR_PAD_LEFT);
-        }
+        $q = ReceiptLookup::normalize((string) $request->input('q', ''));
+        $shortLookup = ReceiptLookup::isShort($q);
         $exactLookup = ! $isAdmin && preg_match('/\AR-(?:\d{6,}|\d{8}-(?:C|E|M|CARD|BANK|O|N)-\d{4,})\z/', $q) === 1;
 
         [$period, $from, $to] = ReportPeriod::resolve($request);
@@ -67,9 +66,7 @@ class ReceiptController extends Controller
         }
 
         if ($q !== '') {
-            $exactLookup
-                ? $query->where('receipt_no', $q)
-                : $query->where('receipt_no', 'like', '%'.$q.'%');
+            ReceiptLookup::apply($query, $q, partial: ! $exactLookup);
         }
 
         ReceiptPayment::filter($query, (string) ($request->input('payment') ?: 'all'), (string) ($request->input('arrangement') ?: 'all'));
@@ -97,6 +94,7 @@ class ReceiptController extends Controller
             'exchangeIds' => $exchangeIds,
             'isAdmin' => $isAdmin,
             'exactLookup' => $exactLookup,
+            'shortLookup' => $shortLookup,
             'people' => $isAdmin ? User::orderBy('name')->get(['id', 'name']) : collect(),
             'from' => $from,
             'to' => $to,
