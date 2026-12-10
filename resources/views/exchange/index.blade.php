@@ -6,6 +6,14 @@
 <div class="sc-exchange-heading">
     <div><h2 class="mb-1">Exchange</h2>
     <details class="sc-exchange-rules"><summary>Exchange policy</summary><p class="text-muted mb-0">Exchange for the same or a higher total value. Credit is based on what was originally paid after discounts. Current replacement prices apply; pay any difference. No refunds or unused credit.</p></details></div>
+<form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
+    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. e1 or E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
+    <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
+    <button class="btn btn-outline-dark">Find</button>
+<details class="sc-exchange-code-help"><summary>Help</summary>
+        <div class="sc-exchange-help-popover"><p id="receiptLookupHelp" class="small text-muted sc-exchange-lookup-help">Use C1, E1 or M1. Full receipt numbers and QR scans also work; codes ignore case and optional dashes.</p></div>
+    </details>
+</form>
     <nav class="nav nav-pills gap-2" role="tablist" aria-label="Exchange views">
         <button class="btn btn-dark active" id="exchangeWorkTab" data-bs-toggle="tab" data-bs-target="#exchangeWorkPane" type="button" role="tab" aria-controls="exchangeWorkPane" aria-selected="true">New exchange</button>
         <button class="btn btn-outline-secondary" id="exchangeHistoryTab" data-bs-toggle="tab" data-bs-target="#exchangeHistoryPane" type="button" role="tab" aria-controls="exchangeHistoryPane" aria-selected="false">Recent exchanges</button>
@@ -20,12 +28,6 @@
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 </div>
-<form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
-    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. e1 or E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
-    <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
-    <button class="btn btn-outline-dark">Find</button>
-</form>
-<p id="receiptLookupHelp" class="small text-muted sc-exchange-lookup-help">Use C1, E1 or M1. Full receipt numbers and QR scans also work; codes ignore case and optional dashes.</p>
 @if($receiptMatches && $receiptMatches->total() > 1)
     <section class="card mb-4" aria-labelledby="receiptMatchesTitle">
         <div class="card-body">
@@ -61,7 +63,7 @@
     @csrf
     <input type="hidden" name="client_uuid" value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}">
     <input type="hidden" name="original_sale_id" value="{{ $sale->id }}">
-    <div class="alert alert-info sc-exchange-receipt"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<span class="sc-exchange-receipt-help">Select returned items, then replacements worth at least the return credit.</span></div>
+    <div class="alert alert-info sc-exchange-receipt"><div class="sc-exchange-receipt-identity"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}</div><span class="sc-exchange-receipt-help">Select returned items, then replacements worth at least the return credit.</span></div>
     <div class="sc-exchange-columns">
         <div class="sc-exchange-products">
             <div class="card"><div class="card-body">

@@ -50,6 +50,22 @@
 #exchangeForm:has(#exchangePayment:not(.d-none)) .sc-exchange-payment-link { display: inline-flex; align-items: center; }
 .sc-exchange-history { padding-bottom: 4px; }
 
+/* Receipt lookup stays available while its detailed help takes no list space. */
+.sc-exchange-heading > div:first-child { order: 0; }
+.sc-exchange-heading nav { order: 1; margin-left: auto; }
+.sc-exchange-heading #lookupForm { position: relative; order: 2; flex: 1 1 100%; margin: 0 !important; align-items: center; }
+.sc-exchange-code-help { font-size: .75rem; }
+.sc-exchange-code-help summary { cursor: pointer; padding: 10px 4px; }
+.sc-exchange-help-popover, .sc-exchange-rules[open] p {
+    position: absolute; top: 100%; right: 0; width: min(340px, calc(100vw - 40px));
+    padding: 12px; border: 1px solid var(--sc-line); border-radius: 10px;
+    background: var(--sc-surface); box-shadow: 0 6px 20px #0002; z-index: 10;
+    max-height: 180px; overflow: auto;
+}
+.sc-exchange-rules { position: relative; }
+.sc-exchange-rules[open] p { left: 0; right: auto; }
+.sc-exchange-help-popover p { margin: 0; }
+
 /* Tablet and phone keyboards need natural document scrolling. */
 @media (max-width: 991.98px) {
     .sc-exchange-columns { grid-template-columns: minmax(0, 1fr); }
@@ -72,6 +88,17 @@
     .sc-app[data-page='exchange.index'] .sc-main > :not(.sc-exchange-page) { flex-shrink: 0; max-height: 80px; overflow-y: auto; }
     .sc-exchange-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .sc-exchange-heading { flex-shrink: 0; }
+    .sc-exchange-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title lookup tabs"; gap: 16px; }
+    .sc-exchange-heading > div:first-child { grid-area: title; }
+    .sc-exchange-heading nav { grid-area: tabs; }
+    .sc-exchange-heading h2 { font-size: 1.75rem; line-height: 1.1; margin-bottom: 2px !important; }
+    .sc-exchange-heading #lookupForm { grid-area: lookup; display: grid !important; grid-template-columns: minmax(140px, 1fr) auto auto auto; gap: 8px; }
+    .sc-exchange-heading #receiptBox { max-width: none !important; width: 100%; }
+    .sc-exchange-page .sc-exchange-receipt { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; font-size: .75rem; }
+    .sc-exchange-receipt-help { display: inline; margin-top: 0; }
+    .sc-exchange-review > .card-body { padding: 8px 12px; }
+    .sc-exchange-status { font-size: .6875rem; margin-bottom: 4px; }
+    .sc-exchange-totals span { font-size: .6875rem; }
     .sc-exchange-tabs { flex: 1; min-height: 0; }
     .sc-exchange-tabs > .active { height: 100%; min-height: 0; }
     .sc-exchange-workspace.active { display: flex; flex-direction: column; overflow-y: auto; }
