@@ -60,7 +60,7 @@
         </div>
     </div>
 
-    <p id="receiptSearchHelp" class="small text-muted mb-3">Short codes accept any case, with or without a dash. Results follow the selected dates and filters.</p>
+    <p id="receiptSearchHelp" class="small text-muted mb-3">Enter E1 or E-1. Selected filters apply.</p>
 
     <!-- Filters -->
     <div class="row g-2 align-items-start">
