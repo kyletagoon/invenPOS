@@ -17,23 +17,22 @@
 @endif
 <form method="GET" action="{{ route('receipts.index') }}" id="rcForm" class="card card-body mb-4">
     @if ($isAdmin)<input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">@endif
-    <div class="row g-2 align-items-end mb-3">
+    <div class="row g-2 align-items-start mb-2">
         
         <!-- Search Input -->
         <div class="col-md-4">
-            <label class="form-label small mb-1 text-muted">Search Receipt</label>
+            <label for="rcQ" class="form-label small mb-1 text-muted">Search Receipt</label>
             <div class="input-group">
                 <input type="text" name="q" id="rcQ" value="{{ request('q') }}" class="form-control" placeholder="Receipt code, e.g. e1 or E-1" aria-describedby="receiptSearchHelp" maxlength="50" autocomplete="off" data-submit-enter>
                 <button type="button" id="rcScan" class="btn btn-dark" aria-label="Scan receipt QR code" title="Scan receipt QR code">
                     @include('partials.qr-icon')
                 </button>
             </div>
-            <div id="receiptSearchHelp" class="form-text">Short codes accept any case, with or without a dash. Results follow the selected dates and filters.</div>
         </div>
         
         <!-- Quick Select -->
         <div class="col-md-3">
-            <label class="form-label small mb-1 text-muted">Period</label>
+            <label for="rcPeriod" class="form-label small mb-1 text-muted">Period</label>
             <select name="period" id="rcPeriod" class="form-select" data-change="receipt-period-manual">
                 <option value="today" @selected($period == 'today')>Today</option>
                 <option value="7_days" @selected($period == '7_days')>Last 7 Days</option>
@@ -51,18 +50,20 @@
         
         <!-- Dates -->
         <div class="col-md-2 col-6">
-            <label class="form-label small mb-1 text-muted">From</label>
+            <label for="rcFrom" class="form-label small mb-1 text-muted">From</label>
             <input type="date" name="from" id="rcFrom" value="{{ $period === 'all_time' ? '' : request('from', $from->format('Y-m-d')) }}" class="form-control">
         </div>
         
         <div class="col-md-3 col-6">
-            <label class="form-label small mb-1 text-muted">To</label>
+            <label for="rcTo" class="form-label small mb-1 text-muted">To</label>
             <input type="date" name="to" id="rcTo" value="{{ $period === 'all_time' ? '' : request('to', $to->format('Y-m-d')) }}" class="form-control">
         </div>
     </div>
 
+    <p id="receiptSearchHelp" class="small text-muted mb-3">Short codes accept any case, with or without a dash. Results follow the selected dates and filters.</p>
+
     <!-- Filters -->
-    <div class="row g-2 align-items-end">
+    <div class="row g-2 align-items-start">
         <div class="col-md-4">
             <label for="receiptPayment" class="form-label small mb-1 text-muted">Payment method</label>
             <select id="receiptPayment" name="payment" class="form-select"
