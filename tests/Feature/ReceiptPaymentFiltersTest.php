@@ -77,6 +77,31 @@ class ReceiptPaymentFiltersTest extends TestCase
         $this->getJson('/receipts?payment='.urlencode("type:' OR 1=1 --"))->assertUnprocessable();
     }
 
+    public function test_one_payment_dropdown_groups_options_and_only_explains_selected_archived_types(): void
+    {
+        $this->actingAs($this->user());
+        DB::table('payment_types')->where('name_key', 'GCASH')->update(['archived_at' => now()]);
+        $note = 'This payment type is no longer available at checkout. Its past receipts are still searchable.';
+        foreach (['all', 'cash', 'mixed', 'gcash'] as $selected) {
+            $page = $this->get('/receipts?payment='.$selected)->assertOk();
+            $html = $page->getContent();
+            $document = new \DOMDocument;
+            $previous = libxml_use_internal_errors(true);
+            $document->loadHTML($html);
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(1, $xpath->query('//select[@name="payment"]')->length);
+            $this->assertSame(0, $xpath->query('//input[@name="payment"]')->length);
+            $this->assertSame(1, $xpath->query('//select[@name="payment"]/option[@value="all"]')->length);
+            $this->assertSame(1, $xpath->query('//optgroup[@label="Active"]/option[@value="cash"]')->length);
+            $this->assertSame(1, $xpath->query('//optgroup[@label="No longer used"]/option[@value="gcash"]')->length);
+            $this->assertSame($selected, $xpath->evaluate('string(//select[@name="payment"]//option[@selected]/@value)'));
+            $this->assertSame($selected === 'gcash', str_contains($html, $note));
+            $page->assertDontSee('Select an archived payment type');
+        }
+    }
+
     public function test_archived_payment_filters_preserve_staff_ownership(): void
     {
         $staff = $this->user('employee');

@@ -15,30 +15,7 @@
 </nav>
 @if ($archived)<p class="small text-muted">Voided receipts are preserved for audit history and excluded from sales revenue. This tab does not undo a void.</p>@endif
 @endif
-<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Payment filters">
-    @foreach ($paymentFilters as $key => $label)
-        <a class="btn {{ request('payment', 'all') === $key ? 'btn-dark' : 'btn-outline-secondary' }}"
-           @if(request('payment', 'all') === $key) aria-current="page" @endif
-           href="{{ route('receipts.index', array_merge(request()->except(['payment', 'page']), ['payment' => $key])) }}">{{ $label }}</a>
-    @endforeach
-</nav>
-@if(count($archivedPaymentFilters))
-<form method="GET" action="{{ route('receipts.index') }}" class="mb-3">
-    @foreach(request()->except(['payment', 'page']) as $name => $value)
-        @if(is_scalar($value))<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endif
-    @endforeach
-    <label for="archivedReceiptPayment" class="form-label small text-muted">Archived payment types</label>
-    <select id="archivedReceiptPayment" name="payment" class="form-select" style="max-width: 22rem" data-change="submit">
-        <option value="all">Select an archived payment type</option>
-        @foreach($archivedPaymentFilters as $key => $label)
-            <option value="{{ $key }}" @selected(request('payment') === $key)>{{ $label }}</option>
-        @endforeach
-    </select>
-    <p class="small text-muted mt-1">Search past receipts. These methods are unavailable for new payments.</p>
-</form>
-@endif
 <form method="GET" action="{{ route('receipts.index') }}" id="rcForm" class="mb-4">
-    <input type="hidden" name="payment" value="{{ request('payment', 'all') }}">
     @if ($isAdmin)<input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">@endif
     <div class="row g-2 align-items-end mb-3">
         
@@ -85,6 +62,33 @@
 
     <!-- Filters -->
     <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label for="receiptPayment" class="form-label small mb-1 text-muted">Payment type</label>
+            <select id="receiptPayment" name="payment" class="form-select" data-change="submit"
+                @if(array_key_exists(request('payment', 'all'), $archivedPaymentFilters)) aria-describedby="receiptPaymentNote" @endif>
+                <option value="all" @selected(request('payment', 'all') === 'all')>All payments</option>
+                <option value="mixed" @selected(request('payment') === 'mixed')>Mixed payments</option>
+                @if(count($paymentFilters) > 2)
+                    <optgroup label="Active">
+                        @foreach($paymentFilters as $key => $label)
+                            @if(!in_array($key, ['all', 'mixed'], true))
+                                <option value="{{ $key }}" @selected(request('payment') === $key)>{{ $label }}</option>
+                            @endif
+                        @endforeach
+                    </optgroup>
+                @endif
+                @if(count($archivedPaymentFilters))
+                    <optgroup label="No longer used">
+                        @foreach($archivedPaymentFilters as $key => $label)
+                            <option value="{{ $key }}" @selected(request('payment') === $key)>{{ $label }} (archived)</option>
+                        @endforeach
+                    </optgroup>
+                @endif
+            </select>
+            @if(array_key_exists(request('payment', 'all'), $archivedPaymentFilters))
+                <p id="receiptPaymentNote" class="small text-muted mt-1 mb-0">This payment type is no longer available at checkout. Its past receipts are still searchable.</p>
+            @endif
+        </div>
         @if ($isAdmin)
             <div class="col-md-4">
                 <label class="form-label small mb-1 text-muted">Cashier</label>
