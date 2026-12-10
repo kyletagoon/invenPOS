@@ -19,8 +19,8 @@
                     <div class="alert alert-success">{{ session('payment_type_status') }}</div>
                 @endif
                 <ul class="nav nav-tabs mb-3" role="tablist" aria-label="Payment type status">
-                    <li class="nav-item" role="presentation"><button type="button" id="currentPaymentsTab" class="nav-link {{ ! $paymentArchiveTab ? 'active' : '' }}" data-bs-toggle="tab" data-bs-target="#currentPaymentTypes" role="tab" aria-controls="currentPaymentTypes" aria-selected="{{ $paymentArchiveTab ? 'false' : 'true' }}">Current ({{ $currentPaymentTypes->count() }})</button></li>
-                    <li class="nav-item" role="presentation"><button type="button" id="archivedPaymentsTab" class="nav-link {{ $paymentArchiveTab ? 'active' : '' }}" data-bs-toggle="tab" data-bs-target="#archivedPaymentTypes" role="tab" aria-controls="archivedPaymentTypes" aria-selected="{{ $paymentArchiveTab ? 'true' : 'false' }}">Archive ({{ $archivedPaymentTypes->count() }})</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" id="currentPaymentsTab" class="nav-link {{ ! $paymentArchiveTab ? 'active' : '' }}" data-bs-toggle="tab" data-bs-target="#currentPaymentTypes" role="tab" aria-controls="currentPaymentTypes" aria-selected="{{ $paymentArchiveTab ? 'false' : 'true' }}">Active payment types ({{ $currentPaymentTypes->count() }})</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" id="archivedPaymentsTab" class="nav-link {{ $paymentArchiveTab ? 'active' : '' }}" data-bs-toggle="tab" data-bs-target="#archivedPaymentTypes" role="tab" aria-controls="archivedPaymentTypes" aria-selected="{{ $paymentArchiveTab ? 'true' : 'false' }}">Archived payment types ({{ $archivedPaymentTypes->count() }})</button></li>
                 </ul>
                 <div class="tab-content">
                     <div class="tab-pane {{ ! $paymentArchiveTab ? 'show active' : '' }}" id="currentPaymentTypes" role="tabpanel" aria-labelledby="currentPaymentsTab">

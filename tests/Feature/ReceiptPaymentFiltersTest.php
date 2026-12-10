@@ -1,0 +1,94 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Payment;
+use App\Models\Sale;
+use App\Models\User;
+use App\Support\ReceiptPayment;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ReceiptPaymentFiltersTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(string $role = 'admin'): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role));
+
+        return $user;
+    }
+
+    private function sale(User $user, array $payments, string $status = 'completed'): Sale
+    {
+        $sale = Sale::create(['user_id' => $user->id, 'receipt_no' => 'R-'.str_pad((string) (Sale::count() + 1), 6, '0', STR_PAD_LEFT),
+            'subtotal' => 100, 'total' => 100, 'status' => $status]);
+        foreach ($payments as [$method, $reference, $amount]) {
+            Payment::create(['sale_id' => $sale->id, 'm_payment' => $method, 'reference_no' => $reference, 'amount' => $amount]);
+        }
+
+        return $sale;
+    }
+
+    public function test_admin_added_types_appear_and_archived_types_keep_completed_and_voided_receipts_searchable(): void
+    {
+        $admin = $this->user();
+        $this->actingAs($admin)->post('/account/payment-types', ['payment_type' => 'Shopee Pay'])->assertRedirect();
+        $this->post('/account/payment-types', ['payment_type' => 'Maya'])->assertRedirect();
+        $sale = $this->sale($admin, [['other', 'Shopee Pay · 123456789', 100]]);
+        $void = $this->sale($admin, [['other', 'Shopee Pay · 223456789', 100]], 'voided');
+        $page = $this->get('/receipts?period=all_time&payment=type:SHOPEEPAY')->assertOk();
+        $this->assertArrayHasKey('type:SHOPEEPAY', $page->viewData('paymentFilters'));
+        $this->assertArrayHasKey('maya', $page->viewData('paymentFilters'));
+        $this->assertSame([$sale->id], $page->viewData('sales')->modelKeys());
+        $this->assertEquals(100, $page->viewData('totals')['sum']);
+        DB::table('payment_types')->where('name_key', 'SHOPEEPAY')->update(['archived_at' => now()]);
+        $page = $this->get('/receipts?period=all_time&payment=type:SHOPEEPAY')->assertOk();
+        $this->assertArrayNotHasKey('type:SHOPEEPAY', $page->viewData('paymentFilters'));
+        $this->assertArrayHasKey('type:SHOPEEPAY', $page->viewData('archivedPaymentFilters'));
+        $this->assertSame([$sale->id], $page->viewData('sales')->modelKeys());
+        $page = $this->get('/receipts?period=all_time&tab=archive&payment=type:SHOPEEPAY')->assertOk();
+        $this->assertSame([$void->id], $page->viewData('sales')->modelKeys());
+        DB::table('payment_types')->where('name_key', 'SHOPEEPAY')->update(['archived_at' => null]);
+        $this->assertArrayHasKey('type:SHOPEEPAY', $this->get('/receipts')->viewData('paymentFilters'));
+    }
+
+    public function test_custom_types_are_distinguished_in_single_and_mixed_payments(): void
+    {
+        $admin = $this->user();
+        DB::table('payment_types')->insert([
+            ['name_key' => 'SHOPEEPAY', 'name' => 'Shopee Pay'],
+            ['name_key' => 'GRABPAY', 'name' => 'Grab Pay'],
+        ]);
+        $single = $this->sale($admin, [['other', 'Shopee Pay · 123456', 50], ['other', 'Shopee Pay · 234567', 50], ['cash', null, 0]]);
+        $mixed = $this->sale($admin, [['other', 'Shopee Pay · 345678', 50], ['other', 'Grab Pay · 456789', 50]]);
+        $this->sale($admin, [['other', 'Grab Pay · 567890', 100]]);
+        $this->actingAs($admin);
+        $this->assertSame([$single->id], $this->get('/receipts?period=all_time&payment=type:SHOPEEPAY')->assertOk()->viewData('sales')->modelKeys());
+        $this->assertSame([$mixed->id], $this->get('/receipts?period=all_time&payment=mixed')->assertOk()->viewData('sales')->modelKeys());
+        $this->assertSame('SHOPEE PAY', ReceiptPayment::label($single->payments));
+        $this->assertSame('MIXED: SHOPEE PAY + GRAB PAY', ReceiptPayment::label($mixed->payments));
+        $this->assertSame('M', ReceiptPayment::code($mixed->payments));
+        $this->getJson('/receipts?payment=type:UNKNOWN')->assertUnprocessable();
+        $this->getJson('/receipts?payment='.urlencode("type:' OR 1=1 --"))->assertUnprocessable();
+    }
+
+    public function test_archived_payment_filters_preserve_staff_ownership(): void
+    {
+        $staff = $this->user('employee');
+        $other = $this->user();
+        DB::table('payment_types')->where('name_key', 'GCASH')->update(['archived_at' => now()]);
+        $own = $this->sale($staff, [['gcash', '123456', 100]]);
+        $foreign = $this->sale($other, [['gcash', '234567', 100]]);
+        $this->actingAs($staff);
+        $page = $this->get('/receipts?period=all_time&payment=gcash')->assertOk();
+        $this->assertSame([$own->id], $page->viewData('sales')->modelKeys());
+        $this->assertArrayHasKey('gcash', $page->viewData('archivedPaymentFilters'));
+        $this->get('/receipts?tab=archive&payment=gcash')->assertForbidden();
+        $this->get('/receipts?payment=gcash&q='.$foreign->receipt_no)->assertOk()->assertSee($foreign->receipt_no);
+    }
+}

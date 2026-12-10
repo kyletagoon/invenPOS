@@ -9,16 +9,18 @@ use App\Support\ReceiptPayment;
 use App\Support\ReportPeriod;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ReceiptController extends Controller
 {
     public function index(Request $request): View
     {
+        [$paymentFilters, $archivedPaymentFilters] = ReceiptPayment::filterOptions();
         $request->validate([
             'q' => ['nullable', 'string', 'max:50'],
             'tab' => ['nullable', 'in:current,archive'],
-            'payment' => ['nullable', 'in:all,cash,gcash,mixed'],
+            'payment' => ['nullable', Rule::in(array_keys($paymentFilters + $archivedPaymentFilters))],
             'period' => ['nullable', 'string'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
@@ -81,6 +83,8 @@ class ReceiptController extends Controller
         $exchangeIds = Exchange::whereIn('sale_id', $sales->pluck('id'))->pluck('sale_id')->all();
 
         return view('receipts.index', [
+            'paymentFilters' => $paymentFilters,
+            'archivedPaymentFilters' => $archivedPaymentFilters,
             'archived' => $archived,
             'period' => $period,
             'sales' => $sales,
