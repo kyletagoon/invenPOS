@@ -1,19 +1,31 @@
 @extends('layouts.bootstrap')
 @section('title', 'Exchange')
 @section('content')
-<h2>Exchange</h2>
-<p class="text-muted">Exchange for the same or a higher total value. Credit is based on what was originally paid after discounts. Current replacement prices apply; pay any difference. No refunds or unused credit.</p>
+<link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
+<div class="sc-exchange-page">
+<div class="sc-exchange-heading">
+    <div><h2 class="mb-1">Exchange</h2>
+    <details class="sc-exchange-rules"><summary>Exchange policy</summary><p class="text-muted mb-0">Exchange for the same or a higher total value. Credit is based on what was originally paid after discounts. Current replacement prices apply; pay any difference. No refunds or unused credit.</p></details></div>
+    <nav class="nav nav-pills gap-2" role="tablist" aria-label="Exchange views">
+        <button class="btn btn-dark active" id="exchangeWorkTab" data-bs-toggle="tab" data-bs-target="#exchangeWorkPane" type="button" role="tab" aria-controls="exchangeWorkPane" aria-selected="true">New exchange</button>
+        <button class="btn btn-outline-secondary" id="exchangeHistoryTab" data-bs-toggle="tab" data-bs-target="#exchangeHistoryPane" type="button" role="tab" aria-controls="exchangeHistoryPane" aria-selected="false">Recent exchanges</button>
+    </nav>
+</div>
+<div class="tab-content sc-exchange-tabs">
+<section class="tab-pane show active sc-exchange-workspace" id="exchangeWorkPane" role="tabpanel" aria-labelledby="exchangeWorkTab" tabindex="0">
+<div class="sc-exchange-messages">
 @if($errors->any())
 <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
 @endif
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
+</div>
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
     <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. e1 or E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
-<p id="receiptLookupHelp" class="small text-muted mb-4">Use C1 for cash, E1 for e-wallet, or M1 for split payment. Uppercase, lowercase, and an optional dash all work (e1, E1, e-1, E-1). Use the number on the receipt; full receipt numbers and QR scans also work.</p>
+<p id="receiptLookupHelp" class="small text-muted sc-exchange-lookup-help">Use C1, E1 or M1. Full receipt numbers and QR scans also work; codes ignore case and optional dashes.</p>
 @if($receiptMatches && $receiptMatches->total() > 1)
     <section class="card mb-4" aria-labelledby="receiptMatchesTitle">
         <div class="card-body">
@@ -45,33 +57,36 @@
     </section>
 @endif
 @if($sale)
-<link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm" data-review="exchange" data-review-title="Confirm exchange?" data-review-message="Review the amounts before completing this exchange. Inventory and transaction records will be updated." data-review-ok="Confirm exchange">
     @csrf
     <input type="hidden" name="client_uuid" value="{{ old('client_uuid', (string) \Illuminate\Support\Str::uuid()) }}">
     <input type="hidden" name="original_sale_id" value="{{ $sale->id }}">
-    <div class="alert alert-info"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<br>Select items being returned, then choose a replacement basket. Replacement quantities may differ; its total must cover the return credit.</div>
-    <div class="row g-3">
-        <div class="col-lg-7">
-            <div class="card mb-3"><div class="card-body">
+    <div class="alert alert-info sc-exchange-receipt"><strong>{{ $sale->receipt_no }}</strong> · {{ $sale->created_at->format('M d, Y h:i A') }}<span class="sc-exchange-receipt-help">Select returned items, then replacements worth at least the return credit.</span></div>
+    <div class="sc-exchange-columns">
+        <div class="sc-exchange-products">
+            <div class="card"><div class="card-body">
                 <h5>Choose replacement items</h5>
                 <div id="replacementContext" class="small text-muted mb-3" role="status"></div>
+                <div class="sc-exchange-product-filters">
                 <div class="input-group mb-2">
                     <input id="replacementSearch" class="form-control" placeholder="Search items by name or SKU" aria-label="Search replacement items" autocomplete="off">
                     <button type="button" id="scanReplacement" class="btn btn-dark d-inline-flex align-items-center gap-2" aria-label="Scan replacement QR code" title="Scan replacement QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
                 </div>
                 <label class="visually-hidden" for="replacementCategory">Replacement category</label>
                 <select id="replacementCategory" class="form-select mb-2"><option value="">All categories</option></select>
+                </div>
                 <div id="replacementNote" class="small mb-2" role="status" aria-live="polite"></div>
                 <div id="replacementCount" class="small text-muted mb-2"></div>
-                <div class="exchange-grid-scroll">
+                <div class="exchange-grid-scroll" tabindex="0" role="region" aria-label="Replacement products">
                     <div id="replacementGrid" class="row g-2"></div>
                     <div id="replacementEmpty" class="text-muted p-3 d-none">No items match your search.</div>
                     <button id="moreReplacements" type="button" class="btn btn-outline-dark btn-sm w-100 mt-3 d-none">Show more items</button>
                 </div>
             </div></div>
         </div>
-        <div class="col-lg-5">
+        <div class="card sc-exchange-selection">
+            <div class="sc-exchange-selection-heading"><h5 class="mb-0">Items &amp; payment</h5></div>
+            <div class="sc-exchange-selection-scroll" tabindex="0" role="region" aria-label="Returned items, replacement basket and payment">
             <h5>Items being returned</h5>
             <div class="form-check mb-1">
                 <input id="exchangeAll" class="form-check-input" type="checkbox">
@@ -118,12 +133,7 @@
             </div></div>
             <label class="form-label" for="reason">Reason (optional)</label>
             <input class="form-control mb-3" id="reason" name="reason" maxlength="255" value="{{ old('reason') }}">
-            <div class="card mb-3"><div class="card-body">
-                <h5>Review exchange</h5><ul id="exchangeReview" class="small ps-3"></ul>
-                <div id="exchangeStatus" role="status" class="mb-3"></div>
-                <div class="d-flex justify-content-between mb-2"><span>Return credit</span><strong id="returnCredit">₱0.00</strong></div>
-                <div class="d-flex justify-content-between mb-2"><span>Replacement value</span><strong id="replacementValue">₱0.00</strong></div>
-                <div class="d-flex justify-content-between border-top pt-2 mb-3"><span>Additional payment</span><strong id="topUpAmount">₱0.00</strong></div>
+            <details class="sc-exchange-item-review mb-3"><summary>Review selected items</summary><ul id="exchangeReview" class="small ps-3 mt-2"></ul></details>
                 <div id="exchangePayment" class="border rounded p-3 mb-3 d-none">
                     <label for="exchangePaymentMethod" class="form-label small">Top-up payment method</label>
                     <select id="exchangePaymentMethod" name="payment[method]" class="form-select mb-2">
@@ -162,11 +172,26 @@
                     <div class="d-flex justify-content-between small"><span>Cash change</span><strong id="exchangeChange">₱0.00</strong></div>
                     <div id="exchangePaymentError" class="small text-danger mt-2" role="status"></div>
                 </div>
-                <button class="btn btn-danger" id="submitBtn" disabled>Complete exchange</button>
-                <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary">Cancel</a>
-            </div></div>
+            </div>
         </div>
     </div>
+    <section class="card sc-exchange-review" aria-label="Review exchange">
+        <div class="card-body">
+            <div id="exchangeStatus" role="status" class="sc-exchange-status"></div>
+            <div class="sc-exchange-review-row">
+                <div class="sc-exchange-totals">
+                    <div><span>Return credit</span><strong id="returnCredit">₱0.00</strong></div>
+                    <div><span>Replacement value</span><strong id="replacementValue">₱0.00</strong></div>
+                    <div class="sc-exchange-topup"><span>Additional payment</span><strong id="topUpAmount">₱0.00</strong></div>
+                </div>
+                <div class="sc-exchange-actions">
+                    <button type="button" class="btn btn-outline-secondary sc-exchange-payment-link" aria-controls="exchangePayment">Enter top-up</button>
+                    <button class="btn btn-danger" id="submitBtn" disabled>Complete exchange</button>
+                    <a href="{{ route('exchange.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </section>
     <template id="replacementRowTemplate">
         <div class="replacement-row border rounded p-2 mb-2">
             <input type="hidden" class="replacement-product" data-field="product_id">
@@ -187,12 +212,17 @@
 <script type="application/json" id="exchangeGridData">@json($exchangeGridData)</script>
 @vite('resources/js/exchange-grid.js')
 @endif
-<h5 class="mt-4">Recent exchanges</h5>
+</section>
+<section class="tab-pane sc-exchange-history" id="exchangeHistoryPane" role="tabpanel" aria-labelledby="exchangeHistoryTab" tabindex="0">
+<h5 class="mb-3">Recent exchanges</h5>
 <div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Top-up</th><th>Actions</th></tr></thead><tbody>
 @forelse($recent as $exchange)
 <tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td>₱{{ number_format($exchange->top_up_amount, 2) }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" data-action="print-silently" data-url="{{ route('exchange.memo', $exchange) }}">Print memo</button></td></tr>
 @empty<tr><td colspan="6">No exchanges yet.</td></tr>@endforelse
 </tbody></table></div>
+</section>
+</div>
+</div>
 @php
 $frontend_exchange = [
     'memoUrl' => session('print_memo_url')
@@ -200,4 +230,5 @@ $frontend_exchange = [
 @endphp
 <script type="application/json">@json($frontend_exchange)</script>
 <script src="{{ asset('js/frontend/exchange.js') }}"></script>
+<script src="{{ asset('js/frontend/exchange-workspace.js') }}"></script>
 @endsection
