@@ -74,7 +74,8 @@ class NavigationLabelsTest extends TestCase
         foreach ($links as $url => $label) {
             $page = $this->get($url)->assertOk();
             $document = $this->xpath($page->getContent());
-            $this->assertSame($label, $this->text($document, '//div[@class="sc-topbar-title"]'), $url);
+            // The shared topbar identifies the store; page-specific labels live in the title and main heading.
+            $this->assertSame('style scout ph · invenpos', $this->text($document, '//header//div[@class="sc-eyebrow"]'), $url);
             $this->assertSame($label.' - invenpos', $this->text($document, '//title'), $url);
             if ($url !== route('dashboard')) {
                 $this->assertSame($label, $this->text($document, '(//main//h2)[1]'), $url);
