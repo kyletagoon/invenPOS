@@ -13,7 +13,7 @@
 @if(!$admin)
 <div class="card mb-3"><div class="card-body">
     <h5>Request expense</h5>
-    <form method="POST" action="{{ route('expense-requests.store') }}" class="row g-3">
+    <form method="POST" action="{{ route('expense-requests.store') }}" class="row g-3" data-unsaved="expense request">
         @csrf
         <input type="hidden" name="request_id" value="{{ old('request_id', $requestId) }}">
         <div class="col-md-3"><label for="category" class="form-label">Category</label>
@@ -31,7 +31,7 @@
     </form>
 </div></div>
 @endif
-<div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+<div class="card"><div class="table-responsive" tabindex="0" role="region" aria-label="Expense requests and approvals"><table class="table align-middle mb-0">
 <thead><tr><th>Date</th>@if($admin)<th>Requested by</th>@endif<th>Reason / Remarks</th><th>Amount</th><th>Status</th><th>Review</th></tr></thead>
 <tbody>
 @forelse($requests as $row)

@@ -23,28 +23,28 @@
         @csrf
         <div class="row g-2 mb-3">
             <div class="col-md-5">
-                <label class="form-label small mb-1">Event name</label>
-                <input type="text" name="name" value="{{ old('name') }}" maxlength="60" class="form-control" placeholder="Example: Anniversary sale" required>
+                <label for="field-events-index-name-1" class="form-label small mb-1">Event name</label>
+                <input id="field-events-index-name-1" type="text" name="name" value="{{ old('name') }}" maxlength="60" class="form-control" placeholder="Example: Anniversary sale" required>
             </div>
             <div class="col-md-3">
-                <label class="form-label small mb-1">What happens</label>
+                <label for="priceType" class="form-label small mb-1">What happens</label>
                 <select name="price_type" id="priceType" class="form-select">
                     <option value="fixed_price" @selected(old('price_type') === 'fixed_price')>Set the price of each item</option>
                     <option value="percent_off" @selected(old('price_type') === 'percent_off')>Percent off</option>
                 </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label small mb-1" id="valueLabel">Price of each item</label>
+                <label for="field-events-index-value-2" class="form-label small mb-1" id="valueLabel">Price of each item</label>
                 <div class="input-group">
                     <span class="input-group-text" id="valuePre">₱</span>
-                    <input type="number" name="value" step="0.01" min="0.01" value="{{ old('value') }}" class="form-control" required>
+                    <input id="field-events-index-value-2" type="number" name="value" step="0.01" min="0.01" value="{{ old('value') }}" class="form-control" required>
                     <span class="input-group-text d-none" id="valueSuf">%</span>
                 </div>
             </div>
         </div>
 
         <div class="mb-3">
-            <label class="form-label small mb-1 d-block">Which items</label>
+            <label for="scAll" class="form-label small mb-1 d-block">Which items</label>
             <div class="btn-group flex-wrap" role="group">
                 <input type="radio" class="btn-check" name="scope" id="scAll" value="all" @checked(old('scope', 'all') === 'all')>
                 <label class="btn btn-outline-dark" for="scAll">All items</label>
@@ -95,12 +95,12 @@
 
         <div class="row g-2 align-items-end">
             <div class="col-6 col-md-3">
-                <label class="form-label small mb-1">Starts (optional)</label>
-                <input type="date" name="starts_on" value="{{ old('starts_on') }}" class="form-control">
+                <label for="field-events-index-starts_on-3" class="form-label small mb-1">Starts (optional)</label>
+                <input id="field-events-index-starts_on-3" type="date" name="starts_on" value="{{ old('starts_on') }}" class="form-control">
             </div>
             <div class="col-6 col-md-3">
-                <label class="form-label small mb-1">Ends (optional)</label>
-                <input type="date" name="ends_on" value="{{ old('ends_on') }}" class="form-control">
+                <label for="field-events-index-ends_on-4" class="form-label small mb-1">Ends (optional)</label>
+                <input id="field-events-index-ends_on-4" type="date" name="ends_on" value="{{ old('ends_on') }}" class="form-control">
             </div>
             <div class="col-md-3"><button class="btn btn-dark w-100">Save event</button></div>
         </div>

@@ -125,3 +125,6 @@
     #payModal #proceed { flex: 1; min-width: 0; }
     #payModal #payClear { min-width: 100px; }
 }
+
+.sc-pos-catalog-nav, #savedReceipt { flex-shrink: 0; }
+.sc-pos-catalog-nav .btn, #retryReceipt, #openReceipt { min-height: 44px; }

@@ -87,6 +87,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
     Route::get('/payment-evidence/{paymentEvidence}', [PaymentEvidenceController::class, 'show'])->name('payment-evidence.show');
 
     Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+    Route::get('/pos/catalog', [PosController::class, 'catalog'])->name('pos.catalog');
     Route::get('/pos/products', [PosController::class, 'search'])->name('pos.search');
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
     Route::post('/pos/void/{sale}', [PosController::class, 'void'])->name('pos.void');

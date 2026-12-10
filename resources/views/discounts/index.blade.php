@@ -22,21 +22,21 @@
     <form data-unsaved="discount shortcut" method="POST" action="{{ route('discounts.store') }}" class="row g-2 align-items-end">
         @csrf
         <div class="col-md-5">
-            <label class="form-label small mb-1">Name</label>
-            <input type="text" name="name" value="{{ old('name') }}" maxlength="60" class="form-control @error('name') is-invalid @enderror"
+            <label for="field-discounts-index-name-1" class="form-label small mb-1">Name</label>
+            <input id="field-discounts-index-name-1" type="text" name="name" value="{{ old('name') }}" maxlength="60" class="form-control @error('name') is-invalid @enderror"
                    placeholder="Example: 3 for 100, Jeans sale, Senior" required>
             @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-6 col-md-3">
-            <label class="form-label small mb-1">Type</label>
-            <select name="type" class="form-select">
+            <label for="field-discounts-index-type-2" class="form-label small mb-1">Type</label>
+            <select id="field-discounts-index-type-2" name="type" class="form-select">
                 <option value="fixed" @selected(old('type') === 'fixed')>Fixed (₱ off)</option>
                 <option value="percent" @selected(old('type') === 'percent')>Percentage (% off)</option>
             </select>
         </div>
         <div class="col-6 col-md-2">
-            <label class="form-label small mb-1">Value</label>
-            <input type="number" name="value" step="0.01" min="0.01" value="{{ old('value') }}" class="form-control @error('value') is-invalid @enderror" required>
+            <label for="field-discounts-index-value-3" class="form-label small mb-1">Value</label>
+            <input id="field-discounts-index-value-3" type="number" name="value" step="0.01" min="0.01" value="{{ old('value') }}" class="form-control @error('value') is-invalid @enderror" required>
             @error('value')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
         <div class="col-md-2"><button class="btn btn-dark w-100">Add</button></div>

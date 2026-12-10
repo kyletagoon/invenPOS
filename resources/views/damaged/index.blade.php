@@ -34,7 +34,7 @@
         
         <!-- EXISTING PRODUCT -->
         <div class="col-md-4" id="existingProductWrapper">
-            <label class="form-label small mb-1 fw-semibold">Product</label>
+            <label for="productSelect" class="form-label small mb-1 fw-semibold">Product</label>
             <div class="input-group">
                 <select name="product_id" id="productSelect" class="form-select @error('product_id') is-invalid @enderror">
                     <option value="">Choose a product...</option>
@@ -53,7 +53,7 @@
 
         <!-- NEW PRODUCT INPUTS (Name & Category) -->
         <div class="col-md-4 d-none" id="newProductWrapper">
-            <label class="form-label small mb-1 fw-semibold">New Product Name</label>
+            <label for="newProductInput" class="form-label small mb-1 fw-semibold">New Product Name</label>
             <input type="text" name="new_product_name" id="newProductInput" class="form-control @error('new_product_name') is-invalid @enderror" placeholder="Type name here...">
             @error('new_product_name') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
@@ -69,23 +69,23 @@
         </div>
         
         <div class="col-md-2">
-            <label class="form-label small mb-1 fw-semibold">Quantity</label>
-            <input type="number" name="quantity" min="1" value="{{ old('quantity') }}"
+            <label for="field-damaged-index-quantity-1" class="form-label small mb-1 fw-semibold">Quantity</label>
+            <input id="field-damaged-index-quantity-1" type="number" name="quantity" min="1" value="{{ old('quantity') }}"
                    class="form-control @error('quantity') is-invalid @enderror" required>
             <div id="stockIndicator" class="form-text mt-1 text-primary fw-bold view-display-none" ></div>
             @error('quantity') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
         
         <div class="col-md-3">
-            <label class="form-label small mb-1 fw-semibold">Date</label>
-            <input type="date" name="received_date" value="{{ old('received_date', now()->toDateString()) }}"
+            <label for="field-damaged-index-received_date-2" class="form-label small mb-1 fw-semibold">Date</label>
+            <input id="field-damaged-index-received_date-2" type="date" name="received_date" value="{{ old('received_date', now()->toDateString()) }}"
                    max="{{ now()->toDateString() }}"
                    class="form-control @error('received_date') is-invalid @enderror" required>
             @error('received_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
         </div>
 
         <div class="col-md-3">
-            <label class="form-label small mb-1 fw-semibold">Reason</label>
+            <label for="reasonSelect" class="form-label small mb-1 fw-semibold">Reason</label>
             <select name="reason" id="reasonSelect" class="form-select" data-change="damage-reason">
                 <!-- Added classes to filter via JS later -->
                 <option value="Defective on Arrival" class="reason-new" {{ old('reason') == 'Defective on Arrival' ? 'selected' : '' }}>Defective on Arrival</option>
@@ -99,12 +99,12 @@
         </div>
 
         <div class="col-md-4 d-none" id="customReasonWrapper">
-            <label class="form-label small mb-1 fw-semibold">Please specify</label>
+            <label for="customReasonInput" class="form-label small mb-1 fw-semibold">Please specify</label>
             <input type="text" name="custom_reason" id="customReasonInput" value="{{ old('custom_reason') }}" class="form-control" placeholder="Type custom reason here...">
         </div>
 
         <div class="col-md-4" id="stockActionWrapper">
-            <label class="form-label small mb-1 fw-semibold">Stock Action</label>
+            <label for="stockActionSelect" class="form-label small mb-1 fw-semibold">Stock Action</label>
             <select name="stock_action" id="stockActionSelect" class="form-select @error('stock_action') is-invalid @enderror" required>
                 <option value="deduct" class="action-existing" {{ old('stock_action') == 'deduct' ? 'selected' : '' }}>Deduct from stock</option>
                 <option value="log_only" class="action-new" {{ old('stock_action') == 'log_only' ? 'selected' : '' }}>Log as defect only</option>
@@ -113,8 +113,8 @@
         </div>
 
         <div class="col-md-4">
-            <label class="form-label small mb-1 fw-semibold">Notes (Optional)</label>
-            <input name="notes" maxlength="200" value="{{ old('notes') }}" class="form-control" placeholder="e.g. found in storage room">
+            <label for="field-damaged-index-notes-3" class="form-label small mb-1 fw-semibold">Notes (Optional)</label>
+            <input id="field-damaged-index-notes-3" name="notes" maxlength="200" value="{{ old('notes') }}" class="form-control" placeholder="e.g. found in storage room">
         </div>
 
         <div class="col-12 mt-3">

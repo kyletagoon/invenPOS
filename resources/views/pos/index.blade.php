@@ -65,6 +65,7 @@
                 <div class="input-group input-group-lg mb-2">
                     <input
                         id="search"
+                        maxlength="100"
                         aria-label="Search products by name or SKU"
                         class="form-control"
                         autofocus
@@ -91,6 +92,13 @@
 
                 <div id="chips" class="d-flex flex-wrap gap-2 mb-3"></div>
                 <div id="grid" class="row g-3 sc-pos-grid"></div>
+                <nav class="sc-pos-catalog-nav d-flex align-items-center justify-content-between gap-2 mt-2" aria-label="Product pages">
+                    <small id="catalogStatus" role="status" aria-live="polite"></small>
+                    <div class="d-flex gap-2">
+                        <button type="button" id="catalogPrevious" class="btn btn-sm btn-outline-secondary" disabled>Previous</button>
+                        <button type="button" id="catalogNext" class="btn btn-sm btn-outline-secondary" @disabled(!$hasMoreProducts)>Next</button>
+                    </div>
+                </nav>
             </div>
         </div>
     </div>
@@ -118,6 +126,13 @@
                     >New sale</button>
                 </div>
 
+                <div id="savedReceipt" class="alert alert-success py-2 mb-2 small" hidden>
+                    <div id="savedReceiptStatus" role="status" aria-live="polite"></div>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button type="button" id="retryReceipt" class="btn btn-sm btn-outline-secondary">Print receipt</button>
+                        <a id="openReceipt" class="btn btn-sm btn-outline-secondary" target="_blank" rel="noopener">Open saved receipt</a>
+                    </div>
+                </div>
                 <div
                     id="cart"
                     role="region"
@@ -552,6 +567,8 @@
         'canCustomDiscount' => $canCustomDiscount,
         'csrf' => csrf_token(),
         'checkoutUrl' => route('pos.checkout'),
+        'catalogUrl' => route('pos.catalog'),
+        'hasMoreProducts' => $hasMoreProducts,
         'products' => $products,
         'eventPrices' => $eventPrices,
         'categories' => $categories,

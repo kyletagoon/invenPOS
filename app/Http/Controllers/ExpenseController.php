@@ -37,7 +37,7 @@ class ExpenseController extends Controller
         return view('expenses.index', [
             'from'       => $from,
             'to'         => $to,
-            'expenses'   => Expense::with('user', 'beneficiary')->whereBetween('expense_date', $range)
+            'expenses'   => Expense::with('user', 'beneficiary', 'expenseRequest.reviewer')->whereBetween('expense_date', $range)
                                 ->orderByDesc('expense_date')->orderByDesc('id')->paginate(15)->withQueryString(),
             'total'      => (float) Expense::active()->whereBetween('expense_date', $range)->sum('amount'),
             'today'      => (float) Expense::active()->where('expense_date', now()->toDateString())->sum('amount'),

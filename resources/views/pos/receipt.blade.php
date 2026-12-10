@@ -22,7 +22,7 @@
     $subtotalShown = $isExchange ? round((float) $sale->subtotal + $credit, 2) : (float) $sale->subtotal;
 @endphp
 
-<div class="receipt" style="--receipt-width: {{ $width }}mm">
+<div class="receipt" data-receipt-number="{{ $sale->receipt_no }}" style="--receipt-width: {{ $width }}mm">
     <div class="center">
         <strong  class="view-font-size-14px">{{ config('store.name') }}</strong><br>
         {{ config('store.address') }}<br>

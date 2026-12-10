@@ -41,8 +41,8 @@
     <form method="GET" class="d-flex gap-2 flex-wrap align-items-end">
         @if ($isAdmin)
             <div>
-                <label class="form-label small mb-1 text-muted">Employee</label>
-                <select name="user_id" class="form-select" data-change="submit">
+                <label for="field-activity-index-user_id-1" class="form-label small mb-1 text-muted">Employee</label>
+                <select id="field-activity-index-user_id-1" name="user_id" class="form-select" data-change="submit">
                     <option value="all" @selected(!$person)>All Employees</option>
                     @foreach ($people as $p)
                         <option value="{{ $p->id }}" @selected($person && $person->id === $p->id)>{{ $p->name }}</option>
@@ -52,8 +52,8 @@
         @endif
         
         <div>
-            <label class="form-label small mb-1 text-muted">Time Period</label>
-            <select name="period" class="form-select" data-change="submit">
+            <label for="field-activity-index-period-2" class="form-label small mb-1 text-muted">Time Period</label>
+            <select id="field-activity-index-period-2" name="period" class="form-select" data-change="submit">
                 @foreach ($periods as $key => $label)
                     <option value="{{ $key }}" @selected($period === $key)>{{ $label }}</option>
                 @endforeach

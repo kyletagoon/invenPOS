@@ -15,8 +15,8 @@
 <form method="GET" class="row g-2 align-items-end mb-3">
     <!-- Quick Select -->
     <div class="col-auto">
-        <label class="form-label small mb-1 text-muted">Quick Select</label>
-        <select name="period" class="form-select" data-change="report-period">
+        <label for="field-reports-index-period-1" class="form-label small mb-1 text-muted">Quick Select</label>
+        <select id="field-reports-index-period-1" name="period" class="form-select" data-change="report-period">
             
             <!-- Dynamically show Custom Date if active -->
             @if($period === 'custom')
@@ -36,13 +36,13 @@
     
     <!-- From Date -->
     <div class="col-auto">
-        <label class="form-label small mb-1 text-muted">From</label>
+        <label for="fromDate" class="form-label small mb-1 text-muted">From</label>
         <input type="date" name="from" id="fromDate" class="form-control" value="{{ $period === 'all_time' ? '' : $from->format('Y-m-d') }}">
     </div>
     
     <!-- To Date -->
     <div class="col-auto">
-        <label class="form-label small mb-1 text-muted">To</label>
+        <label for="toDate" class="form-label small mb-1 text-muted">To</label>
         <input type="date" name="to" id="toDate" class="form-control" value="{{ $period === 'all_time' ? '' : $to->format('Y-m-d') }}">
     </div>
     

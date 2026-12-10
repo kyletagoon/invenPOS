@@ -100,8 +100,8 @@
         </div>
         @if ($isAdmin)
             <div class="col-md-4">
-                <label class="form-label small mb-1 text-muted">Cashier</label>
-                <select name="user_id" class="form-select">
+                <label for="field-receipts-index-user_id-1" class="form-label small mb-1 text-muted">Cashier</label>
+                <select id="field-receipts-index-user_id-1" name="user_id" class="form-select">
                     <option value="">All cashiers</option>
                     @foreach ($people as $p)
                         <option value="{{ $p->id }}" @selected(request('user_id') == $p->id)>{{ $p->name }}</option>
@@ -112,8 +112,8 @@
         
         @unless ($isAdmin)
         <div class="col-md-4">
-            <label class="form-label small mb-1 text-muted">Status</label>
-            <select name="status" class="form-select">
+            <label for="field-receipts-index-status-2" class="form-label small mb-1 text-muted">Status</label>
+            <select id="field-receipts-index-status-2" name="status" class="form-select">
                 <option value="">All statuses</option>
                 <option value="completed" @selected(request('status') === 'completed')>Completed</option>
                 <option value="voided" @selected(request('status') === 'voided')>Voided</option>
@@ -209,8 +209,8 @@
                     Use this Void button <em>only</em> if the cashier made a mistake (e.g., double punching).
                 </div>
                 
-                <label class="form-label fw-bold">Reason for voiding</label>
-                <input type="text" name="void_reason" class="form-control" placeholder="e.g. Double punch, system glitch" required>
+                <label for="field-receipts-index-void_reason-3" class="form-label fw-bold">Reason for voiding</label>
+                <input id="field-receipts-index-void_reason-3" type="text" name="void_reason" class="form-control" placeholder="e.g. Double punch, system glitch" required>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

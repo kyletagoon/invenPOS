@@ -2,7 +2,7 @@ const frontend_pos = JSON.parse(document.currentScript.previousElementSibling.te
 
 const CSRF = frontend_pos.csrf;
 const CHECKOUT_URL = frontend_pos.checkoutUrl;
-const PRODUCTS = frontend_pos.products;
+let PRODUCTS = frontend_pos.products;
 const EVENT_PRICES = frontend_pos.eventPrices;
 PRODUCTS.forEach(p => {
   const e = EVENT_PRICES[p.id];
@@ -86,7 +86,7 @@ function renderChips() {
   el('chips').innerHTML = chip(null, 'All') + CATEGORIES.map(c => chip(c.id, c.category_name)).join('');
 }
 
-function setCat(id) { activeCat = id; renderChips(); renderGrid(); }
+function setCat(id) { activeCat = id; renderChips(); loadCatalog(1); }
 
 function renderGrid() {
   const list = filtered();
@@ -107,12 +107,15 @@ function renderGrid() {
     </div>`).join('') : '<p class="text-muted">No products found.</p>';
 }
 
-function addById(id) {
-  const p = PRODUCTS.find(x => x.id === id);
+function addById(id) { addProduct(PRODUCTS.find(x => x.id === id)); }
+
+function addProduct(p) {
   if (!p) return;
+  const id = p.id;
   if (p.p_quantity < 1) { appAlert(p.p_name + ' is out of stock.', 'Out of stock'); return; }
   const found = cart.find(l => l.id === id);
   if (found) {
+      if (found.qty >= p.p_quantity) { showScanNote('Maximum available stock reached for ' + p.p_name + '.', false); return; }
       found.qty = Math.min(found.qty + 1, p.p_quantity);
   } else {
     cart.push({
@@ -128,6 +131,7 @@ function setQty(i, val) {
     let v = parseInt(val) || 1;
     let l = cart[i];
     l.qty = Math.min(l.stock, Math.max(1, v));
+    if (v > l.stock) showScanNote('Only ' + l.stock + ' of ' + l.name + ' available.', false);
     renderCart();
 }
 
@@ -155,8 +159,8 @@ function renderCart() {
         <!-- CLEAN QTY CONTROLS -->
         <div class="input-group input-group-sm" style="width: 110px;">
             <button class="btn btn-outline-secondary px-2" aria-label="Decrease quantity of ${esc(l.name)}" onclick="changeQty(${i},-1)">−</button>
-            <input type="number" class="form-control qty-input p-1" value="${l.qty}" min="1" max="${l.stock}" onfocus="this.dataset.previous = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.previous" onchange="setQty(${i}, this.value)" aria-label="Quantity">
-            <button class="btn btn-outline-secondary px-2" aria-label="Increase quantity of ${esc(l.name)}" onclick="changeQty(${i},1)">+</button>
+            <input type="number" class="form-control qty-input p-1" value="${l.qty}" min="1" max="${l.stock}" onfocus="this.dataset.previous = this.value; this.value = ''" onblur="if (!this.value) this.value = this.dataset.previous" onchange="setQty(${i}, this.value)" aria-label="Quantity of ${esc(l.name)}" aria-describedby="stockLimit${i}">
+            <button class="btn btn-outline-secondary px-2" aria-label="Increase quantity of ${esc(l.name)}" onclick="changeQty(${i},1)" ${l.qty >= l.stock ? 'disabled title="Maximum available stock reached"' : ''}>+</button>
         </div>
 
         <div class="d-flex gap-1">
@@ -164,6 +168,7 @@ function renderCart() {
             <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" onclick="removeItem(${i})">Remove item</button>
         </div>
       </div>
+      <div id="stockLimit${i}" class="small text-muted mt-1">${l.qty >= l.stock ? 'Maximum available stock reached (' + l.stock + ').' : ''}</div>
       ${d > 0 ? `
       <div class="disc-bar rounded px-2 py-1 mt-2 small d-flex justify-content-between align-items-center">
         <span><strong>Discount −₱${d.toFixed(2)} each</strong>${how} · saves ₱${(d * l.qty).toFixed(2)}</span>
@@ -531,8 +536,9 @@ el('proceed').addEventListener('click', async () => {
         renderGrid();
         checkoutPending = false;
         bootstrap.Modal.getOrCreateInstance(el('payModal')).hide();
-        printSilently(data.receipt_url);
-        appAlert('Sale complete! Receipt is printing.', 'Success');
+        lastReceipt = {url: data.receipt_url, number: data.receipt_no};
+        el('openReceipt').href = lastReceipt.url;
+        openSavedReceipt();
     } else {
         payFail(data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Error saving sale.'));
     }
@@ -545,33 +551,120 @@ el('proceed').addEventListener('click', async () => {
   el('proceed').textContent = proceedLabel;
 });
 
-function printSilently(url) {
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'absolute';
-    iframe.style.width = '0px';
-    iframe.style.height = '0px';
-    iframe.style.border = 'none';
-    iframe.src = url;
+let lastReceipt = null;
+let receiptPrinting = false;
+
+async function openSavedReceipt() {
+  if (!lastReceipt || receiptPrinting) return;
+  receiptPrinting = true;
+  const receipt = lastReceipt;
+  el('savedReceipt').hidden = false;
+  el('savedReceipt').className = 'alert alert-success py-2 mb-2 small';
+  el('savedReceiptStatus').textContent = 'Sale ' + receipt.number + ' saved. Opening receipt…';
+  el('retryReceipt').disabled = true;
+  let iframe;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(receipt.url, {headers: {Accept: 'text/html'}, signal: controller.signal});
+    if (!response.ok) throw new Error('Receipt unavailable');
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const paper = doc.querySelector('.receipt[data-receipt-number]');
+    if (!paper || paper.dataset.receiptNumber !== receipt.number) throw new Error('Receipt unavailable');
+    iframe = document.createElement('iframe');
+    iframe.title = 'Saved sale receipt for printing';
+    Object.assign(iframe.style, {position: 'fixed', width: '1px', height: '1px', border: '0', left: '-10000px'});
+    // Print only the saved receipt, without starting another copy of the application.
+    const loaded = new Promise((resolve, reject) => {
+      const loadTimeout = setTimeout(() => reject(new Error('Receipt load timed out')), 15000);
+      iframe.onload = () => { clearTimeout(loadTimeout); resolve(); };
+      iframe.onerror = () => { clearTimeout(loadTimeout); reject(new Error('Receipt unavailable')); };
+    });
+    iframe.srcdoc = '<!doctype html><html><head><meta charset="utf-8">' +
+      [...doc.querySelectorAll('link[rel="stylesheet"], style')].map(node => node.outerHTML).join('') +
+      '</head><body>' + paper.outerHTML + '</body></html>';
     document.body.appendChild(iframe);
-    iframe.onload = function() {
-        setTimeout(() => {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-            setTimeout(() => document.body.removeChild(iframe), 2000);
-        }, 300);
-    };
+    await loaded;
+    await Promise.race([iframe.contentDocument.fonts.ready, new Promise(resolve => setTimeout(resolve, 3000))]);
+    iframe.contentWindow.focus();
+    iframe.contentWindow.print();
+    el('savedReceiptStatus').textContent = 'Sale ' + receipt.number + ' saved. Receipt opened for printing. If needed, print it again below.';
+    iframe.contentWindow.addEventListener('afterprint', () => iframe.remove(), {once: true});
+    setTimeout(() => iframe.remove(), 60000);
+  } catch (error) {
+    iframe?.remove();
+    el('savedReceipt').className = 'alert alert-warning py-2 mb-2 small';
+    el('savedReceiptStatus').textContent = 'Sale ' + receipt.number + ' is saved, but the receipt could not be opened for printing. Retry or open the saved receipt below. Do not charge the customer again.';
+  } finally {
+    clearTimeout(timeout);
+    receiptPrinting = false;
+    el('retryReceipt').disabled = false;
+    if (lastReceipt !== receipt) openSavedReceipt();
+  }
 }
+el('retryReceipt').addEventListener('click', openSavedReceipt);
 
 let searchTimer;
-el('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderGrid, 100); });
-el('search').addEventListener('keydown', e => {
+let catalogPage = 1;
+let catalogHasMore = frontend_pos.hasMoreProducts;
+let catalogRequest = null;
+function applyEventPrices(products, prices) {
+  return products.map(product => {
+    const event = prices[product.id];
+    if (event) return {...product, regular_price: product.selling_price, selling_price: event.price, event: event.name};
+    return product;
+  });
+}
+async function fetchCatalog(term, page = 1, exact = false, signal = undefined) {
+  const url = new URL(frontend_pos.catalogUrl, location.href);
+  url.searchParams.set('q', term);
+  url.searchParams.set('page', page);
+  if (exact) url.searchParams.set('exact', '1');
+  else if (activeCat) url.searchParams.set('category_id', activeCat);
+  const response = await fetch(url, {headers: {Accept: 'application/json'}, signal});
+  if (!response.ok) throw new Error('Catalogue unavailable');
+  const data = await response.json();
+  return {...data, products: applyEventPrices(data.products, data.eventPrices)};
+}
+function catalogControls() {
+  el('catalogPrevious').disabled = catalogPage <= 1;
+  el('catalogNext').disabled = !catalogHasMore;
+  el('catalogPrevious').hidden = catalogPage <= 1 && !catalogHasMore;
+  el('catalogNext').hidden = catalogPage <= 1 && !catalogHasMore;
+  el('catalogStatus').textContent = 'Page ' + catalogPage + ' · ' + PRODUCTS.length + ' products';
+}
+async function loadCatalog(page = 1) {
+  catalogRequest?.abort();
+  const request = catalogRequest = new AbortController();
+  el('catalogStatus').textContent = 'Loading products…';
+  el('catalogPrevious').disabled = el('catalogNext').disabled = true;
+  try {
+    const data = await fetchCatalog(el('search').value.trim(), page, false, request.signal);
+    if (request !== catalogRequest) return;
+    PRODUCTS = data.products;
+    catalogPage = page; catalogHasMore = data.hasMore;
+    renderGrid(); catalogControls();
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    catalogControls();
+    el('catalogStatus').textContent = 'Could not load products. Try searching again.';
+  }
+}
+el('catalogPrevious').addEventListener('click', () => loadCatalog(catalogPage - 1));
+el('catalogNext').addEventListener('click', () => loadCatalog(catalogPage + 1));
+el('search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadCatalog(1), 250); });
+el('search').addEventListener('keydown', async e => {
   if (e.key !== 'Enter') return;
-  e.preventDefault();
-  const q = e.target.value.trim().toLowerCase();
-  if (!q) return;
-  const exactMatch = PRODUCTS.find(p => (p.barcode || '').toLowerCase() === q || (p.sku || '').toLowerCase() === q);
-  const list = exactMatch ? [exactMatch] : filtered();
-  if (list.length === 1) { addById(list[0].id); e.target.value = ''; renderGrid(); }
+  e.preventDefault(); clearTimeout(searchTimer);
+  const term = e.target.value.trim();
+  if (!term) return;
+  try {
+    let data = await fetchCatalog(term, 1, true);
+    if (!data.products.length) data = await fetchCatalog(term);
+    if (data.products.length === 1 && !data.hasMore) {
+      addProduct(data.products[0]); e.target.value = ''; loadCatalog(1);
+    } else { loadCatalog(1); }
+  } catch (error) { showScanNote('Could not search products. Please retry.', false); }
 });
 
 let scanNoteTimer = null;
@@ -583,16 +676,18 @@ function showScanNote(msg, ok) {
   scanNoteTimer = setTimeout(() => { n.textContent = ''; }, 4000);
 }
 
-function addByScan(raw) {
-  const q = String(raw).trim().toLowerCase();
-  const p = PRODUCTS.find(x => (x.barcode || '').toLowerCase() === q || (x.sku || '').toLowerCase() === q);
-  if (!p) { showScanNote('No product found for "' + raw + '".', false); }
-  else if (p.p_quantity < 1) { showScanNote(p.p_name + ' is out of stock.', false); }
-  else {
-    const inCart = cart.find(l => l.id === p.id);
-    if (inCart && inCart.qty >= p.p_quantity) { showScanNote('Only ' + p.p_quantity + ' of ' + p.p_name + ' in stock.', false); }
-    else { addById(p.id); showScanNote('Added: ' + p.p_name, true); }
-  }
+async function addByScan(raw) {
+  try {
+    const data = await fetchCatalog(String(raw).trim(), 1, true);
+    const p = data.products[0];
+    if (!p) showScanNote('No product found for "' + raw + '".', false);
+    else if (p.p_quantity < 1) showScanNote(p.p_name + ' is out of stock.', false);
+    else {
+      const inCart = cart.find(line => line.id === p.id);
+      if (inCart && inCart.qty >= p.p_quantity) showScanNote('Only ' + p.p_quantity + ' of ' + p.p_name + ' in stock.', false);
+      else { addProduct(p); showScanNote('Added: ' + p.p_name, true); }
+    }
+  } catch (error) { showScanNote('Could not look up this code. Please scan again.', false); }
   el('search').focus();
 }
 
@@ -629,4 +724,4 @@ function registerSaleWarning() {
 }
 if (window.UnsavedChanges) registerSaleWarning();
 else window.addEventListener('unsaved-ready', registerSaleWarning, {once: true});
-renderChips(); renderGrid(); renderCart();
+renderChips(); renderGrid(); renderCart(); catalogControls();

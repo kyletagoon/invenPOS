@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Expense extends Model
 {
@@ -17,7 +19,7 @@ class Expense extends Model
         'user_id', 'beneficiary_id', 'description', 'expense_category', 'amount', 'expense_date',
     ];
 
-    public function scopeActive(\Illuminate\Database\Eloquent\Builder $query): void
+    public function scopeActive(Builder $query): void
     {
         $query->whereNull('voided_at');
     }
@@ -43,6 +45,11 @@ class Expense extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function expenseRequest(): HasOne
+    {
+        return $this->hasOne(ExpenseRequest::class);
     }
 
     /** Who it was for (staff or admin). Empty means the store in general. */

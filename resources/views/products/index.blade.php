@@ -44,15 +44,15 @@
 <form method="GET" class="sc-filter-bar sc-inventory-filters mb-4">
     <input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">
     <div class="sc-inventory-search">
-        <label class="form-label small mb-1 text-muted">Search</label>
+        <label for="field-products-index-q-1" class="form-label small mb-1 text-muted">Search</label>
         <div class="input-group">
-            <input type="text" name="q" value="{{ $q }}" class="form-control" placeholder="Product name or SKU">
+            <input id="field-products-index-q-1" type="text" name="q" value="{{ $q }}" class="form-control" placeholder="Product name or SKU">
             <button type="submit" class="btn btn-dark">Search</button>
         </div>
     </div>
     <div class="sc-inventory-category">
-        <label class="form-label small mb-1 text-muted">Category</label>
-        <select name="category_id" class="form-select" data-change="submit">
+        <label for="field-products-index-category_id-2" class="form-label small mb-1 text-muted">Category</label>
+        <select id="field-products-index-category_id-2" name="category_id" class="form-select" data-change="submit">
             <option value="">All categories</option>
             @foreach ($categories as $category)
                 <option value="{{ $category->id }}" @selected($categoryId == $category->id)>{{ $category->category_name }}</option>
