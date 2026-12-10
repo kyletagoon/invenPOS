@@ -88,6 +88,26 @@ class ReceiptPayment
         };
     }
 
+    /** Readable names for the printed receipt, without reference numbers. */
+    public static function displayMethods(iterable $payments): array
+    {
+        return collect($payments)->filter(fn ($payment) => (float) data_get($payment, 'amount', 0) > 0)
+            ->unique(fn ($payment) => self::identity($payment))
+            ->map(function ($payment) {
+                $method = (string) (data_get($payment, 'method') ?? data_get($payment, 'm_payment'));
+
+                return match ($method) {
+                    'cash' => 'Cash',
+                    'gcash' => 'GCash',
+                    'maya' => 'Maya',
+                    'card' => 'Card',
+                    'bank_transfer' => 'Bank transfer',
+                    'other' => self::customName($payment) ?: 'Other',
+                    default => ucfirst(str_replace('_', ' ', $method)),
+                };
+            })->values()->all();
+    }
+
     public static function label(iterable $payments, ?float $total = null): string
     {
         $methods = self::methods($payments);

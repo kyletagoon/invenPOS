@@ -56,3 +56,5 @@
     .receipt svg { max-width: 100%; height: auto; }
 
 .receipt-number, .receipt-payment-method { overflow-wrap: anywhere; }
+
+.receipt-payment-details { font-size: .9em; font-weight: 400; overflow-wrap: anywhere; margin-top: 2px; }

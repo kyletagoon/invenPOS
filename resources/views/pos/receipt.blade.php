@@ -10,6 +10,9 @@
 
 @php
     $isCopy = request()->boolean('copy');
+    $paymentMethods = \App\Support\ReceiptPayment::displayMethods($sale->payments);
+    $paymentSummary = count($paymentMethods) > 1 ? 'Mixed'
+        : ($paymentMethods[0] ?? ((float) $sale->total === 0.0 ? 'No payment due' : 'Payment not recorded'));
     $cashPayments = $sale->payments->where('m_payment', 'cash');
     $vatRate   = (float) ($sale->vat_rate ?? 0);
     $vatAmount = (float) ($sale->vat_amount ?? 0);
@@ -31,7 +34,10 @@
     <strong class="receipt-number">Receipt: {{ $sale->receipt_no }}</strong><br>
     Date: {{ $sale->created_at->format('d/m/Y h:i:s a') }}<br>
     Cashier: {{ $sale->cashier->name ?? '-' }}<br>
-    <strong class="receipt-payment-method">Payment: {{ \App\Support\ReceiptPayment::label($sale->payments, (float) $sale->total) }}</strong>
+    <strong class="receipt-payment-method">Payment: {{ $paymentSummary }}</strong>
+    @if(count($paymentMethods) > 1)
+        <div class="receipt-payment-details">Methods: {{ implode(' + ', $paymentMethods) }}</div>
+    @endif
     @if ($sale->status === 'voided')
         <br><strong>*** VOIDED ***</strong>
     @endif
@@ -80,7 +86,7 @@
     @endif
     @foreach ($sale->payments->where('m_payment', '!=', 'cash') as $p)
         <div class="line">
-            <span>{{ ucfirst(str_replace('_', ' ', $p->m_payment)) }}:</span>
+            <span>{{ \App\Support\ReceiptPayment::displayMethods([$p])[0] ?? ucfirst(str_replace('_', ' ', $p->m_payment)) }}:</span>
             <span>₱{{ number_format($p->amount, 2) }}</span>
         </div>
         @if($p->reference_no)<div  class="view-font-size-9px-overflow-wrap-anywhere">Ref: {{ auth()->user()->hasRole('admin') ? $p->reference_no : \App\Support\PaymentReference::masked($p->reference_no) }}</div>@endif

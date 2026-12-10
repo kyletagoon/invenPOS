@@ -81,7 +81,7 @@ class ReceiptIdentityTest extends TestCase
         $this->assertSame('R-20261208-C-0001', $sale->receipt_no);
         $this->assertSame($sale->id, $service->checkout($user, $cart)->id);
         $this->assertEquals(1, DB::table('receipt_sequences')->value('last_number'));
-        $this->get(route('pos.receipt', $sale))->assertOk()->assertSee('Payment: CASH')->assertSee($sale->receipt_no);
+        $this->get(route('pos.receipt', $sale))->assertOk()->assertSee('Payment: Cash')->assertSee($sale->receipt_no);
         $this->assertSame('R-000777', $legacy->fresh()->receipt_no);
         $this->get(route('pos.receipt', $legacy))->assertOk()->assertSee('R-000777');
         // The observer throws after numbering to verify rollback of the sequence and stock.
@@ -125,6 +125,25 @@ class ReceiptIdentityTest extends TestCase
         $this->get('/receipts?payment=invalid')->assertSessionHasErrors('payment');
         $this->actingAs($staff)->get('/receipts?payment=cash')->assertOk()->assertDontSee('R-000123');
         $this->get('/receipts?q=R-000123')->assertOk()->assertSee('R-000123');
+    }
+
+    public function test_printed_mixed_payment_summary_is_split_into_readable_lines(): void
+    {
+        $admin = $this->user();
+        $sale = Sale::create(['user_id' => $admin->id, 'receipt_no' => 'R-20261208-M-0050',
+            'subtotal' => 100, 'total' => 100, 'status' => 'completed']);
+        Payment::create(['sale_id' => $sale->id, 'm_payment' => 'cash', 'amount' => 50]);
+        Payment::create(['sale_id' => $sale->id, 'm_payment' => 'gcash', 'amount' => 50]);
+        $this->actingAs($admin)->get(route('pos.receipt', $sale))->assertOk()
+            ->assertSee('Payment: Mixed')->assertSee('Methods: Cash + GCash')
+            ->assertDontSee('Payment: MIXED:')->assertSee('GCash:');
+        $this->assertSame(['GCash'], ReceiptPayment::displayMethods([
+            ['method' => 'cash', 'amount' => 0], ['method' => 'gcash', 'amount' => 50], ['method' => 'gcash', 'amount' => 50],
+        ]));
+        $this->assertSame(['Shopee Pay', 'Cash'], ReceiptPayment::displayMethods([
+            ['m_payment' => 'other', 'reference_no' => 'Shopee Pay · 123456', 'amount' => 50],
+            ['method' => 'cash', 'amount' => 50],
+        ]));
     }
 
     public function test_staff_exact_lookup_supports_new_and_old_numbers_across_all_dates(): void
