@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Services\ExchangeService;
 use App\Services\PricingService;
+use App\Support\ReceiptLookup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,9 +21,11 @@ class ExchangeController extends Controller
 {
     public function index(Request $request, ExchangeService $exchanges, PricingService $pricing): View
     {
+        $request->validate(['receipt' => ['nullable', 'string', 'max:50']]);
         /** @var User $user */
         $user = Auth::user();
 
+        $receiptMatches = null;
         $sale = null;
         $lines = [];
         $error = null;
@@ -33,14 +36,22 @@ class ExchangeController extends Controller
         }
 
         if ($receipt !== '') {
-            $sale = Sale::with('items.product:id,image_path', 'cashier')->where('receipt_no', $receipt)->first();
+            $receiptMatches = ReceiptLookup::query($receipt)->with('cashier', 'payments')
+                ->latest('created_at')->latest('id')->paginate(10)->withQueryString();
+            if ($receiptMatches->total() > 1) {
+                foreach ($receiptMatches as $match) {
+                    $match->lookup_block_reason = $exchanges->blockReason($match, $user);
+                }
+            } elseif ($receiptMatches->total() === 1) {
+                $sale = $receiptMatches->first()->load('items.product:id,image_path');
+            }
 
-            if (! $sale) {
+            if ($receiptMatches->total() === 0) {
                 $error = 'No receipt found with that number.';
-            } elseif ($msg = $exchanges->blockReason($sale, $user)) {
+            } elseif ($sale && ($msg = $exchanges->blockReason($sale, $user))) {
                 $error = $msg;
                 $sale = null;
-            } else {
+            } elseif ($sale) {
                 $lines = $exchanges->returnableLines($sale);
                 if (count($lines) === 0) {
                     $error = 'Nothing is left to exchange on this receipt.';
@@ -73,7 +84,7 @@ class ExchangeController extends Controller
             ->limit(15)
             ->get();
 
-        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'categories', 'recent'));
+        return view('exchange.index', compact('sale', 'lines', 'error', 'receipt', 'products', 'categories', 'recent', 'receiptMatches'));
     }
 
     public function store(ExchangeRequest $request, ExchangeService $exchanges): RedirectResponse

@@ -8,11 +8,42 @@
 @endif
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
-<form method="GET" action="{{ route('exchange.index') }}" class="d-flex gap-2 mb-4" id="lookupForm">
-    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Enter full receipt number" aria-label="Receipt number" required>
+<form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
+    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
+<p id="receiptLookupHelp" class="small text-muted mb-4">Use C-1 for cash, E-1 for e-wallet, or M-1 for split payment. Use the number on the receipt; full receipt numbers and QR scans also work.</p>
+@if($receiptMatches && $receiptMatches->total() > 1)
+    <section class="card mb-4" aria-labelledby="receiptMatchesTitle">
+        <div class="card-body">
+            <h3 id="receiptMatchesTitle" class="h5">Choose the correct receipt</h3>
+            <p class="text-muted small">This code matches {{ $receiptMatches->total() }} receipts from different dates. Confirm the purchase date before continuing.</p>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Receipt</th><th>Purchase date</th><th>Cashier</th><th>Payment</th><th class="text-end">Total</th><th>Action</th></tr></thead>
+                    <tbody>
+                        @foreach($receiptMatches as $match)
+                            <tr>
+                                <td>{{ $match->receipt_no }}</td>
+                                <td>{{ $match->created_at->format('M d, Y h:i A') }}</td>
+                                @if($match->lookup_block_reason)
+                                    <td colspan="4" class="small text-muted">{{ $match->lookup_block_reason }}</td>
+                                @else
+                                    <td style="white-space: normal; overflow-wrap: anywhere;">{{ $match->cashier?->name ?? '—' }}</td>
+                                    <td>{{ implode(' + ', \App\Support\ReceiptPayment::displayMethods($match->payments)) }}</td>
+                                    <td class="text-end">₱{{ number_format($match->total, 2) }}</td>
+                                    <td><a class="btn btn-sm btn-outline-dark" href="{{ route('exchange.index', ['receipt' => $match->receipt_no]) }}">Select receipt</a></td>
+                                @endif
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3">{{ $receiptMatches->links() }}</div>
+        </div>
+    </section>
+@endif
 @if($sale)
 <link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
 <form method="POST" action="{{ route('exchange.store') }}" id="exchangeForm" data-review="exchange" data-review-title="Confirm exchange?" data-review-message="Review the amounts before completing this exchange. Inventory and transaction records will be updated." data-review-ok="Confirm exchange">
