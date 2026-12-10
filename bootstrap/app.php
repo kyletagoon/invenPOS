@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\PreventBackHistory;
+use App\Http\Middleware\SecureHttpsCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +24,16 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Local tunnel agents terminate HTTPS and forward HTTP to Laravel.
+        // Trust only the loopback peer and the forwarded scheme, not arbitrary
+        // clients or forwarded host headers. Keep the original Host header.
+        $middleware->trustProxies(
+            at: ['127.0.0.1', '::1'],
+            headers: Request::HEADER_X_FORWARDED_PROTO,
+        );
+
+        $middleware->append(SecureHttpsCookies::class);
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
