@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ExpenseRequest;
+use App\Models\User;
+use App\Services\CashService;
+use App\Services\DailySheetExport;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ExpenseRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role, 'web'));
+        return $user;
+    }
+
+    private function payload(float $amount = 500): array
+    {
+        return ['request_id' => (string) Str::uuid(), 'amount' => $amount, 'expense_category' => 'Other', 'description' => 'Payment for delivered parcel'];
+    }
+
+    public function test_approval_releases_cash_once_and_updates_reports(): void
+    {
+        $admin = $this->user('admin');
+        $staff = $this->user('employee');
+        $this->actingAs($admin)->post(route('cash.open'), ['opening_amount' => 1000])->assertSessionHasNoErrors();
+        $data = $this->payload();
+        $this->actingAs($staff)->get(route('expense-requests.index'))->assertOk();
+        $this->post(route('expense-requests.store'), $data)->assertSessionHasNoErrors();
+        $this->post(route('expense-requests.store'), $data)->assertSessionHasNoErrors();
+        $row = ExpenseRequest::sole();
+        $this->assertDatabaseCount('expense', 0);
+        $this->assertEquals(1000, app(CashService::class)->figures(today())['on_hand']);
+        $this->patch(route('expense-requests.approve', $row))->assertForbidden();
+        $this->actingAs($admin)->get(route('expense-requests.index'))->assertSee($data['description']);
+        $this->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
+        $this->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('expense', 1);
+        $this->assertEquals(500, app(CashService::class)->figures(today())['on_hand']);
+        $this->post(route('cash.remit'), ['request_id' => (string) Str::uuid(), 'amount' => 501])->assertSessionHasErrors(['amount'], null, 'remit');
+        $this->post(route('cash.remit'), ['request_id' => (string) Str::uuid(), 'amount' => 100])->assertSessionHasNoErrors();
+        $this->assertEquals(400, app(CashService::class)->figures(today())['on_hand']);
+        $sheet = app(DailySheetExport::class)->build(today(), now()->endOfDay(), 400)->getSheet(0);
+        $rows = array_column($sheet->rangeToArray('A1:A'.$sheet->getHighestRow()), 0);
+        $index = array_search('opening balance', $rows, true);
+        $this->assertNotFalse($index);
+        $this->assertEquals(400, $sheet->getCell('B'.($index + 1))->getCalculatedValue());
+        $this->actingAs($staff)->get('/activity')->assertOk()->assertSee('Expense request approved');
+    }
+
+    public function test_rejection_insufficient_cash_and_privacy(): void
+    {
+        $admin = $this->user('admin');
+        $staff = $this->user('employee');
+        $this->actingAs($staff)->post(route('expense-requests.store'), $this->payload())->assertSessionHasNoErrors();
+        $row = ExpenseRequest::sole();
+        $this->actingAs($this->user('employee'))->get(route('expense-requests.index'))->assertDontSee($row->description);
+        $this->actingAs($admin)->patch(route('expense-requests.approve', $row))->assertSessionHasErrors('amount');
+        $this->assertSame('pending', $row->fresh()->status);
+        $this->patch(route('expense-requests.reject', $row), ['review_note' => 'Not required'])->assertSessionHasNoErrors();
+        $this->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('expense', 0);
+        $this->actingAs($staff)->get(route('expense-requests.index'))->assertSee('Not required');
+        foreach ([0, -5, 1.234] as $amount) {
+            $this->post(route('expense-requests.store'), $this->payload($amount))->assertSessionHasErrors('amount');
+        }
+    }
+}

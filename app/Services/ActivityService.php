@@ -264,6 +264,33 @@ class ActivityService
             ]);
         }
 
+        $expenseRequests = $cap(\App\Models\ExpenseRequest::whereIn('requested_by', $ids)->whereBetween('created_at', $range))->get();
+        foreach ($expenseRequests as $r) {
+            $events->push([
+                'user_id' => $r->requested_by,
+                'time' => $r->created_at,
+                'type' => 'expense',
+                'title' => 'Expense request submitted',
+                'detail' => $r->description,
+                'remarks' => $r->description,
+                'amount' => (float) $r->amount,
+                'url' => route('expense-requests.index'),
+            ]);
+        }
+        $reviewedExpenses = $cap(\App\Models\ExpenseRequest::with('reviewer')->whereIn('requested_by', $ids)->whereBetween('reviewed_at', $range), 'reviewed_at')->get();
+        foreach ($reviewedExpenses as $r) {
+            $events->push([
+                'user_id' => $r->requested_by,
+                'time' => $r->reviewed_at,
+                'type' => 'expense',
+                'title' => 'Expense request '.$r->status,
+                'detail' => $r->description.' · Reviewed by '.($r->reviewer?->name ?? 'Admin'),
+                'remarks' => $r->review_note,
+                'amount' => (float) $r->amount,
+                'url' => route('expense-requests.index'),
+            ]);
+        }
+
         $expenses = $cap(Expense::whereIn('user_id', $ids)->whereBetween('created_at', $range))->get();
         foreach ($expenses as $e) {
             $events->push([
@@ -293,3 +320,4 @@ class ActivityService
         return $events;
     }
 }
+

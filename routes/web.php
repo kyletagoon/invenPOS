@@ -106,6 +106,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
 
+    Route::get('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'index'])->name('expense-requests.index');
+    Route::post('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'store'])->name('expense-requests.store');
+
     // Stock requests (employees see their own, admins see all)
     Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
 
@@ -127,6 +130,9 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
 Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(function () {
     Route::patch('/stock-requests/{stockRequest}/approve', [StockRequestController::class, 'approve'])->name('stock-requests.approve');
     Route::patch('/stock-requests/{stockRequest}/reject', [StockRequestController::class, 'reject'])->name('stock-requests.reject');
+
+    Route::patch('/expense-requests/{expenseRequest}/approve', [\App\Http\Controllers\ExpenseRequestController::class, 'approve'])->name('expense-requests.approve');
+    Route::patch('/expense-requests/{expenseRequest}/reject', [\App\Http\Controllers\ExpenseRequestController::class, 'reject'])->name('expense-requests.reject');
 
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('expenses.store');
@@ -160,3 +166,4 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
 });
 
 require __DIR__.'/auth.php';
+

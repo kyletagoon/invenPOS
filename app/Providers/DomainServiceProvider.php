@@ -76,6 +76,7 @@ class DomainServiceProvider extends ServiceProvider
             LowStockBellSource::class,
             PendingApprovalBellSource::class,
             MyRequestResultBellSource::class,
+            \App\Bell\ExpenseRequestBellSource::class,
         ], 'bell.sources');
         $this->app->bind(BellService::class, fn ($app) => new BellService($app->tagged('bell.sources')));
 
@@ -86,3 +87,4 @@ class DomainServiceProvider extends ServiceProvider
         $this->app->bind(ExportRegistry::class, fn ($app) => new ExportRegistry($app->tagged('report.exporters')));
     }
 }
+

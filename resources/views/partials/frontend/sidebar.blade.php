@@ -43,6 +43,11 @@
                 </section>
             @endrole
 
+            <section aria-labelledby="nav-expense-requests">
+                <div class="sc-nav-label" id="nav-expense-requests">Cash expenses</div>
+                <x-frontend.nav-link :href="route('expense-requests.index')" :active="request()->routeIs('expense-requests.*')" icon="menu-expenses">{{ $isAdminUser ? 'Expense approvals' : 'Expenses' }}</x-frontend.nav-link>
+            </section>
+
             <section aria-labelledby="nav-activity">
                 <div class="sc-nav-label" id="nav-activity">Activity</div>
                 <x-frontend.nav-link :href="route('activity.index')" :active="request()->routeIs('activity.*')" icon="menu-activity">{{ $isAdminUser ? 'Activity' : 'My activity' }}</x-frontend.nav-link>
@@ -50,3 +55,4 @@
         @endif
     </nav>
 </aside>
+
