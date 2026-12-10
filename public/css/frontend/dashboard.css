@@ -55,3 +55,18 @@ a.stat { display: block; text-decoration: none; color: inherit; }
     .sc-sales-chart { height: 240px; }
     .sc-sales-total { text-align: left; }
 }
+
+/* Make checkout the dashboard's primary task. */
+.sc-pos-launch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding: clamp(20px, 3vw, 32px); background: #823b34; color: #fff; border: 1px solid #823b34; border-radius: 16px; }
+.sc-pos-launch > div { flex: 1 1 260px; min-width: 0; }
+.sc-pos-launch-eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .04em; margin-bottom: 6px; }
+.sc-pos-launch h3 { color: #fff; font-size: clamp(1.6rem, 3vw, 2.1rem); margin: 0 0 8px; }
+.sc-pos-launch p { margin: 0; color: #fff; }
+.sc-pos-launch .sc-pos-launch-button { display: inline-flex; align-items: center; justify-content: center; gap: 16px; background: #fff; color: #61251f; border: 2px solid #fff; padding: 14px 24px; font-size: 1rem; font-weight: 700; min-height: 52px; }
+.sc-pos-launch .sc-pos-launch-button:hover { background: #f6e9e5; border-color: #f6e9e5; color: #61251f; }
+.sc-pos-launch .sc-pos-launch-button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.sc-person-link, .sc-low-stock-name { white-space: normal; overflow-wrap: anywhere; text-align: left; min-width: 0; }
+.sc-low-stock-name { flex: 1 1 130px; }
+.sc-dashboard-stats a.stat:focus-visible { outline: 3px solid var(--sc-accent); outline-offset: 4px; border-radius: 12px; }
+.sc-main h2 { overflow-wrap: anywhere; }
+@media (max-width: 575.98px) { .sc-pos-launch { gap: 16px; } .sc-pos-launch .sc-pos-launch-button { width: 100%; } }

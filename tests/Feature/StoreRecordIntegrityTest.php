@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\CashService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Reader\Xlsx;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -39,11 +40,21 @@ class StoreRecordIntegrityTest extends TestCase
         foreach ([$url, route('pos.receipt', ['sale' => Sale::sole(), 'copy' => 1, 'change' => 999])] as $receipt) {
             $this->get($receipt)->assertOk()->assertSee('200.00')->assertSee('50.00')->assertSee('Change:')->assertDontSee('999.00');
         }
-        $activeLink = '" class="sc-nav-link is-active"';
-        $this->get($url)->assertSee(route('pos.index').$activeLink, false);
-        $this->get(route('pos.receipt', ['sale' => Sale::sole(), 'copy' => 1]))
-            ->assertSee(route('receipts.index').$activeLink, false)
-            ->assertDontSee(route('pos.index').$activeLink, false);
+        $activeRoute = function (string $receipt): string {
+            $html = $this->get($receipt)->assertOk()->getContent();
+            $document = new \DOMDocument;
+            $previous = libxml_use_internal_errors(true);
+            $document->loadHTML($html);
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+            $xpath = new \DOMXPath($document);
+            $active = $xpath->query('//nav[@aria-label="Main navigation"]//a[@aria-current="page"]');
+            $this->assertSame(1, $active->length);
+
+            return $xpath->evaluate('string(//nav[@aria-label="Main navigation"]//a[@aria-current="page"]/@href)');
+        };
+        $this->assertSame(route('pos.index'), $activeRoute($url));
+        $this->assertSame(route('receipts.index'), $activeRoute(route('pos.receipt', ['sale' => Sale::sole(), 'copy' => 1])));
         $this->assertEquals(150, app(CashService::class)->figures(today())['on_hand']);
     }
 
@@ -95,7 +106,7 @@ class StoreRecordIntegrityTest extends TestCase
         $path = tempnam(sys_get_temp_dir(), 'pos-report-');
         try {
             file_put_contents($path, $download->streamedContent());
-            $sheet = (new \PhpOffice\PhpSpreadsheet\Reader\Xlsx)->load($path)->getSheet(0);
+            $sheet = (new Xlsx)->load($path)->getSheet(0);
             $this->assertNull($sheet->getCell('J2')->getValue());
             $cashAndNotes = array_merge(...$sheet->rangeToArray('A1:H'.$sheet->getHighestDataRow(), null, false));
             $this->assertContains('Expected cash on hand', $cashAndNotes);

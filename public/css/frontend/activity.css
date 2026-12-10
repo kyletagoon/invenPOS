@@ -1,0 +1,19 @@
+.sc-activity-row { display: grid; grid-template-columns: 64px 76px minmax(0, 1fr) auto; align-items: start; gap: 12px; }
+.sc-activity-time { grid-column: 1; grid-row: 1; }
+.sc-activity-type { grid-column: 2; grid-row: 1; white-space: normal; }
+.sc-activity-person { grid-column: 3; grid-row: 1; min-width: 0; }
+.sc-activity-person > :first-child { flex-shrink: 0; }
+.sc-activity-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.sc-activity-details { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow-wrap: anywhere; }
+.sc-activity-amount { grid-column: 4; grid-row: 1; white-space: nowrap; }
+@media (min-width: 1400px) {
+    .sc-activity-row { grid-template-columns: 64px 76px minmax(180px, 240px) minmax(0, 1fr) auto; }
+    .sc-activity-details { grid-column: 4; grid-row: 1; }
+    .sc-activity-amount { grid-column: 5; }
+}
+@media (max-width: 575.98px) {
+    .sc-activity-row { grid-template-columns: 64px 76px minmax(0, 1fr); }
+    .sc-activity-person { grid-column: 1 / -1; grid-row: 2; }
+    .sc-activity-details { grid-row: 3; }
+    .sc-activity-amount { grid-column: 3; }
+}

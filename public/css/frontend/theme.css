@@ -227,3 +227,10 @@ body.sc-app { background: var(--sc-paper) !important; color: var(--sc-text); fon
 .sc-app .dropdown-item:focus { color: var(--sc-text); background-color: var(--sc-accent-soft); }
 .sc-app .dropdown-item.active,
 .sc-app .dropdown-item:active { color: #fff; background-color: var(--sc-accent); }
+
+/* Checkout remains prominent without changing the current-page indicator. */
+.sc-nav-link.sc-nav-pos { background: #823b34; color: #fff; font-weight: 700; border: 1px solid #c67c70; }
+.sc-nav-link.sc-nav-pos:hover { background: #98483f; color: #fff; }
+.sc-nav-link.sc-nav-pos.is-active { background: #98483f; box-shadow: inset 4px 0 #fff; }
+.sc-nav-link.sc-nav-pos:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sc-account-copy { white-space: normal; overflow-wrap: anywhere; max-width: 240px; }

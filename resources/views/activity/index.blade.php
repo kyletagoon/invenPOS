@@ -2,6 +2,7 @@
 @section('title', $isAdmin ? 'Activity' : 'My activity')
 
 @section('content')
+<link rel="stylesheet" href="{{ asset('css/frontend/activity.css') }}">
 @php
     $periods = [
         'today' => 'Today', 
@@ -92,20 +93,20 @@
     <h6 class="text-uppercase text-muted mt-4 mb-2">{{ \Carbon\Carbon::parse($day)->format('l, M d, Y') }}</h6>
     <div class="card mb-2"><ul class="list-group list-group-flush">
         @foreach ($events as $e)
-            <li class="list-group-item d-flex align-items-center gap-3 py-2">
-                <span class="text-muted small flex-shrink-0 view-width-70px" >{{ $e['time']->format('h:i A') }}</span>
-                <span class="badge bg-{{ $badge[$e['type']][1] }} flex-shrink-0 view-width-70px" >{{ $badge[$e['type']][0] }}</span>
+            <li class="list-group-item sc-activity-row py-3">
+                <span class="text-muted small sc-activity-time" >{{ $e['time']->format('h:i A') }}</span>
+                <span class="badge bg-{{ $badge[$e['type']][1] }} sc-activity-type" >{{ $badge[$e['type']][0] }}</span>
                 
-                <div class="d-flex align-items-center gap-2 flex-shrink-0 view-width-200px" >
+                <div class="d-flex align-items-start gap-2 sc-activity-person" >
                     @if(!empty($e['user_model']))
                         @include('partials.avatar', ['user' => $e['user_model'], 'size' => 26])
-                        <span class="fw-semibold text-truncate" title="{{ $e['user_model']->name }}">
+                        <span class="fw-semibold sc-activity-name" title="{{ $e['user_model']->name }}">
                             {{ $e['user_model']->name }}
                         </span>
                     @endif
                 </div>
 
-                <div class="flex-grow-1">
+                <div class="sc-activity-details">
                     <div class="d-flex align-items-center flex-wrap gap-2">
                         <span>{{ $e['title'] }}</span>
                         
@@ -122,7 +123,7 @@
                     @endif
                 </div>
                 
-                <div class="fw-semibold text-end flex-shrink-0 view-min-width-80px" >
+                <div class="fw-semibold text-end sc-activity-amount" >
                     @if ($e['amount'] !== null)
                         ₱{{ number_format($e['amount'], 2) }}
                     @endif
