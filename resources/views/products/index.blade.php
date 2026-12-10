@@ -82,8 +82,9 @@
 <!-- TABLE VIEW (Default)                       -->
 <!-- ========================================== -->
 <div class="card shadow-sm border-0" id="listView">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+    <p class="sc-table-hint px-3 pt-3">Swipe or scroll the table to see all columns and actions.</p>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Inventory table">
+        <table class="table table-hover align-middle mb-0 sc-products-table">
             <thead class="table-light">
                 <tr>
                     <th  class="view-width-50px"></th>
@@ -126,7 +127,7 @@
                             @endif
                         </td>
                         <td class="text-end">
-                            <div class="d-flex gap-1 justify-content-end flex-wrap">
+                            <div class="sc-row-actions d-flex gap-1 justify-content-end flex-wrap">
                                 @if ($archived)
                                     <form method="POST" action="{{ route('products.restore', $product) }}" data-confirm="Restore this product as inactive? Stock will not change." data-confirm-ok="Restore">
                                         @csrf @method('PATCH')

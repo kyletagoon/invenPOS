@@ -119,11 +119,11 @@
             </div>
         </div>
 
-        <div class="row g-3">
+        <div class="row g-3 sc-report-breakdowns">
             <div class="col-lg-4">
                 <div class="card h-100"><div class="card-body">
                     <h5>Sales by date</h5>
-                    <table class="table table-sm mb-0">
+                    <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                         <thead><tr><th>Date</th><th class="text-end">Sales</th><th class="text-end">Total</th></tr></thead>
                         <tbody>
                             @forelse ($daily as $d)
@@ -132,13 +132,13 @@
                                 <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
                             @endforelse
                         </tbody>
-                    </table>
+                    </table></div>
                 </div></div>
             </div>
             <div class="col-lg-4">
                 <div class="card h-100"><div class="card-body">
                     <h5>Sales by staff</h5>
-                    <table class="table table-sm mb-0">
+                    <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                         <thead><tr><th>Staff</th><th class="text-end">Sales</th><th class="text-end">Total</th></tr></thead>
                         <tbody>
                             @forelse ($staff as $s)
@@ -147,13 +147,13 @@
                                 <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
                             @endforelse
                         </tbody>
-                    </table>
+                    </table></div>
                 </div></div>
             </div>
             <div class="col-lg-4">
                 <div class="card h-100"><div class="card-body">
                     <h5>Payment totals</h5>
-                    <table class="table table-sm mb-0">
+                    <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                         <tbody>
                             @forelse ($payments as $p)
                                 <tr><td>{{ ucfirst(str_replace('_', ' ', $p->method)) }}</td><td class="text-end">{{ number_format($p->total, 2) }}</td></tr>
@@ -161,7 +161,7 @@
                                 <tr><td class="text-muted">No payments in this range.</td></tr>
                             @endforelse
                         </tbody>
-                    </table>
+                    </table></div>
                 </div></div>
             </div>
         </div>
@@ -296,7 +296,7 @@
             <div class="col-lg-6">
                 <div class="card h-100"><div class="card-body">
                     <h5>Most bought items</h5>
-                    <table class="table table-sm mb-0">
+                    <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                         <thead><tr><th>Product</th><th class="text-end">Pieces</th><th class="text-end">Revenue</th></tr></thead>
                         <tbody>
                             @forelse ($top as $t)
@@ -305,13 +305,13 @@
                                 <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
                             @endforelse
                         </tbody>
-                    </table>
+                    </table></div>
                 </div></div>
             </div>
             <div class="col-lg-6">
                 <div class="card h-100"><div class="card-body">
                     <h5>Most bought categories</h5>
-                    <table class="table table-sm mb-0">
+                    <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                         <thead><tr><th>Category</th><th class="text-end">Pieces</th><th class="text-end">Revenue</th></tr></thead>
                         <tbody>
                             @forelse ($topCategories as $c)
@@ -320,7 +320,7 @@
                                 <tr><td colspan="3" class="text-muted">No sales in this range.</td></tr>
                             @endforelse
                         </tbody>
-                    </table>
+                    </table></div>
                 </div></div>
             </div>
         </div>
@@ -333,7 +333,7 @@
                 <h5>Expenses</h5>
                 <a href="{{ route('expenses.index', ['period' => $period, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" class="small">View or add</a>
             </div>
-            <table class="table table-sm mb-0">
+            <div class="table-responsive sc-summary-table"><table class="table table-sm mb-0">
                 <thead><tr><th>Date</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
                 <tbody>
                     @forelse ($expenseList as $e)
@@ -346,7 +346,7 @@
                         <tr><td colspan="3" class="text-muted">No expenses in this range.</td></tr>
                     @endforelse
                 </tbody>
-            </table>
+            </table></div>
         </div></div>
 
         @include('reports._voids')

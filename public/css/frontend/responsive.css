@@ -1,0 +1,82 @@
+/* Shared sizing rules use the available content width, including tablet navigation. */
+@media screen {
+    .sc-workspace, .sc-main, .sc-main .row > *, .sc-main .card,
+    .sc-main .card-body, .sc-topbar > * { min-width: 0; }
+    .sc-main .input-group > .form-control,
+    .sc-main .input-group > .form-select { min-width: 0; }
+    .sc-main img:not(.sc-logo-image), .sc-main canvas { max-width: 100%; }
+    .sc-main .form-control, .sc-main .form-select { max-width: 100%; }
+    .sc-page-heading { flex-wrap: wrap; gap: 16px; }
+    .sc-page-heading > :first-child { flex: 1 1 240px; min-width: 0; }
+    .sc-topbar-actions { flex-shrink: 0; }
+    .sc-topbar .sc-account-copy { max-width: 180px; }
+    .sc-main .table-responsive { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+    .sc-main .table-responsive > .table { min-width: 100%; }
+    .sc-main .table-responsive > .table:where(:has(th:nth-child(5))) { min-width: 640px; }
+    .sc-main .table-responsive > .table:where(:has(th:nth-child(8))) { min-width: 1000px; }
+    .sc-main .table-responsive > .sc-users-table { min-width: 880px; }
+    .sc-main .table-responsive > .sc-products-table { min-width: 980px; }
+    .sc-main .table-responsive > .table th { white-space: nowrap; }
+    .sc-main .table td { overflow-wrap: break-word; }
+    .sc-main .table td.text-end, .sc-main .table td.fw-semibold { font-variant-numeric: tabular-nums; }
+    .sc-main .sc-row-actions { flex-wrap: nowrap !important; gap: 8px !important; }
+    .sc-main .sc-row-actions > *, .sc-main .sc-row-actions .btn { flex-shrink: 0; white-space: nowrap; }
+    .sc-main .sc-row-actions form { margin: 0; }
+    .sc-products-table td:nth-child(4), .sc-products-table td:nth-child(5) { white-space: nowrap; }
+    .sc-main .sc-row-actions .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .sc-main .sc-summary-table > .table { min-width: 280px; }
+    .sc-main .sc-summary-table td.text-end { white-space: nowrap; }
+    .sc-report-breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+    .sc-report-breakdowns > * { width: 100%; }
+    .sc-app .sc-activity-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sc-app .sc-activity-stats > * { width: 100%; }
+    .sc-activity-stats .fw-bold { white-space: nowrap; font-size: clamp(1rem, 1.7vw, 1.4rem) !important; font-variant-numeric: tabular-nums; }
+    .sc-main .card-body > .d-flex.justify-content-between { flex-wrap: wrap; gap: 8px; }
+    .sc-table-hint { display: none; }
+    .sc-table-hint[hidden] { display: none; }
+}
+@media screen and (max-width: 1399.98px) {
+    .sc-table-hint { display: block; color: var(--sc-muted); font-size: .75rem; margin: 0 0 8px; }
+}
+@media screen and (max-width: 1199.98px) {
+    .sc-workspace { margin-left: 0; }
+    .sc-sidebar { --bs-offcanvas-width: min(300px, 88vw); width: var(--bs-offcanvas-width); z-index: 1045; }
+    .sc-sidebar.offcanvas-xl:not(.show):not(.showing):not(.hiding) { visibility: hidden; }
+    .sc-topbar { padding: 12px 18px; }
+    .sc-main { padding: 24px 18px 40px; }
+    .sc-topbar .sc-eyebrow { display: none; }
+}
+@media screen and (min-width: 1200px) {
+    .sc-sidebar.offcanvas-xl { visibility: visible; }
+}
+@media screen and (min-width: 992px) and (max-width: 1399.98px) {
+    .sc-app[data-page='dashboard'] .sc-main > .row > .col-lg-4,
+    .sc-app[data-page='dashboard'] .sc-main > .row > .col-lg-8,
+    .sc-app[data-page='reports.index'] #overview > .row:first-child > * { width: 100%; }
+    .sc-app .sc-dashboard-overview { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (min-width: 768px) and (max-width: 1399.98px) {
+    .sc-app[data-page='damaged.index'] form.row > [class*='col-md-'] { width: 50%; }
+}
+@media screen and (min-width: 1600px) {
+    .sc-app .sc-activity-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 575.98px) {
+    .sc-main { padding: 22px 14px 32px; }
+    .sc-app .sc-activity-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sc-app .sc-activity-stats .card-body { padding: 12px; }
+    .sc-activity-stats .fw-bold { font-size: 1rem !important; }
+    .sc-main > .d-flex.justify-content-between { flex-wrap: wrap; gap: 12px; }
+    .sc-main > .d-flex > form { width: 100%; }
+    .sc-main > .d-flex > form > div { flex: 1 1 140px; min-width: 0; }
+    .sc-main .modal-footer > .btn { min-height: 44px; }
+    .sc-main .btn { max-width: 100%; }
+}
+@media (pointer: coarse) {
+    .sc-main .btn, .sc-topbar .btn, .sc-bell { min-height: 44px; }
+    .sc-main .form-control, .sc-main .form-select { min-height: 44px; font-size: 1rem; }
+    .sc-sidebar-top .btn-close, .sc-app .modal .btn-close {
+        width: 44px; height: 44px; padding: 12px; background-size: 16px;
+        box-sizing: border-box; flex-shrink: 0;
+    }
+}

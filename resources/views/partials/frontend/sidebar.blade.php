@@ -1,10 +1,10 @@
 @php
     $viewingReceiptCopy = request()->routeIs('pos.receipt') && request()->boolean('copy');
 @endphp
-<aside class="sc-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="sidebarTitle">
+<aside class="sc-sidebar offcanvas-xl offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="sidebarTitle">
     <div class="sc-sidebar-top">
         <a class="sc-brand" id="sidebarTitle" href="{{ route('dashboard') }}" aria-label="Style Scout PH home"><x-frontend.brand /></a>
-        <button class="btn-close btn-close-white d-lg-none" type="button" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Close navigation"></button>
+        <button class="btn-close btn-close-white d-xl-none" type="button" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Close navigation"></button>
     </div>
 
     <nav class="sc-navigation" aria-label="Main navigation">

@@ -62,7 +62,7 @@
     </form>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 sc-activity-stats">
     <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body">
         <div class="text-muted small">Sales made</div>
         <div class="fs-4 fw-bold">{{ $summary['sales_count'] }}</div>

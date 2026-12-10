@@ -90,7 +90,8 @@
     <div class="col-md-2"><button class="btn btn-primary w-100">Show</button></div>
 </form>
 
-<table class="table table-striped align-middle">
+<p class="sc-table-hint px-3 pt-3">Swipe or scroll the table to see all columns and actions.</p>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Expenses table"><table class="table table-striped align-middle">
     <thead>
         <tr><th>Date</th><th>Category</th><th>Description</th><th>For</th><th>Recorded by</th><th class="text-end">Amount</th><th>Reason / Remarks</th><th>Actions</th></tr>
     </thead>
@@ -124,7 +125,7 @@
             <tr><td colspan="8" class="text-center text-muted py-4">No expenses in this range.</td></tr>
         @endforelse
     </tbody>
-</table>
+</table></div>
 
 {{ $expenses->links() }}
 @endsection

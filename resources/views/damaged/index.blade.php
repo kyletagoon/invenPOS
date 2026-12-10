@@ -125,7 +125,8 @@
 
 
 <div class="card shadow-sm border-0">
-    <div class="table-responsive">
+    <p class="sc-table-hint px-3 pt-3">Swipe or scroll the table to see all columns and actions.</p>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Damage records table">
         <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>

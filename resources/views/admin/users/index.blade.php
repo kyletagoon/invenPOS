@@ -2,7 +2,7 @@
 @section('title', 'User management')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="sc-page-heading d-flex justify-content-between align-items-center mb-4">
     <div><div class="sc-eyebrow">Team</div><h2 class="mb-1">User management</h2><p class="text-muted mb-0">Manage employee accounts and access.</p></div>
     <a href="{{ route('admin.users.create') }}" class="btn btn-dark px-4 rounded-pill">Add User</a>
 </div>
@@ -35,8 +35,9 @@
 </nav>
 <p class="text-muted small">{{ $archived ? 'Former employees. Restoring an account keeps it inactive until you activate it.' : 'Active users appear first, followed by inactive users.' }}</p>
 <div class="card shadow-sm border-0 rounded-4">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
+    <p class="sc-table-hint px-3 pt-3">Swipe or scroll the table to see all columns and actions.</p>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Users table">
+        <table class="table table-hover align-middle mb-0 sc-users-table">
             <thead class="table-light">
                 <tr>
                     <th class="text-muted small text-uppercase fw-semibold border-0 py-3 ps-4">User</th>
@@ -91,7 +92,7 @@
                         </td>
                         
                         <td class="text-end pe-4">
-                            <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
+                            <div class="sc-row-actions d-flex justify-content-end align-items-center gap-2 flex-wrap">
                                 @if ($user->id !== auth()->id())
                                     
                                     @if ($archived)

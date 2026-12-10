@@ -29,6 +29,7 @@ $frontend_theme_init = [
     <link rel="stylesheet" href="{{ asset('css/frontend/theme.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/view-utilities.css') }}">
     <link rel="stylesheet" href="{{ asset('css/frontend/input-fields.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/frontend/responsive.css') }}">
     <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
 </head>
 <body class="sc-app" data-page="{{ request()->route()?->getName() }}">
@@ -50,7 +51,7 @@ $frontend_theme_init = [
 <header class="sc-topbar d-print-none">
     <div class="d-flex align-items-center gap-3">
         @if ($showSidebar)
-        <button type="button" class="btn btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Open navigation">☰</button>
+        <button type="button" class="btn btn-outline-secondary d-xl-none" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Open navigation">☰</button>
         @endif
         <div class="sc-eyebrow">Style Scout PH · InvenPOS</div>
     </div>
@@ -154,6 +155,7 @@ $frontend_theme_init = [
 </div>
 
 <script src="{{ asset('vendor/bootstrap/5.3.3/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ asset('js/frontend/responsive.js') }}"></script>
 
 <script src="{{ asset('js/frontend/confirm.js') }}?v={{ filemtime(public_path('js/frontend/confirm.js')) }}"></script>
 
