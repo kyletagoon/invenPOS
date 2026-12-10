@@ -1,0 +1,51 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ExpenseRequest;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class ExpenseNotificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function user(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate($role));
+        return $user;
+    }
+
+    public function test_expense_notifications_are_scoped_and_readable(): void
+    {
+        $admin = $this->user('admin');
+        $otherAdmin = $this->user('admin');
+        $staff = $this->user('employee');
+        $other = $this->user('employee');
+        $this->actingAs($staff)->post(route('expense-requests.store'), [
+            'request_id' => (string) Str::uuid(), 'amount' => 500,
+            'expense_category' => 'Other', 'description' => 'Parcel payment',
+        ])->assertSessionHasNoErrors();
+        $row = ExpenseRequest::sole();
+        $this->actingAs($admin)->getJson('/notifications')->assertJsonPath('unread', 1)
+            ->assertJsonPath('items.0.title', 'Expense approval needed');
+        $item = $this->getJson('/notifications')->json('items.0');
+        $this->postJson('/notifications/seen', ['dynamic_reads' => [
+            ['unique_id' => $item['unique_id'], 'version' => $item['version']],
+        ]])->assertOk();
+        $this->getJson('/notifications')->assertJsonPath('unread', 0);
+        $this->actingAs($otherAdmin)->getJson('/notifications')->assertJsonPath('unread', 1);
+        $this->actingAs($other)->getJson('/notifications')->assertJsonCount(0, 'items');
+        $this->actingAs($admin)->patch(route('expense-requests.reject', $row), ['review_note' => 'Not needed'])->assertSessionHasNoErrors();
+        $this->getJson('/notifications')->assertJsonCount(0, 'items');
+        $this->actingAs($staff)->getJson('/notifications')->assertJsonPath('items.0.title', 'Expense request Rejected')
+            ->assertJsonPath('unread', 1);
+        $this->postJson('/notifications/seen', ['all' => true])->assertOk();
+        $this->getJson('/notifications')->assertJsonPath('unread', 0);
+        $this->actingAs($other)->getJson('/notifications')->assertJsonCount(0, 'items');
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ExpenseRequest;
 use App\Models\Product;
 use App\Models\StockRequest;
 use App\Models\User;
@@ -123,14 +124,44 @@ class NotificationFeedService
         });
         $items = $items->concat($requests)->values();
 
-        if ($admin && $items->isNotEmpty()) {
+        $expenseQuery = ExpenseRequest::with('requester');
+        if ($admin) {
+            $expenseQuery->where('status', 'pending');
+        } else {
+            $expenseQuery->where('requested_by', $user->id)
+                ->whereIn('status', ['approved', 'rejected']);
+        }
+        $expenses = $expenseQuery->get()->map(function ($row) use ($admin) {
+            $time = $admin ? $row->created_at : ($row->reviewed_at ?? $row->created_at);
+            return [
+                'id' => $row->id,
+                'type' => $row->status,
+                'title' => $admin ? 'Expense approval needed' : 'Expense request '.ucfirst($row->status),
+                'body' => ($admin ? ($row->requester?->name ?? 'Staff').': ' : '')
+                    .'₱'.number_format($row->amount, 2).' – '.$row->description
+                    .($row->review_note ? '. Note: '.$row->review_note : ''),
+                'url' => route('expense-requests.index'),
+                'time_raw' => $time,
+                'ago' => $time->diffForHumans(),
+                'unread' => true,
+                'unique_id' => 'expense_'.$row->id,
+                'version' => hash('sha256', implode('|', [
+                    $row->id, $row->status, $row->updated_at?->format('Y-m-d H:i:s.u'),
+                ])),
+            ];
+        });
+        $items = $items->concat($expenses)->values();
+
+        if ($items->isNotEmpty()) {
             $reads = collect();
-            foreach ($items->pluck('unique_id')->chunk(400) as $keys) {
+            foreach ($items->filter(fn ($item) => $admin || str_starts_with($item['unique_id'], 'expense_'))->pluck('unique_id')->chunk(400) as $keys) {
                 $reads = $reads->merge(DB::table('notification_reads')->where('user_id', $user->id)
                     ->whereIn('notification_key', $keys->all())->pluck('version', 'notification_key'));
             }
-            $items = $items->map(function ($item) use ($reads) {
-                $item['unread'] = $reads->get($item['unique_id']) !== $item['version'];
+            $items = $items->map(function ($item) use ($reads, $admin) {
+                if ($admin || str_starts_with($item['unique_id'], 'expense_')) {
+                    $item['unread'] = $reads->get($item['unique_id']) !== $item['version'];
+                }
 
                 return $item;
             });
@@ -152,8 +183,8 @@ class NotificationFeedService
                 ->whereIn('status', [StockRequest::APPROVED, StockRequest::REJECTED])
                 ->whereNull('requester_read_at')->toBase()->update(['requester_read_at' => now()]);
         }
-        if ($dynamicReads && $user->hasRole('admin')) {
-            $current = $this->dynamicItems($user)->keyBy('unique_id');
+        if ($dynamicReads) {
+            $current = $this->dynamicItems($user)->filter(fn ($item) => $user->hasRole('admin') || str_starts_with($item['unique_id'], 'expense_'))->keyBy('unique_id');
             $items = collect($dynamicReads)->filter(function ($read) use ($current) {
                 return isset($current[$read['unique_id']])
                     && hash_equals($current[$read['unique_id']]['version'], $read['version']);
@@ -173,10 +204,10 @@ class NotificationFeedService
                     ->whereNull('requester_read_at')
                     ->whereRaw('COALESCE(reviewed_at, created_at) <= ?', [$cutoff])
                     ->toBase()->update(['requester_read_at' => $cutoff]);
-            } else {
-                $items = $this->dynamicItems($user)->filter(fn ($item) => $item['time_raw']->lte($cutoff));
-                $this->saveReads($user, $items);
             }
+            $items = $this->dynamicItems($user)->filter(fn ($item) => $item['time_raw']->lte($cutoff)
+                && ($user->hasRole('admin') || str_starts_with($item['unique_id'], 'expense_')));
+            $this->saveReads($user, $items);
         });
     }
 
@@ -193,3 +224,4 @@ class NotificationFeedService
         }
     }
 }
+

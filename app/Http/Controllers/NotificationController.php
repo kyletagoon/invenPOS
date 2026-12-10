@@ -22,7 +22,7 @@ class NotificationController extends Controller
             'request_ids' => ['sometimes', 'array', 'max:20'],
             'request_ids.*' => ['integer', 'min:1'],
             'dynamic_reads' => ['sometimes', 'array', 'max:20'],
-            'dynamic_reads.*.unique_id' => ['required', 'string', 'regex:/\A(?:low|req)_\d+\z/'],
+            'dynamic_reads.*.unique_id' => ['required', 'string', 'regex:/\A(?:low|req|expense)_\d+\z/'],
             'dynamic_reads.*.version' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
         ]);
         if ($data['all'] ?? false) {
@@ -37,3 +37,4 @@ class NotificationController extends Controller
         return response()->json(['success' => true]);
     }
 }
+

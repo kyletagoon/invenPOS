@@ -120,7 +120,7 @@ const frontend_notifications = JSON.parse(document.currentScript.previousElement
     function payload(item) {
         const body = {notification_ids: [], request_ids: [], dynamic_reads: []};
         if (item.unique_id.startsWith('db_')) body.notification_ids.push(item.id);
-        else if (data.is_admin && item.version) body.dynamic_reads.push({unique_id: item.unique_id, version: item.version});
+        else if ((data.is_admin || item.unique_id.startsWith('expense_')) && item.version) body.dynamic_reads.push({unique_id: item.unique_id, version: item.version});
         else if (item.unique_id.startsWith('req_')) body.request_ids.push(item.id);
         return body;
     }
@@ -172,3 +172,4 @@ const frontend_notifications = JSON.parse(document.currentScript.previousElement
     load();
     setInterval(() => { if (!document.hidden) load(); }, 15000);
 })();
+
