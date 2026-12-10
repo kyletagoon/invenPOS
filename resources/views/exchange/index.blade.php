@@ -9,7 +9,7 @@
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($error)<div class="alert alert-warning">{{ $error }}</div>@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex gap-2 mb-4" id="lookupForm">
-    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt number (R-000012 or 12)" aria-label="Receipt number" required>
+    <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Enter full receipt number" aria-label="Receipt number" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 </form>
