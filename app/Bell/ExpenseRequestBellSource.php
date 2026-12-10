@@ -22,7 +22,7 @@ class ExpenseRequestBellSource implements BellSource
             'title' => $admin ? 'Expense approval needed' : 'Expense request '.$row->status,
             'body' => ($admin ? ($row->requester?->name ?? 'Staff').': ' : '').'₱'.number_format($row->amount, 2).' – '.$row->description.($row->review_note ? '. Note: '.$row->review_note : ''),
             'time' => $admin ? $row->created_at : $row->reviewed_at,
-            'url' => route('expense-requests.index'),
+            'url' => route($admin ? 'admin.expense-approvals.index' : 'expense-requests.index'),
         ])->all();
     }
 }

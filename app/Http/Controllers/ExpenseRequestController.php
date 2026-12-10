@@ -15,7 +15,18 @@ class ExpenseRequestController extends Controller
 {
     public function index(Request $request, CashService $cash)
     {
-        $admin = $request->user()->hasRole('admin');
+        abort_if($request->user()->hasRole('admin'), 403);
+        return $this->renderIndex($request, $cash, false);
+    }
+
+    public function approvals(Request $request, CashService $cash)
+    {
+        abort_unless($request->user()->hasRole('admin'), 403);
+        return $this->renderIndex($request, $cash, true);
+    }
+
+    private function renderIndex(Request $request, CashService $cash, bool $admin)
+    {
         $query = ExpenseRequest::with('requester', 'reviewer', 'expense');
         if (! $admin) {
             $query->where('requested_by', $request->user()->id);

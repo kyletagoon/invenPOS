@@ -32,7 +32,8 @@ class ExpenseNotificationTest extends TestCase
         ])->assertSessionHasNoErrors();
         $row = ExpenseRequest::sole();
         $this->actingAs($admin)->getJson('/notifications')->assertJsonPath('unread', 1)
-            ->assertJsonPath('items.0.title', 'Expense approval needed');
+            ->assertJsonPath('items.0.title', 'Expense approval needed')
+            ->assertJsonPath('items.0.url', route('admin.expense-approvals.index'));
         $item = $this->getJson('/notifications')->json('items.0');
         $this->postJson('/notifications/seen', ['dynamic_reads' => [
             ['unique_id' => $item['unique_id'], 'version' => $item['version']],
@@ -43,7 +44,8 @@ class ExpenseNotificationTest extends TestCase
         $this->actingAs($admin)->patch(route('expense-requests.reject', $row), ['review_note' => 'Not needed'])->assertSessionHasNoErrors();
         $this->getJson('/notifications')->assertJsonCount(0, 'items');
         $this->actingAs($staff)->getJson('/notifications')->assertJsonPath('items.0.title', 'Expense request Rejected')
-            ->assertJsonPath('unread', 1);
+            ->assertJsonPath('unread', 1)
+            ->assertJsonPath('items.0.url', route('expense-requests.index'));
         $this->postJson('/notifications/seen', ['all' => true])->assertOk();
         $this->getJson('/notifications')->assertJsonPath('unread', 0);
         $this->actingAs($other)->getJson('/notifications')->assertJsonCount(0, 'items');

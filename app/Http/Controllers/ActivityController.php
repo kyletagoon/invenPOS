@@ -37,7 +37,7 @@ class ActivityController extends Controller
         $period = $request->input('period') ?? 'today';
         [$from, $to] = ReportPeriod::range($period);
 
-        $events = $activity->feed($person, $from, $to);
+        $events = $activity->feed($person, $from, $to, viewerIsAdmin: $isAdmin);
         $page = max(1, (int) $request->input('page', 1));
         $feed = new LengthAwarePaginator($events->forPage($page, 50)->values(), $events->count(), 50, $page,
             ['path' => $request->url(), 'query' => $request->query()]);

@@ -40,7 +40,7 @@ class ExpenseRequestTest extends TestCase
         $this->assertDatabaseCount('expense', 0);
         $this->assertEquals(1000, app(CashService::class)->figures(today())['on_hand']);
         $this->patch(route('expense-requests.approve', $row))->assertForbidden();
-        $this->actingAs($admin)->get(route('expense-requests.index'))->assertSee($data['description']);
+        $this->actingAs($admin)->get(route('admin.expense-approvals.index'))->assertSee($data['description']);
         $this->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
         $this->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
         $this->assertDatabaseCount('expense', 1);
@@ -111,5 +111,36 @@ class ExpenseRequestTest extends TestCase
         $this->assertEquals(1000, app(CashService::class)->figures(today())['on_hand']);
         $this->assertSame('Entered twice', $expense->fresh()->void_reason);
     }
+    public function test_expense_pages_are_role_specific_and_links_follow_the_viewer(): void
+    {
+        $admin = $this->user('admin');
+        $staff = $this->user('employee');
+        $adminUrl = route('admin.expense-approvals.index');
+        $staffUrl = route('expense-requests.index');
+
+        $this->get($adminUrl)->assertRedirect(route('login'));
+        $this->get($staffUrl)->assertRedirect(route('login'));
+
+        $this->actingAs($staff)->get($adminUrl)->assertForbidden();
+        $this->get($staffUrl)->assertOk()->assertViewHas('admin', false);
+        $this->get(route('dashboard'))->assertOk()->assertSee($staffUrl);
+        $this->post(route('expense-requests.store'), $this->payload())->assertRedirect($staffUrl);
+        $row = ExpenseRequest::sole();
+        $this->patch(route('expense-requests.approve', $row))->assertForbidden();
+        $this->patch(route('expense-requests.reject', $row), ['review_note' => 'Denied'])->assertForbidden();
+        $this->get('/activity')->assertOk()->assertSee($staffUrl)->assertDontSee($adminUrl)
+            ->assertViewHas('feed', fn ($feed) => collect($feed->items())->firstWhere('title', 'Expense request submitted')['url'] === $staffUrl);
+
+        $this->actingAs($admin)->get($staffUrl)->assertForbidden();
+        $this->get($adminUrl)->assertOk()->assertViewHas('admin', true)->assertSee($row->description);
+        $this->get(route('dashboard'))->assertOk()->assertSee($adminUrl);
+        $this->get('/activity?user_id='.$staff->id)->assertOk()->assertSee($adminUrl)->assertDontSee($staffUrl)
+            ->assertViewHas('feed', fn ($feed) => collect($feed->items())->firstWhere('title', 'Expense request submitted')['url'] === $adminUrl);
+        $this->post(route('expense-requests.store'), $this->payload())->assertForbidden();
+        $this->patch(route('expense-requests.cancel', $row))->assertForbidden();
+        $this->assertSame('pending', $row->fresh()->status);
+        $this->assertDatabaseCount('expense', 0);
+    }
+
 }
 

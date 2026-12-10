@@ -45,7 +45,7 @@
 
             <section aria-labelledby="nav-expense-requests">
                 <div class="sc-nav-label" id="nav-expense-requests">Cash expenses</div>
-                <x-frontend.nav-link :href="route('expense-requests.index')" :active="request()->routeIs('expense-requests.*')" icon="menu-expenses">{{ $isAdminUser ? 'Expense approvals' : 'Expenses' }}</x-frontend.nav-link>
+                <x-frontend.nav-link :href="route($isAdminUser ? 'admin.expense-approvals.index' : 'expense-requests.index')" :active="request()->routeIs('admin.expense-approvals.*', 'expense-requests.*')" icon="menu-expenses">{{ $isAdminUser ? 'Expense approvals' : 'Expenses' }}</x-frontend.nav-link>
             </section>
 
             <section aria-labelledby="nav-activity">

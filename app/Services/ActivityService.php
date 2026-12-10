@@ -98,13 +98,13 @@ class ActivityService
         return $out;
     }
 
-    public function feed(?User $user, Carbon $from, Carbon $to, ?int $limit = null): Collection
+    public function feed(?User $user, Carbon $from, Carbon $to, ?int $limit = null, ?bool $viewerIsAdmin = null): Collection
     {
         $ids = $user ? [$user->id] : User::pluck('id')->all();
 
         $users = User::whereIn('id', $ids)->get()->keyBy('id');
 
-        $feed = $this->events($ids, $from, $to, $limit)
+        $feed = $this->events($ids, $from, $to, $limit, $viewerIsAdmin ?? ($user === null || $user->hasRole('admin')))
             ->map(fn (array $e) => $e + ['user_model' => $users->get($e['user_id'])])
             ->sortByDesc('time');
 
@@ -115,14 +115,14 @@ class ActivityService
     {
         $names = $users->pluck('name', 'id');
 
-        return $this->events($users->pluck('id')->all(), $from, $to, $limit)
+        return $this->events($users->pluck('id')->all(), $from, $to, $limit, true)
             ->map(fn (array $e) => $e + ['who' => $names[$e['user_id']] ?? ''])
             ->sortByDesc('time')
             ->take($limit)
             ->values();
     }
 
-    private function events(array $ids, Carbon $from, Carbon $to, ?int $limit = null): Collection
+    private function events(array $ids, Carbon $from, Carbon $to, ?int $limit = null, bool $viewerIsAdmin = false): Collection
     {
         $range = [$from, $to];
         $events = collect();
@@ -274,7 +274,7 @@ class ActivityService
                 'detail' => 'Requested ₱'.number_format($r->amount, 2).' (not a cash movement)',
                 'remarks' => $r->description,
                 'amount' => null,
-                'url' => route('expense-requests.index'),
+                'url' => route($viewerIsAdmin ? 'admin.expense-approvals.index' : 'expense-requests.index'),
             ]);
         }
         $reviewedExpenses = $cap(\App\Models\ExpenseRequest::with('reviewer', 'requester')->where(fn ($q) => $q->whereIn('requested_by', $ids)->orWhereIn('reviewed_by', $ids))->whereBetween('reviewed_at', $range), 'reviewed_at')->get();
@@ -287,7 +287,7 @@ class ActivityService
                 'detail' => $r->description.' · Requested by '.($r->requester?->name ?? 'Staff').' · '.($r->status === 'cancelled' ? 'Cancelled by ' : 'Reviewed by ').($r->reviewer?->name ?? 'Admin'),
                 'remarks' => $r->review_note,
                 'amount' => null,
-                'url' => route('expense-requests.index'),
+                'url' => route($viewerIsAdmin ? 'admin.expense-approvals.index' : 'expense-requests.index'),
             ]);
         }
 

@@ -106,10 +106,10 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
 
     Route::get('/low-stock', [LowStockController::class, 'index'])->name('low-stock.index');
 
-    Route::get('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'index'])->name('expense-requests.index');
-    Route::post('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'store'])->name('expense-requests.store');
+    Route::get('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'index'])->middleware('role:employee')->name('expense-requests.index');
+    Route::post('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'store'])->middleware('role:employee')->name('expense-requests.store');
 
-    Route::patch('/expense-requests/{expenseRequest}/cancel', [\App\Http\Controllers\ExpenseRequestController::class, 'cancel'])->name('expense-requests.cancel');
+    Route::patch('/expense-requests/{expenseRequest}/cancel', [\App\Http\Controllers\ExpenseRequestController::class, 'cancel'])->middleware('role:employee')->name('expense-requests.cancel');
 
     // Stock requests (employees see their own, admins see all)
     Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
@@ -133,6 +133,7 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
     Route::patch('/stock-requests/{stockRequest}/approve', [StockRequestController::class, 'approve'])->name('stock-requests.approve');
     Route::patch('/stock-requests/{stockRequest}/reject', [StockRequestController::class, 'reject'])->name('stock-requests.reject');
 
+    Route::get('/admin/expense-approvals', [\App\Http\Controllers\ExpenseRequestController::class, 'approvals'])->name('admin.expense-approvals.index');
     Route::patch('/expense-requests/{expenseRequest}/approve', [\App\Http\Controllers\ExpenseRequestController::class, 'approve'])->name('expense-requests.approve');
     Route::patch('/expense-requests/{expenseRequest}/reject', [\App\Http\Controllers\ExpenseRequestController::class, 'reject'])->name('expense-requests.reject');
 

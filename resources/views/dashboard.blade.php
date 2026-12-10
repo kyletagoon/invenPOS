@@ -80,7 +80,7 @@
         <div class="val">{{ $pendingApprovals }}</div>
         <div class="sub">Stock {{ Str::plural('request', $pendingApprovals) }} waiting</div>
     </div></div></a></div>
-    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-requests" href="{{ route('expense-requests.index') }}"><div class="card h-100"><div class="card-body p-3">
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-requests" href="{{ route('admin.expense-approvals.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Pending expense approvals</span><span class="ico">₱</span></div>
         <div class="val">{{ $pendingExpenseApprovals }}</div>
         <div class="sub">Cash requests waiting</div>
