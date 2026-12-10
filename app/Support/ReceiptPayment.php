@@ -62,7 +62,7 @@ class ReceiptPayment
             ->where(fn ($query) => $query->where('m_payment', '!=', 'other')
                 ->orWhereRaw("INSTR(COALESCE(reference_no, ''), '·') = 0"))
             ->distinct()->pluck('m_payment') as $method) {
-            if (! in_array($method, $configured, true) && in_array($method, ['cash', 'gcash', 'maya', 'card', 'bank_transfer', 'other'], true)) {
+            if (! in_array($method, $configured, true) && in_array($method, ['cash', 'gcash', 'maya', 'card', 'bank_transfer'], true)) {
                 $archived[$method] = strtoupper(str_replace('_', ' ', $method)).' (historical)';
             }
         }

@@ -102,6 +102,15 @@ class ReceiptPaymentFiltersTest extends TestCase
         }
     }
 
+    public function test_generic_other_history_is_not_offered_but_its_receipts_remain_visible(): void
+    {
+        $admin = $this->user();
+        $sale = $this->sale($admin, [['other', null, 100]]);
+        $page = $this->actingAs($admin)->get('/receipts?period=all_time')->assertOk();
+        $this->assertArrayNotHasKey('other', $page->viewData('archivedPaymentFilters'));
+        $page->assertDontSee('OTHER (historical)')->assertSee($sale->receipt_no);
+    }
+
     public function test_archived_payment_filters_preserve_staff_ownership(): void
     {
         $staff = $this->user('employee');

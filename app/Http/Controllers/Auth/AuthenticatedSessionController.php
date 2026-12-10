@@ -41,6 +41,7 @@ class AuthenticatedSessionController extends Controller
         $user->save();
 
         $request->session()->regenerate();
+        $request->session()->put('login_success', true);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

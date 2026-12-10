@@ -32,6 +32,7 @@ $frontend_theme_init = [
     <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
 </head>
 <body class="sc-app" data-page="{{ request()->route()?->getName() }}">
+@include('partials.login-success')
 @php
     $lowStockCount = $lowStockCount ?? 0;
 

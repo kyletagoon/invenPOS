@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -47,7 +48,7 @@ class AuthenticationTest extends TestCase
     {
         $this->freezeSecond();
         $user = User::factory()->create();
-        $user->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin'));
+        $user->assignRole(Role::findOrCreate('admin'));
 
         $response = $this->post('/login', [
             'username' => $user->username,
@@ -71,6 +72,19 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $this->assertNull($user->fresh()->last_login_at);
+    }
+
+    public function test_success_notice_appears_once_after_login_and_not_after_failure(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::findOrCreate('employee'));
+        $this->get('/login')->assertDontSee('id="loginSuccess"', false);
+        $this->post('/login', ['username' => $user->username, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors('username')->assertSessionMissing('login_success');
+        $this->post('/login', ['username' => $user->username, 'password' => 'password'])
+            ->assertRedirect('/dashboard')->assertSessionHas('login_success', true);
+        $this->get('/dashboard')->assertOk()->assertSee('id="loginSuccess"', false)->assertSee('Login successful');
+        $this->get('/dashboard')->assertOk()->assertDontSee('id="loginSuccess"', false);
     }
 
     public function test_users_can_logout(): void

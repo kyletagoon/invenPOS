@@ -18,6 +18,7 @@
         <script src="{{ asset('js/frontend/text-fields.js') }}" defer></script>
     </head>
     <body class="font-sans antialiased">
+        @include('partials.login-success')
         @include('partials.unsaved-warning')
         <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
             @include('layouts.navigation')
