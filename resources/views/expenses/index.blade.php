@@ -27,7 +27,12 @@
 
 <div class="card mb-4"><div class="card-body">
     <h5>Add expense</h5>
-    <form data-unsaved="new expense" method="POST" action="{{ route('expenses.store') }}" class="row g-2 align-items-end">
+    <div class="border rounded p-3 mb-3">
+        <div class="small text-muted">Available cash on hand (today)</div>
+        <div class="fs-4 fw-bold">₱{{ number_format($cashOnHand, 2) }}</div>
+        <div class="small text-muted">Balance as of page load. The system rechecks the latest balance before saving.</div>
+    </div>
+    <form id="adminExpenseForm" data-cash-cents="{{ (int) round($cashOnHand * 100) }}" data-today="{{ today()->toDateString() }}" data-unsaved="new expense" method="POST" action="{{ route('expenses.store') }}" class="row g-2 align-items-end">
         @csrf
         <div class="col-md-2">
             <label class="form-label small mb-1">Date</label>
@@ -67,13 +72,14 @@
             <label class="form-label small mb-1">Amount</label>
             <div class="input-group">
                 <span class="input-group-text">₱</span>
-                <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount') }}" placeholder="0.00"
+                <input type="number" step="0.01" min="0.01" name="amount" id="adminExpenseAmount" max="{{ $cashOnHand }}" aria-describedby="adminExpenseCashFeedback" value="{{ old('amount') }}" placeholder="0.00"
                        class="form-control @error('amount') is-invalid @enderror" required>
             </div>
             @error('amount') <div class="text-danger small">{{ $message }}</div> @enderror
         </div>
         <div class="col-12">
-            <button class="btn btn-success">Save expense</button>
+            <div id="adminExpenseCashFeedback" role="status" aria-live="polite" class="small mb-2"></div>
+            <button id="adminExpenseSave" class="btn btn-success">Save expense</button>
         </div>
     </form>
 </div></div>
@@ -128,4 +134,6 @@
 </table></div>
 
 {{ $expenses->links() }}
+<script src="{{ asset('js/frontend/expense-cash.js') }}?v={{ filemtime(public_path('js/frontend/expense-cash.js')) }}" defer></script>
 @endsection
+
