@@ -48,4 +48,25 @@ class ExpenseNotificationTest extends TestCase
         $this->getJson('/notifications')->assertJsonPath('unread', 0);
         $this->actingAs($other)->getJson('/notifications')->assertJsonCount(0, 'items');
     }
+    public function test_expense_feed_limits_items_but_mark_all_covers_older_requests(): void
+    {
+        $admin = $this->user('admin');
+        $staff = $this->user('employee');
+        for ($i = 0; $i < 25; $i++) {
+            ExpenseRequest::create([
+                'request_id' => (string) Str::uuid(), 'requested_by' => $staff->id,
+                'amount' => 500, 'expense_category' => 'Other',
+                'description' => 'Parcel '.$i, 'status' => 'pending',
+            ]);
+        }
+        $this->actingAs($admin)->getJson('/notifications')->assertJsonCount(20, 'items')->assertJsonPath('unread', 20);
+        $this->postJson('/notifications/seen', ['all' => true])->assertOk();
+        $this->getJson('/notifications')->assertJsonPath('unread', 0);
+        $this->actingAs($staff)->post(route('expense-requests.store'), [
+            'request_id' => (string) Str::uuid(), 'amount' => 50,
+            'expense_category' => 'Other', 'description' => 'New parcel',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->getJson('/notifications')->assertJsonPath('unread', 1);
+    }
 }
+

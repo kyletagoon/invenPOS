@@ -81,8 +81,8 @@ class StoreRecordIntegrityTest extends TestCase
             'amount' => 75, 'user_id' => $user->id]);
         $url = route('expenses.void', $expense);
         $this->patch($url)->assertSessionHasErrors('void_reason');
-        $this->patch($url, ['void_reason' => 'Duplicate entry'])->assertSessionHasNoErrors();
-        $this->patch($url, ['void_reason' => 'Second reason'])->assertSessionHasNoErrors();
+        $this->patch($url, ['void_reason' => 'Duplicate entry', 'cash_restored' => '1'])->assertSessionHasNoErrors();
+        $this->patch($url, ['void_reason' => 'Second reason', 'cash_restored' => '1'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('expense', ['id' => $expense->id, 'amount' => 75, 'voided_by' => $user->id, 'void_reason' => 'Duplicate entry']);
         $this->assertEquals(0, app(CashService::class)->expenses(today()));
         $this->get('/expenses')->assertOk()->assertSee('Duplicate entry')->assertSee('Voided');
@@ -137,3 +137,4 @@ class StoreRecordIntegrityTest extends TestCase
         $this->assertDatabaseHas('stock_count_corrections', ['user_id' => $admin->id, 'reason' => '']);
     }
 }
+

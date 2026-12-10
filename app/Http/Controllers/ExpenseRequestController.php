@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class ExpenseRequestController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, CashService $cash)
     {
         $admin = $request->user()->hasRole('admin');
         $query = ExpenseRequest::with('requester', 'reviewer', 'expense');
@@ -24,6 +24,7 @@ class ExpenseRequestController extends Controller
             'requests' => $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")->latest('id')->paginate(15),
             'categories' => ExpenseController::CATEGORIES,
             'admin' => $admin,
+            'cashOnHand' => $admin ? max(0, $cash->figures(today())['on_hand']) : null,
             'requestId' => (string) Str::uuid(),
         ]);
     }
@@ -53,7 +54,7 @@ class ExpenseRequestController extends Controller
             DB::table('cash_drawer_locks')->where('id', 1)->update(['id' => 1]);
             $row = ExpenseRequest::lockForUpdate()->findOrFail($expenseRequest->id);
             if ($row->status !== 'pending') {
-                return back()->with('status', 'Request already reviewed.');
+                return back()->with('status', 'Request is no longer pending.');
             }
             if ((float) $row->amount > $cash->figures(now())['on_hand'] + 0.009) {
                 throw ValidationException::withMessages(['amount' => 'Insufficient cash in the drawer.']);
@@ -77,6 +78,16 @@ class ExpenseRequestController extends Controller
         $updated = ExpenseRequest::whereKey($expenseRequest->id)->where('status', 'pending')->update([
             'status' => 'rejected', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'review_note' => $data['review_note'],
         ]);
-        return back()->with('status', $updated ? 'Expense request rejected.' : 'Request already reviewed.');
+        return back()->with('status', $updated ? 'Expense request rejected.' : 'Request is no longer pending.');
+    }
+    public function cancel(Request $request, ExpenseRequest $expenseRequest)
+    {
+        abort_unless(! $request->user()->hasRole('admin') && $expenseRequest->requested_by == $request->user()->id, 403);
+        $updated = ExpenseRequest::whereKey($expenseRequest->id)->where('status', 'pending')->update([
+            'status' => 'cancelled', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(),
+            'review_note' => null,
+        ]);
+        return back()->with('status', $updated ? 'Expense request cancelled.' : 'Request is no longer pending.');
     }
 }
+

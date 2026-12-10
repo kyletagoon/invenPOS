@@ -13,6 +13,7 @@
 @if (session('status'))<div class="alert alert-success">{{ session('status') }}</div>@endif
 
 @error('void_reason')<div class="alert alert-danger">{{ $message }}</div>@enderror
+@error('cash_restored')<div class="alert alert-danger">{{ $message }}</div>@enderror
 
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body">
@@ -121,6 +122,10 @@
                             <form method="POST" action="{{ route('expenses.void', $e) }}">
                                 @csrf @method('PATCH')
                                 <input class="form-control my-1" name="void_reason" aria-label="Reason for voiding expense" placeholder="Reason for voiding" required maxlength="255">
+                                <label class="form-check text-start my-2">
+                                    <input type="checkbox" name="cash_restored" value="1" class="form-check-input" required>
+                                    <span class="form-check-label small">I confirm this cash never left the drawer or was returned on the original expense date. Voiding changes that day's cash and reports.</span>
+                                </label>
                                 <button class="btn btn-sm btn-outline-danger">Confirm void</button>
                             </form>
                         </details>
@@ -136,4 +141,5 @@
 {{ $expenses->links() }}
 <script src="{{ asset('js/frontend/expense-cash.js') }}?v={{ filemtime(public_path('js/frontend/expense-cash.js')) }}" defer></script>
 @endsection
+
 

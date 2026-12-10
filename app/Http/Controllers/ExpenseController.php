@@ -80,14 +80,21 @@ class ExpenseController extends Controller
 
     public function void(Request $request, Expense $expense): RedirectResponse
     {
-        $data = $request->validate(['void_reason' => ['required', 'string', 'max:255']]);
-        $updated = Expense::active()->whereKey($expense->id)->update([
-            'void_reason' => $data['void_reason'],
-            'voided_by' => $request->user()->id,
-            'voided_by_name' => $request->user()->name,
-            'voided_at' => now(),
+        $data = $request->validate([
+            'void_reason' => ['required', 'string', 'max:255'],
+            'cash_restored' => ['required', 'accepted'],
         ]);
+        $updated = DB::transaction(function () use ($request, $expense, $data) {
+            DB::table('cash_drawer_locks')->where('id', 1)->update(['id' => 1]);
+            return Expense::active()->whereKey($expense->id)->update([
+                'void_reason' => $data['void_reason'],
+                'voided_by' => $request->user()->id,
+                'voided_by_name' => $request->user()->name,
+                'voided_at' => now(),
+            ]);
+        }, 5);
 
         return back()->with('status', $updated ? 'Expense voided.' : 'Expense already voided.');
     }
 }
+

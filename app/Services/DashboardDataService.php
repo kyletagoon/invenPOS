@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\ExpenseRequest;
 use App\Models\Product;
 use App\Models\Remittance;
 use App\Models\Sale;
@@ -47,6 +48,7 @@ class DashboardDataService
                 'cashToday' => $this->cash->figures(today()),
                 'week' => $this->overview->for($salesFilters),
                 'pendingApprovals' => StockRequest::where('status', 'pending')->count(),
+                'pendingExpenseApprovals' => ExpenseRequest::where('status', 'pending')->count(),
                 'expensesToday' => (float) Expense::active()->whereDate('expense_date', now()->toDateString())->sum('amount'),
                 'team' => $people->map(fn (User $p) => ['user' => $p, 's' => $summaries[$p->id]]),
                 'remitByUser' => Remittance::whereBetween('remitted_at', [$from, $to])
@@ -65,6 +67,7 @@ class DashboardDataService
                     ->where('payments.m_payment', 'cash')
                     ->sum('payments.amount'),
                 'myRemitted' => (float) Remittance::where('user_id', $user->id)->whereBetween('remitted_at', [$from, $to])->sum('amount'),
+                'myPendingExpenses' => ExpenseRequest::where('requested_by', $user->id)->where('status', 'pending')->count(),
                 'myPending' => StockRequest::where('requested_by', $user->id)->where('status', 'pending')->count(),
             ];
         }
@@ -72,3 +75,4 @@ class DashboardDataService
         return $data;
     }
 }
+

@@ -109,6 +109,8 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin|employee'])
     Route::get('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'index'])->name('expense-requests.index');
     Route::post('/expense-requests', [\App\Http\Controllers\ExpenseRequestController::class, 'store'])->name('expense-requests.store');
 
+    Route::patch('/expense-requests/{expenseRequest}/cancel', [\App\Http\Controllers\ExpenseRequestController::class, 'cancel'])->name('expense-requests.cancel');
+
     // Stock requests (employees see their own, admins see all)
     Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
 
@@ -166,4 +168,5 @@ Route::middleware(['auth', EnsurePasswordChanged::class, 'role:admin'])->group(f
 });
 
 require __DIR__.'/auth.php';
+
 

@@ -7,6 +7,9 @@
 @if($errors->any())
     <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
+@if($admin)
+<div class="alert alert-light border">Available cash on hand: <strong>₱{{ number_format($cashOnHand, 2) }}</strong> <span class="small text-muted">(rechecked at approval)</span></div>
+@endif
 @if(!$admin)
 <div class="card mb-3"><div class="card-body">
     <h5>Request expense</h5>
@@ -40,14 +43,25 @@
 <td>{{ $row->expense?->voided_at ? 'Voided' : ucfirst($row->status) }}</td>
 <td>
 @if($admin && $row->status === 'pending')
-<form method="POST" class="d-flex flex-column gap-2">
+<form method="POST" action="{{ route('expense-requests.approve', $row) }}" class="d-flex flex-column gap-2 mb-2"
+    data-confirm="Release ₱{{ number_format($row->amount, 2) }} for {{ $row->description }}? Estimated remaining cash: ₱{{ number_format($cashOnHand - (float) $row->amount, 2) }}. The latest balance will be checked."
+    data-confirm-title="Confirm expense approval" data-confirm-ok="Approve expense" data-confirm-class="btn-success">
     @csrf @method('PATCH')
-    <label class="visually-hidden" for="note-{{ $row->id }}">Review remarks</label>
-    <input id="note-{{ $row->id }}" class="form-control" name="review_note" maxlength="255" placeholder="Review remarks (required for rejection)">
-    <div class="d-flex gap-2">
-        <button class="btn btn-success btn-sm" formaction="{{ route('expense-requests.approve', $row) }}">Approve &amp; release cash</button>
-        <button class="btn btn-outline-danger btn-sm" formaction="{{ route('expense-requests.reject', $row) }}">Reject</button>
-    </div>
+    <label class="visually-hidden" for="note-{{ $row->id }}">Approval remarks</label>
+    <input id="note-{{ $row->id }}" class="form-control" name="review_note" maxlength="255" placeholder="Approval remarks (optional)">
+    <button class="btn btn-success btn-sm" @disabled((float) $row->amount > $cashOnHand)>Approve &amp; release cash</button>
+    @if((float) $row->amount > $cashOnHand)<small class="text-danger">Insufficient cash. Refresh after cash becomes available.</small>@endif
+</form>
+<form method="POST" action="{{ route('expense-requests.reject', $row) }}" class="d-flex flex-column gap-2"
+    data-confirm="Reject this expense request?" data-confirm-title="Confirm rejection" data-confirm-ok="Reject expense">
+    @csrf @method('PATCH')
+    <input class="form-control" name="review_note" maxlength="255" placeholder="Rejection reason" aria-label="Rejection reason" required>
+    <button class="btn btn-outline-danger btn-sm">Reject</button>
+</form>
+@elseif(!$admin && $row->status === 'pending')
+<form method="POST" action="{{ route('expense-requests.cancel', $row) }}" data-confirm="Cancel this pending expense request?" data-confirm-ok="Cancel request">
+    @csrf @method('PATCH')
+    <button class="btn btn-outline-secondary btn-sm">Cancel request</button>
 </form>
 @else
 {{ $row->review_note ?? '—' }}
@@ -60,3 +74,4 @@
 </tbody></table></div></div>
 <div class="mt-3">{{ $requests->links() }}</div>
 @endsection
+

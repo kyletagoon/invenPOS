@@ -58,7 +58,7 @@ class RemarksVisibilityTest extends TestCase
         $admin = $this->user('admin');
         $this->actingAs($admin);
         $expense = Expense::create(['description' => 'Taxi', 'expense_date' => today(), 'amount' => 75, 'user_id' => $admin->id]);
-        $this->patch(route('expenses.void', $expense), ['void_reason' => 'Duplicate expense'])->assertSessionHasNoErrors();
+        $this->patch(route('expenses.void', $expense), ['void_reason' => 'Duplicate expense', 'cash_restored' => '1'])->assertSessionHasNoErrors();
         $this->get('/expenses')->assertOk()->assertSee('Reason / Remarks')->assertSee('Duplicate expense');
         $this->post('/cash/open', ['opening_amount' => 1000, 'note' => 'Opening counted'])->assertSessionHasNoErrors();
         $counts = app(DailyStockCounts::class);
@@ -68,3 +68,4 @@ class RemarksVisibilityTest extends TestCase
         $this->assertDatabaseHas('stock_count_corrections', ['reason' => 'Recount verified']);
     }
 }
+

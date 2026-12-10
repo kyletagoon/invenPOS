@@ -63,7 +63,7 @@ class NotificationFeedService
         ];
     }
 
-    private function dynamicItems(User $user): Collection
+    private function dynamicItems(User $user, bool $allExpenses = false): Collection
     {
         $admin = $user->hasRole('admin');
         $items = collect();
@@ -131,6 +131,20 @@ class NotificationFeedService
             $expenseQuery->where('requested_by', $user->id)
                 ->whereIn('status', ['approved', 'rejected']);
         }
+        // Normal polling needs only the newest 20 unread-first expense events.
+        // Explicit mark-all and read verification still see the full eligible set.
+        if (! $allExpenses) {
+            $key = DB::connection()->getDriverName() === 'mysql'
+                ? "CONCAT('expense_', expense_requests.id)"
+                : "('expense_' || expense_requests.id)";
+            $expenseQuery->leftJoin('notification_reads as expense_reads', function ($join) use ($user, $key) {
+                $join->on('expense_reads.notification_key', '=', DB::raw($key))
+                    ->where('expense_reads.user_id', '=', $user->id);
+            })->select('expense_requests.*')
+                ->orderByRaw('CASE WHEN expense_reads.read_at IS NULL OR expense_reads.read_at < expense_requests.updated_at THEN 0 ELSE 1 END')
+                ->orderByDesc($admin ? 'expense_requests.created_at' : 'expense_requests.reviewed_at')
+                ->orderByDesc('expense_requests.id')->limit(20);
+        }
         $expenses = $expenseQuery->get()->map(function ($row) use ($admin) {
             $time = $admin ? $row->created_at : ($row->reviewed_at ?? $row->created_at);
             return [
@@ -184,7 +198,7 @@ class NotificationFeedService
                 ->whereNull('requester_read_at')->toBase()->update(['requester_read_at' => now()]);
         }
         if ($dynamicReads) {
-            $current = $this->dynamicItems($user)->filter(fn ($item) => $user->hasRole('admin') || str_starts_with($item['unique_id'], 'expense_'))->keyBy('unique_id');
+            $current = $this->dynamicItems($user, true)->filter(fn ($item) => $user->hasRole('admin') || str_starts_with($item['unique_id'], 'expense_'))->keyBy('unique_id');
             $items = collect($dynamicReads)->filter(function ($read) use ($current) {
                 return isset($current[$read['unique_id']])
                     && hash_equals($current[$read['unique_id']]['version'], $read['version']);
@@ -205,7 +219,7 @@ class NotificationFeedService
                     ->whereRaw('COALESCE(reviewed_at, created_at) <= ?', [$cutoff])
                     ->toBase()->update(['requester_read_at' => $cutoff]);
             }
-            $items = $this->dynamicItems($user)->filter(fn ($item) => $item['time_raw']->lte($cutoff)
+            $items = $this->dynamicItems($user, true)->filter(fn ($item) => $item['time_raw']->lte($cutoff)
                 && ($user->hasRole('admin') || str_starts_with($item['unique_id'], 'expense_')));
             $this->saveReads($user, $items);
         });
@@ -224,4 +238,5 @@ class NotificationFeedService
         }
     }
 }
+
 

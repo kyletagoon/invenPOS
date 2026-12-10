@@ -88,12 +88,20 @@ class PosController extends Controller
         abort_unless($request->user()?->hasRole('admin'), 403);
         $validated = $request->validate(['void_reason' => ['required', 'string', 'max:255']]);
         DB::transaction(function () use ($sale, $validated, $request) {
+            // Coordinate cash-reducing voids with expense approvals and remittances.
+            DB::table('cash_drawer_locks')->where('id', 1)->update(['id' => 1]);
             $sale = Sale::with('items')->lockForUpdate()->findOrFail($sale->id);
             if ($sale->status !== Sale::STATUS_COMPLETED) {
                 throw ValidationException::withMessages(['void_reason' => 'Only a completed sale can be voided, once.']);
             }
             if (Exchange::where('sale_id', $sale->id)->exists()) {
                 throw ValidationException::withMessages(['void_reason' => 'This receipt already has exchanges. It cannot be voided without reviewing those stock movements.']);
+            }
+            if ($sale->created_at->isToday()) {
+                $cashPaid = (float) $sale->payments()->where('m_payment', 'cash')->sum('amount');
+                if ($cashPaid > 0 && $cashPaid > app(\App\Services\CashService::class)->figures(today())['on_hand'] + 0.009) {
+                    throw ValidationException::withMessages(['void_reason' => 'Insufficient cash in the drawer to reverse this cash sale.']);
+                }
             }
             $products = Product::whereIn('id', $sale->items->pluck('product_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($sale->items as $item) {
@@ -126,3 +134,4 @@ class PosController extends Controller
         return view('pos.receipt', compact('sale', 'change'));
     }
 }
+

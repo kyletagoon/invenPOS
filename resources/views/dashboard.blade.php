@@ -80,6 +80,11 @@
         <div class="val">{{ $pendingApprovals }}</div>
         <div class="sub">Stock {{ Str::plural('request', $pendingApprovals) }} waiting</div>
     </div></div></a></div>
+    <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-requests" href="{{ route('expense-requests.index') }}"><div class="card h-100"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Pending expense approvals</span><span class="ico">₱</span></div>
+        <div class="val">{{ $pendingExpenseApprovals }}</div>
+        <div class="sub">Cash requests waiting</div>
+    </div></div></a></div>
     <div class="col-6 col-md-4 col-xl-2"><a class="stat sc-stat-expenses" href="{{ route('expenses.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Expenses today</span><span class="ico">−</span></div>
         <div class="val">₱{{ number_format($expensesToday, 2) }}</div>
@@ -100,6 +105,11 @@
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">My pending requests</span><span class="ico">…</span></div>
         <div class="val">{{ $myPending }}</div>
         <div class="sub">View my requests and approval decisions</div>
+    </div></div></a></div>
+    <div class="col-6 col-lg-3"><a class="stat sc-stat-requests" href="{{ route('expense-requests.index') }}"><div class="card h-100"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">My pending expenses</span><span class="ico">₱</span></div>
+        <div class="val">{{ $myPendingExpenses }}</div>
+        <div class="sub">Cash requests awaiting approval</div>
     </div></div></a></div>
     <div class="col-6 col-lg-3"><a class="stat sc-stat-warning" href="{{ route('low-stock.index') }}"><div class="card h-100"><div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Low stock</span><span class="ico">!</span></div>
@@ -283,3 +293,4 @@ $frontend_dashboard_chart = [
 <script src="{{ asset('js/frontend/dashboard-chart.js') }}"></script>
 @endif
 @endsection
+

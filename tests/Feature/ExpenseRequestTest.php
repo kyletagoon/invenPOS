@@ -73,4 +73,43 @@ class ExpenseRequestTest extends TestCase
             $this->post(route('expense-requests.store'), $this->payload($amount))->assertSessionHasErrors('amount');
         }
     }
+    public function test_only_owner_can_cancel_pending_request_without_releasing_cash(): void
+    {
+        $admin = $this->user('admin');
+        $staff = $this->user('employee');
+        $other = $this->user('employee');
+        $this->actingAs($admin)->post(route('cash.open'), ['opening_amount' => 1000])->assertSessionHasNoErrors();
+        $this->actingAs($staff)->post(route('expense-requests.store'), $this->payload())->assertSessionHasNoErrors();
+        $row = ExpenseRequest::sole();
+        $url = route('expense-requests.cancel', $row);
+        $this->actingAs($other)->patch($url)->assertForbidden();
+        $this->actingAs($admin)->patch($url)->assertForbidden();
+        $this->actingAs($staff)->patch($url)->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $row->fresh()->status);
+        $this->actingAs($admin)->patch(route('expense-requests.approve', $row))->assertSessionHasNoErrors();
+        $this->assertSame('cancelled', $row->fresh()->status);
+        $this->assertDatabaseCount('expense', 0);
+        $this->assertEquals(1000, app(CashService::class)->figures(today())['on_hand']);
+        $this->getJson('/notifications')->assertJsonPath('unread', 0);
+        $this->get('/activity')->assertOk()->assertSee('Expense request cancelled');
+    }
+
+    public function test_void_requires_cash_return_confirmation_and_restores_cash_once(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->post(route('cash.open'), ['opening_amount' => 1000])->assertSessionHasNoErrors();
+        $this->post(route('expenses.store'), [
+            'expense_date' => today()->toDateString(), 'expense_category' => 'Other',
+            'description' => 'Parcel', 'amount' => 500,
+        ])->assertSessionHasNoErrors();
+        $expense = \App\Models\Expense::sole();
+        $url = route('expenses.void', $expense);
+        $this->patch($url, ['void_reason' => 'Entered twice'])->assertSessionHasErrors('cash_restored');
+        $this->assertEquals(500, app(CashService::class)->figures(today())['on_hand']);
+        $this->patch($url, ['void_reason' => 'Entered twice', 'cash_restored' => '1'])->assertSessionHasNoErrors();
+        $this->patch($url, ['void_reason' => 'Repeated', 'cash_restored' => '1'])->assertSessionHasNoErrors();
+        $this->assertEquals(1000, app(CashService::class)->figures(today())['on_hand']);
+        $this->assertSame('Entered twice', $expense->fresh()->void_reason);
+    }
 }
+

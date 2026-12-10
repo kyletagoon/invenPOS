@@ -20,36 +20,39 @@ class CashDrawerController extends Controller
             'note'           => ['nullable', 'string', 'max:255'],
         ]);
 
-        $today    = today();
-        $amount   = round((float) $data['opening_amount'], 2);
-        if ($opening = $cash->opening($today)) {
-            return $this->alreadyOpened($opening);
-        }
-        $expected = $cash->expectedOpening($today);
+        return DB::transaction(function () use ($data, $cash) {
+            DB::table('cash_drawer_locks')->where('id', 1)->update(['id' => 1]);
+            $today    = today();
+            $amount   = round((float) $data['opening_amount'], 2);
+            if ($opening = $cash->opening($today)) {
+                return $this->alreadyOpened($opening);
+            }
+            $expected = $cash->expectedOpening($today);
 
-        // A different amount needs a short reason
-        if ($expected !== null && abs($amount - $expected) > 0.009 && blank($data['note'] ?? null)) {
-            return back()->withInput()->withErrors(
-                ['note' => 'The amount is different from the expected cash. Please add a short note.'],
-                'opening'
+            // A different amount needs a short reason
+            if ($expected !== null && abs($amount - $expected) > 0.009 && blank($data['note'] ?? null)) {
+                return back()->withInput()->withErrors(
+                    ['note' => 'The amount is different from the expected cash. Please add a short note.'],
+                    'opening'
+                );
+            }
+
+            $opening = CashOpening::firstOrCreate(
+                ['business_date' => $today->toDateString()],
+                [
+                    'expected_amount' => $expected,
+                    'opening_amount'  => $amount,
+                    'note'            => $data['note'] ?? null,
+                    'user_id'         => Auth::id(),
+                ]
             );
-        }
 
-        $opening = CashOpening::firstOrCreate(
-            ['business_date' => $today->toDateString()],
-            [
-                'expected_amount' => $expected,
-                'opening_amount'  => $amount,
-                'note'            => $data['note'] ?? null,
-                'user_id'         => Auth::id(),
-            ]
-        );
+            if (! $opening->wasRecentlyCreated) {
+                return $this->alreadyOpened($opening);
+            }
 
-        if (! $opening->wasRecentlyCreated) {
-            return $this->alreadyOpened($opening);
-        }
-
-        return back()->with('cash_status', 'Opening balance saved: ₱'.number_format($opening->opening_amount, 2));
+            return back()->with('cash_status', 'Opening balance saved: ₱'.number_format($opening->opening_amount, 2));
+        }, 5);
     }
 
     private function alreadyOpened(CashOpening $opening): RedirectResponse
@@ -101,3 +104,4 @@ class CashDrawerController extends Controller
         }, 5);
     }
 }
+

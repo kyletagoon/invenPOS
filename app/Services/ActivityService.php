@@ -271,22 +271,22 @@ class ActivityService
                 'time' => $r->created_at,
                 'type' => 'expense',
                 'title' => 'Expense request submitted',
-                'detail' => $r->description,
+                'detail' => 'Requested ₱'.number_format($r->amount, 2).' (not a cash movement)',
                 'remarks' => $r->description,
-                'amount' => (float) $r->amount,
+                'amount' => null,
                 'url' => route('expense-requests.index'),
             ]);
         }
-        $reviewedExpenses = $cap(\App\Models\ExpenseRequest::with('reviewer')->whereIn('requested_by', $ids)->whereBetween('reviewed_at', $range), 'reviewed_at')->get();
+        $reviewedExpenses = $cap(\App\Models\ExpenseRequest::with('reviewer', 'requester')->where(fn ($q) => $q->whereIn('requested_by', $ids)->orWhereIn('reviewed_by', $ids))->whereBetween('reviewed_at', $range), 'reviewed_at')->get();
         foreach ($reviewedExpenses as $r) {
             $events->push([
-                'user_id' => $r->requested_by,
+                'user_id' => in_array($r->reviewed_by, $ids) ? $r->reviewed_by : $r->requested_by,
                 'time' => $r->reviewed_at,
                 'type' => 'expense',
                 'title' => 'Expense request '.$r->status,
-                'detail' => $r->description.' · Reviewed by '.($r->reviewer?->name ?? 'Admin'),
+                'detail' => $r->description.' · Requested by '.($r->requester?->name ?? 'Staff').' · '.($r->status === 'cancelled' ? 'Cancelled by ' : 'Reviewed by ').($r->reviewer?->name ?? 'Admin'),
                 'remarks' => $r->review_note,
-                'amount' => (float) $r->amount,
+                'amount' => null,
                 'url' => route('expense-requests.index'),
             ]);
         }
@@ -298,8 +298,23 @@ class ActivityService
                 'time' => $e->created_at,
                 'type' => 'expense',
                 'title' => 'Recorded expense: '.$e->description,
-                'detail' => $e->expense_category ?: '',
+                'detail' => ($e->expense_category ?: 'Other').' · Cash deduction'.($e->voided_at ? ' (voided)' : ''),
                 'amount' => (float) $e->amount,
+                'url' => null,
+            ]);
+        }
+
+        $voidedExpenses = $cap(Expense::where(fn ($q) => $q->whereIn('user_id', $ids)->orWhereIn('voided_by', $ids))
+            ->whereBetween('voided_at', $range), 'voided_at')->get();
+        foreach ($voidedExpenses as $e) {
+            $events->push([
+                'user_id' => in_array($e->voided_by, $ids) ? $e->voided_by : $e->user_id,
+                'time' => $e->voided_at,
+                'type' => 'expense',
+                'title' => 'Expense voided: '.$e->description,
+                'detail' => 'Cash correction for '.$e->expense_date->toDateString().' · Voided by '.($e->voided_by_name ?? 'Admin'),
+                'remarks' => $e->void_reason,
+                'amount' => null,
                 'url' => null,
             ]);
         }
@@ -320,4 +335,5 @@ class ActivityService
         return $events;
     }
 }
+
 
