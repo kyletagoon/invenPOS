@@ -16,19 +16,30 @@ class StockRequestController extends Controller
 {
     public function __construct(private StockReviewer $stock) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:all,pending,approved,rejected'],
+            'kind' => ['nullable', 'in:all,product,addition,removal'],
+        ]);
+        $status = $filters['status'] ?? 'all';
+        $kind = $filters['kind'] ?? 'all';
         /** @var User $user */
         $user = Auth::user();
         $isAdmin = $user->hasRole('admin');
 
-        $requests = StockRequest::with('product', 'requester', 'reviewer')
-            ->when(! $isAdmin, fn ($q) => $q->where('requested_by', $user->id))
+        $scope = StockRequest::query()->when(! $isAdmin, fn ($q) => $q->where('requested_by', $user->id));
+        $statusCounts = (clone $scope)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
+        $requests = $scope->with('product', 'requester', 'reviewer')
+            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+            ->when($kind === 'product', fn ($q) => $q->where('is_new_product', true))
+            ->when(in_array($kind, ['addition', 'removal'], true), fn ($q) => $q->where('is_new_product', false)
+                ->where('quantity_change', $kind === 'addition' ? '>=' : '<', 0))
             ->orderByRaw("CASE status WHEN 'pending' THEN 0 ELSE 1 END")
             ->latest()
-            ->paginate(15);
+            ->paginate(15)->withQueryString();
 
-        return view('stock-requests.index', compact('requests', 'isAdmin'));
+        return view('stock-requests.index', compact('requests', 'isAdmin', 'status', 'kind', 'statusCounts'));
     }
 
     public function approve(Request $request, StockRequest $stockRequest, ProductApprovalService $products): RedirectResponse

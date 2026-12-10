@@ -29,6 +29,13 @@ document.addEventListener('change', event => {
             document.getElementById('toDate').value = '';
             input.form.requestSubmit();
             break;
+        case 'receipt-period-manual':
+            ['rcFrom', 'rcTo'].forEach(id => {
+                const field = document.getElementById(id);
+                field.value = '';
+                field.dispatchEvent(new Event('change', {bubbles: true}));
+            });
+            break;
         case 'receipt-period':
             document.getElementById('rcFrom').value = '';
             document.getElementById('rcTo').value = '';

@@ -150,9 +150,16 @@
         const msg = f.dataset ? f.dataset.confirm : null;
         if (!msg) return;
         e.preventDefault();
-        window.appConfirm(msg, function () { if (window.UnsavedChanges) window.UnsavedChanges.commitForm(f); else f.submit(); }, {
-            ok: f.dataset.confirmOk,
-            btnClass: f.dataset.confirmClass,
+        if (committedForms.has(f) || pendingReview || box.classList.contains('show')) return;
+        if (!f.reportValidity()) return;
+        window.appConfirm(msg, function () {
+            if (committedForms.has(f) || !f.reportValidity()) return;
+            committedForms.add(f);
+            if (window.UnsavedChanges) window.UnsavedChanges.commitForm(f); else f.submit();
+        }, {
+            title: f.dataset.confirmTitle || ((f.dataset.confirmOk || 'Confirm action') + '?'),
+            ok: f.dataset.confirmOk || 'Confirm action',
+            btnClass: f.dataset.confirmClass || (/restore|activate/i.test(f.dataset.confirmOk || '') && !/deactivate/i.test(f.dataset.confirmOk || '') ? 'btn-success' : 'btn-danger'),
         });
     }, true);
 })();
