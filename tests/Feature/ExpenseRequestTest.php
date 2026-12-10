@@ -60,9 +60,13 @@ class ExpenseRequestTest extends TestCase
     {
         $admin = $this->user('admin');
         $staff = $this->user('employee');
-        $this->actingAs($staff)->post(route('expense-requests.store'), $this->payload())->assertSessionHasNoErrors();
+        $payload = array_replace($this->payload(), ['description' => 'Private expense for invoice '.Str::uuid()]);
+        $this->actingAs($staff)->post(route('expense-requests.store'), $payload)->assertSessionHasNoErrors();
         $row = ExpenseRequest::sole();
-        $this->actingAs($this->user('employee'))->get(route('expense-requests.index'))->assertDontSee($row->description);
+        $this->get(route('expense-requests.index'))->assertOk()->assertSee($row->description);
+        $this->actingAs($this->user('employee'))->get(route('expense-requests.index'))->assertOk()
+            ->assertDontSee($row->description)
+            ->assertViewHas('requests', fn ($requests) => $requests->total() === 0);
         $this->actingAs($admin)->patch(route('expense-requests.approve', $row))->assertSessionHasErrors('amount');
         $this->assertSame('pending', $row->fresh()->status);
         $this->patch(route('expense-requests.reject', $row), ['review_note' => 'Not required'])->assertSessionHasNoErrors();

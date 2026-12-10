@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use DOMDocument;
-use DOMElement;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -51,41 +50,38 @@ class NavigationLabelsTest extends TestCase
             $groups[] = trim($group->textContent);
         }
         $this->assertSame($role === 'admin'
-            ? ['Overview', 'Sales', 'Inventory', 'Administration', 'Activity']
-            : ['Overview', 'Sales', 'Inventory', 'Activity'], $groups);
+            ? ['Overview', 'Sales', 'Inventory', 'Administration', 'Cash expenses', 'Activity']
+            : ['Overview', 'Sales', 'Inventory', 'Cash expenses', 'Activity'], $groups);
         $this->assertSame(0, $xpath->query('//aside//form')->length);
         $this->assertSame(1, $xpath->query('//header//form[@action="'.route('logout').'"]')->length);
         $this->assertSame(1, $xpath->query('//header//a[@href="'.route('account.index').'"]')->length);
 
         $links = [];
         foreach ($xpath->query('//nav[@aria-label="Main navigation"]//a') as $link) {
-            if (! $link instanceof DOMElement) {
-                $this->fail('Navigation links must be HTML elements.');
-            }
             $links[$link->getAttribute('href')] = mb_strtolower(trim($link->textContent));
         }
-        $this->assertSame($role === 'admin' ? 15 : 10, count($links));
+        $this->assertSame($role === 'admin' ? 16 : 11, count($links));
         $this->assertSame('receipts', $links[route('receipts.index')]);
         $this->assertSame($role === 'admin' ? 'stock approvals' : 'my stock requests', $links[route('stock-requests.index')]);
+        $expenseRoute = $role === 'admin' ? 'admin.expense-approvals.index' : 'expense-requests.index';
+        $this->assertSame($role === 'admin' ? 'expense approvals' : 'expenses', $links[route($expenseRoute)]);
+        $this->assertArrayNotHasKey(route($role === 'admin' ? 'expense-requests.index' : 'admin.expense-approvals.index'), $links);
         if ($role !== 'admin') {
+            $this->assertArrayNotHasKey(route('expenses.index'), $links);
             $this->assertArrayNotHasKey(route('reports.index'), $links);
             $this->assertArrayNotHasKey(route('admin.users.index'), $links);
         }
         foreach ($links as $url => $label) {
             $page = $this->get($url)->assertOk();
             $document = $this->xpath($page->getContent());
-            $this->assertSame(0, $document->query('//header//*[contains(concat(" ", normalize-space(@class), " "), " sc-topbar-title ")]')->length, $url);
+            $this->assertSame($label, $this->text($document, '//div[@class="sc-topbar-title"]'), $url);
             $this->assertSame($label.' - invenpos', $this->text($document, '//title'), $url);
             if ($url !== route('dashboard')) {
                 $this->assertSame($label, $this->text($document, '(//main//h2)[1]'), $url);
             }
             $active = $document->query('//nav[@aria-label="Main navigation"]//a[@aria-current="page"]');
             $this->assertSame(1, $active->length, $url);
-            $activeLink = $active->item(0);
-            if (! $activeLink instanceof DOMElement) {
-                $this->fail('The active navigation link must be an HTML element.');
-            }
-            $this->assertSame($url, $activeLink->getAttribute('href'), $url);
+            $this->assertSame($url, $active->item(0)->getAttribute('href'), $url);
         }
     }
 }
