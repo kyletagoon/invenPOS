@@ -10,12 +10,12 @@
 
 @if ($isAdmin)
 <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Receipt lists">
-    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'current'])) }}">Current</a>
-    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'archive'])) }}">Archive · Voided</a>
+    <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'current'])) }}">Completed receipts</a>
+    <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('receipts.index', array_merge(request()->except(['tab', 'status', 'page']), ['tab' => 'archive'])) }}">Voided receipts</a>
 </nav>
-@if ($archived)<p class="small text-muted">Voided receipts are preserved for audit history and excluded from sales revenue. This tab does not undo a void.</p>@endif
+@if ($archived)<p class="small text-muted">Voided receipts are preserved for audit history and excluded from sales revenue. A void cannot be restored from this list. Archiving a payment method does not void its receipts.</p>@endif
 @endif
-<form method="GET" action="{{ route('receipts.index') }}" id="rcForm" class="mb-4">
+<form method="GET" action="{{ route('receipts.index') }}" id="rcForm" class="card card-body mb-4">
     @if ($isAdmin)<input type="hidden" name="tab" value="{{ $archived ? 'archive' : 'current' }}">@endif
     <div class="row g-2 align-items-end mb-3">
         
@@ -32,8 +32,8 @@
         
         <!-- Quick Select -->
         <div class="col-md-3">
-            <label class="form-label small mb-1 text-muted">Quick Select</label>
-            <select name="period" id="rcPeriod" class="form-select" data-change="receipt-period">
+            <label class="form-label small mb-1 text-muted">Period</label>
+            <select name="period" id="rcPeriod" class="form-select" data-change="receipt-period-manual">
                 <option value="today" @selected($period == 'today')>Today</option>
                 <option value="7_days" @selected($period == '7_days')>Last 7 Days</option>
                 <option value="this_month" @selected($period == 'this_month')>This Month</option>
@@ -51,12 +51,12 @@
         <!-- Dates -->
         <div class="col-md-2 col-6">
             <label class="form-label small mb-1 text-muted">From</label>
-            <input type="date" name="from" id="rcFrom" value="{{ $period === 'all_time' ? '' : request('from', $from->format('Y-m-d')) }}" class="form-control" data-change="submit">
+            <input type="date" name="from" id="rcFrom" value="{{ $period === 'all_time' ? '' : request('from', $from->format('Y-m-d')) }}" class="form-control">
         </div>
         
         <div class="col-md-3 col-6">
             <label class="form-label small mb-1 text-muted">To</label>
-            <input type="date" name="to" id="rcTo" value="{{ $period === 'all_time' ? '' : request('to', $to->format('Y-m-d')) }}" class="form-control" data-change="submit">
+            <input type="date" name="to" id="rcTo" value="{{ $period === 'all_time' ? '' : request('to', $to->format('Y-m-d')) }}" class="form-control">
         </div>
     </div>
 
@@ -64,7 +64,7 @@
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
             <label for="receiptPayment" class="form-label small mb-1 text-muted">Payment method</label>
-            <select id="receiptPayment" name="payment" class="form-select" data-change="submit"
+            <select id="receiptPayment" name="payment" class="form-select"
                 @if(array_key_exists(request('payment', 'all'), $archivedPaymentFilters)) aria-describedby="receiptPaymentNote" @endif>
                 <option value="all" @selected(request('payment', 'all') === 'all')>All methods</option>
                 @if(count($paymentFilters) > 1)
@@ -90,7 +90,7 @@
         </div>
         <div class="col-md-4">
             <label for="receiptArrangement" class="form-label small mb-1 text-muted">Payment arrangement</label>
-            <select id="receiptArrangement" name="arrangement" class="form-select" data-change="submit">
+            <select id="receiptArrangement" name="arrangement" class="form-select">
                 <option value="all" @selected(request('arrangement', 'all') === 'all')>All arrangements</option>
                 <option value="single" @selected(request('arrangement') === 'single')>Single payment method</option>
                 <option value="split" @selected(request('arrangement') === 'split')>Split payment</option>
@@ -99,7 +99,7 @@
         @if ($isAdmin)
             <div class="col-md-4">
                 <label class="form-label small mb-1 text-muted">Cashier</label>
-                <select name="user_id" class="form-select" data-change="submit">
+                <select name="user_id" class="form-select">
                     <option value="">All cashiers</option>
                     @foreach ($people as $p)
                         <option value="{{ $p->id }}" @selected(request('user_id') == $p->id)>{{ $p->name }}</option>
@@ -111,13 +111,17 @@
         @unless ($isAdmin)
         <div class="col-md-4">
             <label class="form-label small mb-1 text-muted">Status</label>
-            <select name="status" class="form-select" data-change="submit">
+            <select name="status" class="form-select">
                 <option value="">All statuses</option>
                 <option value="completed" @selected(request('status') === 'completed')>Completed</option>
                 <option value="voided" @selected(request('status') === 'voided')>Voided</option>
             </select>
         </div>
         @endunless
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-dark">Apply filters</button>
+        <a class="btn btn-outline-secondary" href="{{ route('receipts.index', $isAdmin ? ['tab' => $archived ? 'archive' : 'current'] : []) }}">Clear filters</a>
     </div>
 </form>
 

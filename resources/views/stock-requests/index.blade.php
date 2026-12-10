@@ -45,6 +45,36 @@
     </ul></div>
 @endif
 
+<div class="alert alert-light border small mb-3" role="note">
+    <strong>{{ $isAdmin ? 'Waiting for your review:' : 'Waiting for admin:' }}</strong> {{ $statusCounts['pending'] ?? 0 }}
+    <span class="ms-3">Approved: {{ $statusCounts['approved'] ?? 0 }}</span>
+    <span class="ms-3">Rejected: {{ $statusCounts['rejected'] ?? 0 }}</span>
+    <div class="mt-1 text-muted">Submitting a request does not change stock. Approval applies the change; rejection leaves stock unchanged.</div>
+</div>
+<form method="GET" action="{{ route('stock-requests.index') }}" class="card card-body mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label for="requestStatus" class="form-label small">Request status</label>
+            <select id="requestStatus" name="status" class="form-select">
+                @foreach(['all' => 'All statuses', 'pending' => 'Waiting for admin', 'approved' => 'Approved', 'rejected' => 'Rejected'] as $value => $label)
+                    <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label for="requestKind" class="form-label small">Request type</label>
+            <select id="requestKind" name="kind" class="form-select">
+                @foreach(['all' => 'All request types', 'product' => 'New product', 'addition' => 'Stock addition', 'removal' => 'Stock removal'] as $value => $label)
+                    <option value="{{ $value }}" @selected($kind === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button class="btn btn-dark" type="submit">Apply filters</button>
+            <a class="btn btn-outline-secondary" href="{{ route('stock-requests.index') }}">Clear filters</a>
+        </div>
+    </div>
+</form>
 <div class="card border-0 shadow-sm mb-3">
     <div class="table-responsive" role="region" aria-label="Product and stock requests" tabindex="0">
         <table class="table table-hover align-middle mb-0 approval-table">
@@ -76,9 +106,11 @@
                             <div class="small text-muted fw-normal">{{ $r->is_new_product ? 'requested pieces' : 'pieces' }}</div>
                         </td>
                         <td>
-                            @if ($r->status === 'pending')<span class="badge bg-warning text-dark">Pending</span>
+                            @if ($r->status === 'pending')<span class="badge bg-warning text-dark">Waiting for admin</span>
                             @elseif ($r->status === 'approved')<span class="badge bg-success">Approved</span>
                             @else<span class="badge bg-danger">Rejected</span>@endif
+                            <div class="small text-muted mt-1 approval-note">{{ $r->status === 'pending' ? 'No stock change yet.' : ($r->status === 'approved' ? ($r->is_new_product ? 'Product approved for POS.' : 'Stock change applied.') : 'No stock change. Read the review note.') }}</div>
+                            @if ($r->reviewed_at)<div class="small text-muted">{{ $r->reviewed_at->format('M d, Y h:i A') }}</div>@endif
                             @if ($r->reviewer)<div class="small text-muted mt-1 approval-note">by {{ $r->reviewer->name }}</div>@endif
                         </td>
                         <td class="small approval-note approval-review-note">
@@ -107,7 +139,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-center text-muted py-5">No requests yet.</td></tr>
+                    <tr><td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-center text-muted py-5">No requests match these filters.</td></tr>
                 @endforelse
             </tbody>
         </table>

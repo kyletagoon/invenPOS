@@ -15,7 +15,7 @@
     <a class="btn {{ ! $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('damaged.index') }}">Current</a>
     <a class="btn {{ $archived ? 'btn-dark' : 'btn-outline-secondary' }}" href="{{ route('damaged.index', ['tab' => 'archive']) }}">Archive</a>
 </nav>
-<p class="small text-muted">Archiving preserves the record and does not change stock again.</p>
+<p class="small text-muted">Archiving only hides the record from this list. Restoring does not undo damage, return items to stock, or reverse an approved stock removal.</p>
 @endrole
 
 <div class="card mb-4 shadow-sm border-0 {{ $archived ? 'd-none' : '' }}"><div class="card-body">

@@ -95,7 +95,7 @@
                                 @if ($user->id !== auth()->id())
                                     
                                     @if ($archived)
-                                        <form method="POST" action="{{ route('admin.users.restore', $user) }}" data-confirm="Restore this account as inactive?" data-confirm-ok="Restore">
+                                        <form method="POST" action="{{ route('admin.users.restore', $user) }}" data-confirm="Restore {{ $user->name }} as inactive? They cannot log in until you activate the account." data-confirm-ok="Restore">
                                             @csrf @method('PATCH')
                                             <button class="btn btn-sm btn-outline-dark">Restore</button>
                                         </form>
@@ -106,7 +106,7 @@
                                                 <button class="btn btn-sm btn-outline-secondary">Reset PIN</button>
                                             </form>
                                         @endif
-                                        <form method="POST" action="{{ route('admin.users.toggle', $user) }}" data-confirm="{{ $user->is_active ? 'Deactivate' : 'Activate' }} this account?" data-confirm-ok="Confirm">
+                                        <form method="POST" action="{{ route('admin.users.toggle', $user) }}" data-confirm="{{ $user->is_active ? 'Deactivate' : 'Activate' }} this account?" data-confirm-ok="{{ $user->is_active ? 'Deactivate account' : 'Activate account' }}">
                                             @csrf @method('PATCH')
                                             <button class="btn btn-sm btn-outline-secondary">{{ $user->is_active ? 'Deactivate' : 'Activate' }}</button>
                                         </form>

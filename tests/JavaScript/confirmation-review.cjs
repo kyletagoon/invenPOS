@@ -108,4 +108,13 @@ test('all seven action types are wired to shared review and staff-only product c
     assert.ok(!read('public/js/frontend/payment-types.js').includes('window.confirm'));
     assert.ok(read('resources/views/partials/payment-types-modal.blade.php').includes('@disabled($currentPaymentTypes->count() <= 1)'));
 });
+test('legacy confirmation uses action title, validates again, and blocks repeat submissions',()=>{
+    const h=harness(),f=h.form('archive-once',null);f.dataset.confirm='Archive this record?';f.dataset.confirmOk='Archive';
+    h.open(f);assert.equal(h.node('cfmTitle').textContent,'Archive?');f.valid=false;h.confirm();assert.equal(h.records.length,0);
+    f.valid=true;h.open(f);h.confirm();assert.equal(h.records.length,1);f.requestSubmit();h.drain();assert.equal(h.records.length,1);assert.equal(h.box.classList.contains('show'),false);
+});
+test('restoring a record has a restore label and success action style',()=>{
+    const h=harness(),f=h.form('restore',null);f.dataset.confirm='Restore as inactive?';f.dataset.confirmOk='Restore';
+    h.open(f);assert.equal(h.node('cfmTitle').textContent,'Restore?');assert.ok(h.ok.className.includes('btn-success'));h.close();assert.equal(h.records.length,0);
+});
 console.log(`${passes} confirmation regression scenarios passed`);
