@@ -20,7 +20,6 @@
         <div class="text-muted">{{ $isAdmin ? "Here’s what’s happening at Style Scout today." : "Your sales, cash remittances, and requests today." }}</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ route('pos.index') }}" class="btn btn-danger">New sale</a>
         <a href="{{ route('exchange.index') }}" class="btn btn-outline-dark">Exchange</a>
         @if ($isAdmin)
             <button type="button" class="btn btn-outline-dark" data-bs-toggle="modal" data-bs-target="#addPaymentType">Add payment</button>
@@ -38,6 +37,15 @@
     @endif
     @include('partials.payment-types-modal')
 @endif
+
+<div class="sc-dashboard-overview">
+    <section class="sc-checkout-panel" aria-labelledby="posLaunchTitle">
+        <div class="sc-checkout-icon" aria-hidden="true"><img src="{{ asset('images/ui/menu-pos.svg') }}" alt=""></div>
+        <div class="sc-checkout-kicker">Sales counter</div>
+        <h3 id="posLaunchTitle">Point of sale</h3>
+        <p>Start a sale, take payment, and print a receipt.</p>
+        <a href="{{ route('pos.index') }}" class="btn sc-checkout-button stretched-link">Start new sale <span aria-hidden="true">→</span></a>
+    </section>
 
 {{-- Number cards (all clickable) --}}
 <div class="sc-dashboard-stats {{ $isAdmin ? 'sc-dashboard-stats-admin' : 'sc-dashboard-stats-staff' }}">
@@ -102,25 +110,22 @@
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Stock on hand</span><span class="ico">▤</span></div>
         <div class="val">{{ number_format($stockUnits) }}</div><div class="sub">Pieces in inventory</div>
     </div></div></a></div>
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('pos.index') }}"><div class="card h-100"><div class="card-body p-3">
-        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">POS / Checkout</span><span class="ico">+</span></div>
-        <div class="val">Open</div><div class="sub">Start a new sale</div>
-    </div></div></a></div>
 @endif
+</div>
 </div>
 
 {{-- Low stock panel (shared) --}}
 @php ob_start(); @endphp
 <div class="card h-100"><div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
         <h5 class="mb-0">Low-stock products</h5>
-        <a href="{{ route('low-stock.index') }}">View all</a>
+        <a href="{{ route('low-stock.index') }}" class="btn btn-sm btn-outline-secondary">View all</a>
     </div>
     @forelse ($lowStock as $p)
-        <a href="{{ $isAdmin ? route('products.edit', $p) : route('products.index', ['q' => $p->sku, 'restock' => $p->id]) }}" class="lowrow d-flex justify-content-between border-top py-2 px-1">
-            <div>{{ $p->p_name }}<div class="text-muted small">{{ $p->sku }}</div></div>
-            <span class="badge bg-warning text-dark align-self-center">{{ $p->p_quantity }} left</span>
-        </a>
+        <div class="sc-low-stock-row d-flex flex-wrap justify-content-between align-items-center gap-2 border-top py-2">
+            <div class="sc-low-stock-name">{{ $p->p_name }}<div class="text-muted small">{{ $p->sku }} · {{ $p->p_quantity }} left</div></div>
+            <a href="{{ route('products.index', ['q' => $p->sku, 'restock' => $p->id]) }}" class="btn btn-sm btn-outline-secondary">{{ $isAdmin ? 'Add stock' : 'Request restock' }}</a>
+        </div>
     @empty
         <p class="text-muted mb-0">Nothing is low on stock.</p>
     @endforelse
@@ -164,9 +169,9 @@
     <div class="row g-3 mb-4">
         <div class="col-lg-7">
             <div class="card h-100"><div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
                     <h5 class="mb-0">Team today</h5>
-                    <a href="{{ route('activity.index') }}">Full activity</a>
+                    <a href="{{ route('activity.index') }}" class="btn btn-sm btn-outline-secondary">Full activity</a>
                 </div>
                 <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
@@ -174,7 +179,7 @@
                     <tbody>
                     @foreach ($team as $row)
                         <tr>
-                            <td><a href="{{ route('activity.index', ['user_id' => $row['user']->id]) }}" class="text-decoration-none">{{ $row['user']->name }}</a></td>
+                            <td><a href="{{ route('activity.index', ['user_id' => $row['user']->id]) }}" class="btn btn-sm btn-outline-secondary sc-person-link">{{ $row['user']->name }}</a></td>
                             <td class="text-end">{{ $row['s']['sales_count'] }}</td>
                             <td class="text-end">₱{{ number_format($row['s']['sales_total'], 2) }}</td>
                             <td class="text-end">{{ $row['s']['stock_requests'] }}</td>
@@ -199,9 +204,9 @@
     </div>
 
     <div class="card mb-4"><div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2">
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
             <h5 class="mb-0">Recent receipts</h5>
-            <a href="{{ route('receipts.index') }}">All receipts</a>
+            <a href="{{ route('receipts.index') }}" class="btn btn-sm btn-outline-secondary">All receipts</a>
         </div>
         <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
@@ -213,7 +218,7 @@
                     <td>{{ $s->created_at->format('M d, h:i A') }}</td>
                     <td>{{ $s->cashier->name ?? '-' }}</td>
                     <td class="text-end">₱{{ number_format($s->total, 2) }}</td>
-                    <td class="text-end"><a href="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}" target="_blank">View</a></td>
+                    <td class="text-end"><a href="{{ route('pos.receipt', ['sale' => $s, 'copy' => 1]) }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">View receipt</a></td>
                 </tr>
             @empty
                 <tr><td colspan="5" class="text-muted">No sales yet.</td></tr>
@@ -226,9 +231,9 @@
     <div class="row g-3 mb-4">
         <div class="col-lg-8">
             <div class="card h-100"><div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
                     <h5 class="mb-0">My activity today</h5>
-                    <a href="{{ route('activity.index') }}">See week and month</a>
+                    <a href="{{ route('activity.index') }}" class="btn btn-sm btn-outline-secondary">See week and month</a>
                 </div>
                 @include('dashboard._feed', ['events' => $myFeed])
             </div></div>
@@ -236,7 +241,7 @@
         <div class="col-lg-4">
             <div class="stack d-flex flex-column gap-3">
                 <div class="card"><div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">
                         <h5 class="mb-0">My cash today</h5>
                         <button type="button" class="btn btn-sm btn-outline-dark" data-bs-toggle="modal" data-bs-target="#remitModal">Remit cash</button>
                     </div>

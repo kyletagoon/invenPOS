@@ -16,7 +16,7 @@
 
             <section aria-labelledby="nav-sales">
                 <div class="sc-nav-label" id="nav-sales">Sales</div>
-                <x-frontend.nav-link :href="route('pos.index')" :active="request()->routeIs('pos.*') && ! $viewingReceiptCopy" icon="menu-pos">Point of sale</x-frontend.nav-link>
+                <x-frontend.nav-link :href="route('pos.index')" :active="request()->routeIs('pos.*') && ! $viewingReceiptCopy" icon="menu-pos" :primary="true">Point of sale</x-frontend.nav-link>
                 <x-frontend.nav-link :href="route('receipts.index')" :active="request()->routeIs('receipts.*') || $viewingReceiptCopy" icon="menu-transactions">Receipts</x-frontend.nav-link>
                 <x-frontend.nav-link :href="route('exchange.index')" :active="request()->routeIs('exchange.*')" icon="menu-exchanges">Exchange</x-frontend.nav-link>
                 @role('admin')
