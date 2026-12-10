@@ -38,14 +38,14 @@
     @include('partials.payment-types-modal')
 @endif
 
-<section class="sc-pos-launch mb-4" aria-labelledby="posLaunchTitle">
-    <div>
-        <div class="sc-pos-launch-eyebrow">Ready to serve your next customer</div>
+<div class="sc-dashboard-overview">
+    <section class="sc-checkout-panel" aria-labelledby="posLaunchTitle">
+        <div class="sc-checkout-icon" aria-hidden="true"><img src="{{ asset('images/ui/menu-pos.svg') }}" alt=""></div>
+        <div class="sc-checkout-kicker">Sales counter</div>
         <h3 id="posLaunchTitle">Point of sale</h3>
-        <p>Scan or choose products, take payment, and print a receipt.</p>
-    </div>
-    <a href="{{ route('pos.index') }}" class="btn sc-pos-launch-button">Start new sale <span aria-hidden="true">→</span></a>
-</section>
+        <p>Start a sale, take payment, and print a receipt.</p>
+        <a href="{{ route('pos.index') }}" class="btn sc-checkout-button">Start new sale <span aria-hidden="true">→</span></a>
+    </section>
 
 {{-- Number cards (all clickable) --}}
 <div class="sc-dashboard-stats {{ $isAdmin ? 'sc-dashboard-stats-admin' : 'sc-dashboard-stats-staff' }}">
@@ -110,11 +110,8 @@
         <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">Stock on hand</span><span class="ico">▤</span></div>
         <div class="val">{{ number_format($stockUnits) }}</div><div class="sub">Pieces in inventory</div>
     </div></div></a></div>
-    <div class="col-6 col-lg-3"><a class="stat" href="{{ route('pos.index') }}"><div class="card h-100"><div class="card-body p-3">
-        <div class="d-flex justify-content-between align-items-center mb-1"><span class="lbl">POS / Checkout</span><span class="ico">+</span></div>
-        <div class="val">Open</div><div class="sub">Start a new sale</div>
-    </div></div></a></div>
 @endif
+</div>
 </div>
 
 {{-- Low stock panel (shared) --}}
