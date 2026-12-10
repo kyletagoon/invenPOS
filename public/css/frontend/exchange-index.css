@@ -9,3 +9,115 @@
     .exchange-thumbnail {width:64px;height:64px;flex:0 0 64px;overflow:hidden;border-radius:6px;background:var(--bs-tertiary-bg);}
     .exchange-thumbnail img {width:100%;height:100%;object-fit:contain;}
     .exchange-thumbnail-placeholder {height:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.7rem;color:var(--bs-secondary-color);}
+
+.sc-exchange-page { min-width: 0; }
+.sc-exchange-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.sc-exchange-rules { font-size: .75rem; color: var(--sc-muted); max-width: 760px; }
+.sc-exchange-rules summary, .sc-exchange-item-review summary { cursor: pointer; padding-block: 4px; }
+.sc-exchange-rules p { padding-top: 6px; max-height: 80px; overflow-y: auto; }
+.sc-exchange-heading .btn { min-height: 44px; }
+.sc-exchange-heading .btn.active { background: var(--sc-ink); color: #fff; border-color: var(--sc-ink); }
+.sc-exchange-heading .btn:not(.active) { background: transparent; color: var(--sc-text); border-color: var(--sc-line); }
+.sc-exchange-page #receiptBox { flex: 1 1 220px; min-width: 0; }
+.sc-exchange-lookup-help { margin: 0 0 12px; }
+.sc-exchange-receipt { padding: 10px 14px; margin-bottom: 12px; font-size: .8125rem; }
+.sc-exchange-receipt-help { display: block; margin-top: 2px; }
+.sc-exchange-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; }
+.sc-exchange-columns > *, .sc-exchange-products .card-body { min-width: 0; }
+.sc-exchange-products > .card { height: 100%; }
+.sc-exchange-products .exchange-grid-scroll { overflow-x: hidden; padding: 4px; }
+.sc-exchange-products #replacementGrid { margin-inline: 0; }
+.sc-exchange-products #replacementNote:empty { display: none; }
+.sc-exchange-selection { overflow: hidden; }
+.sc-exchange-selection-heading { padding: 16px; border-bottom: 1px solid var(--sc-line); }
+.sc-exchange-selection-scroll { padding: 16px; }
+.sc-exchange-selection .exchange-thumbnail { width: 48px; height: 48px; }
+.sc-exchange-selection .card-header { padding: 12px; }
+.sc-exchange-selection .exchange-line .card-body { padding: 12px; }
+.sc-exchange-selection .replacement-row .exchange-thumbnail { width: 36px; height: 36px; }
+.sc-exchange-review { margin-top: 12px; }
+.sc-exchange-review > .card-body { padding: 12px 16px; }
+.sc-exchange-status { font-size: .75rem; margin-bottom: 8px; overflow-wrap: anywhere; }
+.sc-exchange-review-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sc-exchange-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 400px; gap: 12px; }
+.sc-exchange-totals > div { display: flex; flex-direction: column; min-width: 0; }
+.sc-exchange-totals span { color: var(--sc-muted); font-size: .75rem; }
+.sc-exchange-totals strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sc-exchange-topup strong { color: var(--sc-accent-text); }
+.sc-exchange-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sc-exchange-actions .btn { min-height: 44px; }
+.sc-exchange-payment-link { display: none; }
+#exchangeForm:has(#exchangePayment:not(.d-none)) .sc-exchange-payment-link { display: inline-flex; align-items: center; }
+.sc-exchange-history { padding-bottom: 4px; }
+
+/* Receipt lookup stays available while its detailed help takes no list space. */
+.sc-exchange-heading > div:first-child { order: 0; }
+.sc-exchange-heading nav { order: 1; margin-left: auto; }
+.sc-exchange-heading #lookupForm { position: relative; order: 2; flex: 1 1 100%; margin: 0 !important; align-items: center; }
+.sc-exchange-code-help { font-size: .75rem; }
+.sc-exchange-code-help summary { cursor: pointer; padding: 10px 4px; }
+.sc-exchange-help-popover, .sc-exchange-rules[open] p {
+    position: absolute; top: 100%; right: 0; width: min(340px, calc(100vw - 40px));
+    padding: 12px; border: 1px solid var(--sc-line); border-radius: 10px;
+    background: var(--sc-surface); box-shadow: 0 6px 20px #0002; z-index: 10;
+    max-height: 180px; overflow: auto;
+}
+.sc-exchange-rules { position: relative; }
+.sc-exchange-rules[open] p { left: 0; right: auto; }
+.sc-exchange-help-popover p { margin: 0; }
+
+/* Tablet and phone keyboards need natural document scrolling. */
+@media (max-width: 991.98px) {
+    .sc-exchange-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 575.98px) {
+    .sc-exchange-heading nav { width: 100%; }
+    .sc-exchange-heading nav .btn { flex: 1; }
+    .sc-exchange-page #receiptBox { flex-basis: 100%; max-width: none; }
+    .sc-exchange-totals { gap: 8px; }
+    .sc-exchange-totals strong { font-size: 1rem; }
+    .sc-exchange-actions { width: 100%; }
+    .sc-exchange-actions .btn { flex: 1 1 auto; }
+}
+
+/* A bounded workspace on roomy desktop screens; only its lists and history scroll. */
+@media screen and (min-width: 1200px) and (min-height: 760px) and (hover: hover) and (pointer: fine) {
+    .sc-app[data-page='exchange.index'] .sc-workspace { height: 100dvh; display: flex; flex-direction: column; }
+    .sc-app[data-page='exchange.index'] .sc-topbar { flex-shrink: 0; }
+    .sc-app[data-page='exchange.index'] .sc-main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 24px; }
+    .sc-app[data-page='exchange.index'] .sc-main > :not(.sc-exchange-page) { flex-shrink: 0; max-height: 80px; overflow-y: auto; }
+    .sc-exchange-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .sc-exchange-heading { flex-shrink: 0; }
+    .sc-exchange-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "title lookup tabs"; gap: 16px; }
+    .sc-exchange-heading > div:first-child { grid-area: title; }
+    .sc-exchange-heading nav { grid-area: tabs; }
+    .sc-exchange-heading h2 { font-size: 1.75rem; line-height: 1.1; margin-bottom: 2px !important; }
+    .sc-exchange-heading #lookupForm { grid-area: lookup; display: grid !important; grid-template-columns: minmax(140px, 1fr) auto auto auto; gap: 8px; }
+    .sc-exchange-heading #receiptBox { max-width: none !important; width: 100%; }
+    .sc-exchange-page .sc-exchange-receipt { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 12px; font-size: .75rem; }
+    .sc-exchange-receipt-help { display: inline; margin-top: 0; }
+    .sc-exchange-review > .card-body { padding: 8px 12px; }
+    .sc-exchange-status { font-size: .6875rem; margin-bottom: 4px; }
+    .sc-exchange-totals span { font-size: .6875rem; }
+    .sc-exchange-tabs { flex: 1; min-height: 0; }
+    .sc-exchange-tabs > .active { height: 100%; min-height: 0; }
+    .sc-exchange-workspace.active { display: flex; flex-direction: column; overflow-y: auto; }
+    .sc-exchange-workspace:has(#exchangeForm) { overflow: hidden; }
+    .sc-exchange-messages { flex-shrink: 0; max-height: 88px; overflow-y: auto; }
+    .sc-exchange-workspace > #lookupForm, .sc-exchange-lookup-help { flex-shrink: 0; }
+    .sc-exchange-page #exchangeForm { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .sc-exchange-receipt, .sc-exchange-review { flex-shrink: 0; }
+    .sc-exchange-columns { flex: 1; min-height: 0; }
+    .sc-exchange-products, .sc-exchange-products > .card, .sc-exchange-selection { min-height: 0; }
+    .sc-exchange-products .card-body { display: flex; flex-direction: column; min-height: 0; padding: 16px; }
+    .sc-exchange-products .card-body > :not(.exchange-grid-scroll) { flex-shrink: 0; }
+    .sc-exchange-product-filters { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; }
+    .sc-exchange-products #replacementContext { margin-bottom: 8px !important; }
+    .sc-exchange-products .exchange-grid-scroll { flex: 1; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; scrollbar-width: thin; }
+    .sc-exchange-selection { display: flex; flex-direction: column; }
+    .sc-exchange-selection-heading { flex-shrink: 0; }
+    .sc-exchange-selection-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; scrollbar-width: thin; }
+    .sc-exchange-history.active { display: flex; flex-direction: column; }
+    .sc-exchange-history > h5 { flex-shrink: 0; }
+    .sc-exchange-history > .table-responsive { flex: 1; min-height: 0; overflow: auto; }
+}
