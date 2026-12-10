@@ -57,3 +57,44 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Remote testing with HTTPS tunnels (Windows)
+
+Use a dedicated loopback-only Laravel server for public tunnel testing, with demo
+data and strong test credentials. In your local (untracked) .env set APP_DEBUG=false,
+leave SESSION_DOMAIN=null, remove any stale ASSET_URL override, and leave
+SESSION_SECURE_COOKIE unset so direct HTTP development still works. APP_URL may
+remain http://localhost:8000 for Artisan-generated URLs; use a stable HTTPS URL
+for production console-generated links. Do not rotate APP_KEY or reset the database.
+
+Stop Vite's dev server, then from the project directory:
+
+```cmd
+npm run build
+if exist public\hot del public\hot
+php artisan optimize:clear
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+In another CMD window run one of:
+
+```cmd
+cloudflared tunnel --url http://127.0.0.1:8000
+ngrok http 8000
+```
+
+Open the generated HTTPS link in Safari. Allow camera access when prompted.
+Direct LAN HTTP cannot use live camera; Take Photo remains available.
+Do not use a host-header rewrite or a publicly exposed Laravel origin. Only
+loopback proxies are trusted, and only their forwarded scheme is accepted.
+Client IP rate limits remain shared by tunnel visitors; use a properly secured,
+dedicated production ingress for real operations. Quick tunnels are for testing.
+
+Regression commands (use a disposable test database; phpunit.xml sets SQLite
+in-memory, not the active store database):
+
+```cmd
+php artisan test --filter=TunnelHttpsTest
+php artisan test
+node --test tests/js/invenscan.test.cjs
+```

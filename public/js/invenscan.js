@@ -60,6 +60,10 @@ window.InvenScan = (function () {
         }
         frameCallbackId = null;
         if (stream) stream.getTracks().forEach(t => t.stop());
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
         stream = null;
         if (worker) worker.terminate();
         worker = null;
@@ -197,7 +201,8 @@ window.InvenScan = (function () {
     }
 
     function setupTools(track, myToken) {
-        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        let caps = {};
+        try { caps = track?.getCapabilities?.() || {}; } catch (_) { /* Optional on Safari. */ }
         if (caps.focusMode?.includes('continuous')) {
             // Do not force focusDistance: it can fight continuous autofocus.
             track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
@@ -360,14 +365,21 @@ window.InvenScan = (function () {
 
     async function startLive(myToken) {
         // Start requesting the camera immediately, without waiting for a library download.
-        const camera = navigator.mediaDevices.getUserMedia({video: {
-            facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080},
-        }, audio: false});
-        const s = await camera;
+        let s;
+        try {
+            s = await navigator.mediaDevices.getUserMedia({video: {
+                facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080},
+            }, audio: false});
+        } catch (error) {
+            if (myToken !== token) return;
+            if (!['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(error.name)) throw error;
+            s = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+        }
         if (myToken !== token) { s.getTracks().forEach(t => t.stop()); return; }
         stream = s;
-        buildView();
         video = $('scanVideo'); overlay = $('scanOverlay');
+        video.playsInline = true;
+        video.muted = true;
         video.srcObject = stream;
         await video.play();
         if (myToken !== token) return;
@@ -413,11 +425,18 @@ window.InvenScan = (function () {
             if (myToken !== token) return;
             teardown();
             buildView();
-            $('scanMsg').textContent = 'Could not start the camera. Allow access, or use Take Photo.';
+            const messages = {
+                NotAllowedError: 'Camera access denied. Allow camera access in browser settings, or use Take Photo.',
+                NotFoundError: 'No camera found. Use Take Photo.',
+                NotReadableError: 'Camera unavailable. Close other camera apps and try again, or use Take Photo.',
+                OverconstrainedError: 'Camera settings are unsupported. Use Take Photo.',
+            };
+            $('scanMsg').textContent = messages[e.name] || 'Could not start the camera. Allow access, or use Take Photo.';
         }
     }
 
-    $('scanModal').addEventListener('hidden.bs.modal', () => { token += 1; teardown(); });
+    $('scanModal').addEventListener('hide.bs.modal', () => { token += 1; teardown(); });
+    window.addEventListener('pagehide', () => { token += 1; teardown(); });
 
     /* ---------- photo mode ---------- */
     async function loadBitmap(file) {
