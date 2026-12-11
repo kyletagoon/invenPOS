@@ -121,3 +121,31 @@
     .sc-exchange-history > h5 { flex-shrink: 0; }
     .sc-exchange-history > .table-responsive { flex: 1; min-height: 0; overflow: auto; }
 }
+
+/* The initial view follows the stock requests summary / controls / table layout. */
+.sc-exchange-overview .sc-exchange-heading { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.sc-exchange-overview .sc-exchange-heading h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); }
+.sc-exchange-overview .sc-exchange-rules { display: none; }
+.sc-exchange-overview-summary { order: 2; flex: 1 1 100%; padding: 16px; border: 1px solid var(--sc-line); border-radius: 12px; background: var(--sc-surface); font-size: .8125rem; }
+.sc-exchange-overview #lookupForm { order: 3; display: flex !important; flex-wrap: wrap; flex: 1 1 100%; padding: 20px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-surface); }
+.sc-exchange-overview #receiptBox { max-width: none; }
+.sc-exchange-overview-history { min-width: 0; }
+.sc-exchange-history-table { border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-surface); }
+.sc-exchange-history-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--sc-muted); white-space: nowrap; }
+.sc-exchange-history-table td, .sc-exchange-history-table th { padding: 16px; }
+.sc-exchange-history-table td { overflow-wrap: anywhere; }
+.sc-exchange-history-table td:nth-child(5) { white-space: nowrap; }
+.sc-exchange-history-table table { min-width: 680px; }
+@media screen and (min-width: 1200px) and (min-height: 760px) and (hover: hover) and (pointer: fine) {
+    .sc-exchange-overview-history { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .sc-exchange-overview-history > .sc-exchange-history-table { flex: 0 1 auto; min-height: 0; overflow: auto; }
+    .sc-exchange-overview .sc-exchange-workspace.active { overflow: hidden; }
+}
+@media (max-width: 575.98px) {
+    .sc-exchange-overview #lookupForm { padding: 16px; }
+    .sc-exchange-overview-summary .d-flex { gap: 8px 16px !important; }
+}
+
+@media (max-width: 575.98px) {
+    .sc-exchange-empty-message { display: block; max-width: calc(100vw - 94px); white-space: normal; }
+}

@@ -2,17 +2,27 @@
 @section('title', 'Exchange')
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/frontend/exchange-index.css') }}">
-<div class="sc-exchange-page">
+@php $overview = !$sale && !($receiptMatches && $receiptMatches->total() > 1); @endphp
+<div class="sc-exchange-page {{ $overview ? 'sc-exchange-overview' : '' }}">
 <div class="sc-exchange-heading">
     <div><h2 class="mb-1">Exchange</h2>
+    @if($overview)<p class="text-muted mb-0">Find a receipt, process returned items and review recent exchanges.</p>@endif
     <details class="sc-exchange-rules"><summary>Exchange policy</summary><p class="text-muted mb-0">Exchange for the same or a higher total value. Credit is based on what was originally paid after discounts. Current replacement prices apply; pay any difference. No refunds or unused credit.</p></details></div>
+@if($overview)
+    <div class="sc-exchange-overview-summary" role="note">
+        <div class="d-flex flex-wrap gap-3 mb-1"><strong>1. Find receipt</strong><strong>2. Select returned items</strong><strong>3. Choose replacements</strong><strong>4. Review &amp; complete</strong></div>
+        <div>Replacements must cover the return credit. Pay any difference; no refunds or unused credit.</div>
+    </div>
+@endif
 <form method="GET" action="{{ route('exchange.index') }}" class="d-flex flex-wrap gap-2 mb-2" id="lookupForm">
+    @if($overview)<label for="receiptBox" class="form-label fw-semibold mb-0 w-100">Receipt number or code</label>@endif
     <input class="form-control view-max-width-360px"  name="receipt" id="receiptBox" value="{{ $receipt }}" placeholder="Receipt code, e.g. e1 or E-1" aria-label="Receipt code or full receipt number" aria-describedby="receiptLookupHelp" maxlength="50" required>
     <button type="button" class="btn btn-dark d-inline-flex align-items-center gap-2" id="scanReceipt" aria-label="Scan receipt QR code" title="Scan receipt QR code">@include('partials.qr-icon', ['size' => 20]) Scan</button>
     <button class="btn btn-outline-dark">Find</button>
 <details class="sc-exchange-code-help"><summary>Help</summary>
         <div class="sc-exchange-help-popover"><p id="receiptLookupHelp" class="small text-muted sc-exchange-lookup-help">Use C1, E1 or M1. Full receipt numbers and QR scans also work; codes ignore case and optional dashes.</p></div>
     </details>
+    @if($overview)<p class="small text-muted mb-0 w-100">Enter C1, E1 or M1, a full receipt number, or scan the receipt QR code.</p>@endif
 </form>
     <nav class="nav nav-pills gap-2" role="tablist" aria-label="Exchange views">
         <button class="btn btn-dark active" id="exchangeWorkTab" data-bs-toggle="tab" data-bs-target="#exchangeWorkPane" type="button" role="tab" aria-controls="exchangeWorkPane" aria-selected="true">New exchange</button>
@@ -214,14 +224,16 @@
 <script type="application/json" id="exchangeGridData">@json($exchangeGridData)</script>
 @vite('resources/js/exchange-grid.js')
 @endif
+@if($overview)
+    <div class="sc-exchange-overview-history">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3"><h5 class="mb-0">Recent exchanges</h5><span class="badge rounded-pill bg-secondary">{{ $recent->count() }} recent {{ $recent->count() === 1 ? 'exchange' : 'exchanges' }}</span></div>
+        @include('exchange._history')
+    </div>
+@endif
 </section>
 <section class="tab-pane sc-exchange-history" id="exchangeHistoryPane" role="tabpanel" aria-labelledby="exchangeHistoryTab" tabindex="0">
 <h5 class="mb-3">Recent exchanges</h5>
-<div class="table-responsive"><table class="table"><thead><tr><th>When</th><th>Receipt</th><th>By</th><th>Reason</th><th>Top-up</th><th>Actions</th></tr></thead><tbody>
-@forelse($recent as $exchange)
-<tr><td>{{ $exchange->created_at->format('M d, h:i A') }}</td><td>{{ $exchange->sale->receipt_no }}</td><td>{{ $exchange->user->name ?? '-' }}</td><td>{{ $exchange->reason }}</td><td>₱{{ number_format($exchange->top_up_amount, 2) }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" data-action="print-silently" data-url="{{ route('exchange.memo', $exchange) }}">Print memo</button></td></tr>
-@empty<tr><td colspan="6">No exchanges yet.</td></tr>@endforelse
-</tbody></table></div>
+@include('exchange._history')
 </section>
 </div>
 </div>
