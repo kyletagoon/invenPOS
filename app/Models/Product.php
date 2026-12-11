@@ -49,7 +49,9 @@ class Product extends Model
     protected function imageUrl(): Attribute
     {
         return Attribute::get(
-            fn () => $this->image_path ? asset('storage/'.$this->image_path) : null
+            fn () => $this->image_path
+                ? asset((str_starts_with($this->image_path, 'presentation/') ? 'images/' : 'storage/').$this->image_path)
+                : null
         );
     }
 

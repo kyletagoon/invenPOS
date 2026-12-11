@@ -56,6 +56,30 @@ class BoutiqueDataset
         return $counts;
     }
 
+    /** Refresh an already prepared catalogue without replacing its inventory or history. */
+    public function refreshImages(): array
+    {
+        $this->actor();
+        $data = $this->catalogue();
+
+        return DB::transaction(function () use ($data) {
+            $products = Product::whereIn('sku', array_column($data, 'sku'))->orderBy('id')->lockForUpdate()->get()->keyBy('sku');
+            if ($products->count() !== count($data)) {
+                throw new RuntimeException('The complete presentation catalogue was not found. Run presentation:prepare without --refresh-images first. Nothing was changed.');
+            }
+            if (StockRequest::where('is_new_product', true)->exists()
+                || DB::table('damaged_items')->where('status', 'pending')->whereNotNull('stock_request_id')->exists()) {
+                throw new RuntimeException('Approvals are linked to new-product or pending damage workflows. Use the full presentation reset to replace those workflows together. Nothing was changed.');
+            }
+            foreach ($data as $row) {
+                $products[$row['sku']]->forceFill(['image_path' => $row['image_path']])->saveQuietly();
+            }
+            $deleted = DB::table('stock_requests')->delete();
+
+            return ['pictures_updated' => $products->count(), 'stock_approvals_removed' => $deleted];
+        });
+    }
+
     public function replace(): array
     {
         $admin = $this->actor();
@@ -120,7 +144,7 @@ class BoutiqueDataset
             foreach ($data as $i => $row) {
                 $product = Product::create([
                     'p_name' => $row['name'], 'sku' => $row['sku'], 'barcode' => $row['barcode'], 'unit' => $row['unit'],
-                    'category_id' => $categories[$row['category']], 'cost_price' => $row['cost_price'], 'selling_price' => $row['selling_price'],
+                    'category_id' => $categories[$row['category']], 'image_path' => $row['image_path'], 'cost_price' => $row['cost_price'], 'selling_price' => $row['selling_price'],
                     'p_quantity' => $row['stock'] + $needed[$i], 'reorder_level' => $row['reorder_level'], 'is_active' => true,
                 ]);
                 $product->forceFill(['created_at' => $at->subDays(14)->startOfDay()->addHours(9)])->saveQuietly();
@@ -158,13 +182,6 @@ class BoutiqueDataset
                 if ($day > 0) {
                     Remittance::create(['user_id' => $admin->id, 'amount' => $dailySales - $expense,
                         'note' => 'Fictional presentation end-of-day remittance', 'remitted_at' => $date->addHours(18), 'request_id' => (string) Str::uuid()]);
-                }
-            }
-            foreach ($data as $i => $row) {
-                if ($row['stock'] <= $row['reorder_level']) {
-                    StockRequest::create(['product_id' => $products[$i]->id,
-                        'requested_by' => ($staff ?? $admin)->id, 'quantity_change' => 12, 'status' => 'pending',
-                        'reason' => 'Replenish popular sizes before the next selling day.']);
                 }
             }
             if ($staff) {

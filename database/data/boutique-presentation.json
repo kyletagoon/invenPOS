@@ -8,7 +8,8 @@
     "cost_price": 180,
     "selling_price": 349,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-LIN-IV-M"
   },
   {
     "category": "Tops",
@@ -19,7 +20,8 @@
     "cost_price": 110,
     "selling_price": 249,
     "stock": 24,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-RIB-CR-S"
   },
   {
     "category": "Tops",
@@ -30,7 +32,8 @@
     "cost_price": 80,
     "selling_price": 179,
     "stock": 30,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-COT-WH-M"
   },
   {
     "category": "Tops",
@@ -41,7 +44,8 @@
     "cost_price": 130,
     "selling_price": 279,
     "stock": 16,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-SAT-BL-M"
   },
   {
     "category": "Tops",
@@ -52,7 +56,8 @@
     "cost_price": 170,
     "selling_price": 329,
     "stock": 14,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-FLR-PK-S"
   },
   {
     "category": "Tops",
@@ -63,7 +68,8 @@
     "cost_price": 120,
     "selling_price": 259,
     "stock": 20,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-CRP-BE-M"
   },
   {
     "category": "Tops",
@@ -74,7 +80,8 @@
     "cost_price": 150,
     "selling_price": 299,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-POLO-NV-L"
   },
   {
     "category": "Tops",
@@ -85,7 +92,8 @@
     "cost_price": 125,
     "selling_price": 269,
     "stock": 4,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#TOP-KNT-SG-M"
   },
   {
     "category": "Dresses",
@@ -96,7 +104,8 @@
     "cost_price": 270,
     "selling_price": 549,
     "stock": 12,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-WRP-RS-M"
   },
   {
     "category": "Dresses",
@@ -107,7 +116,8 @@
     "cost_price": 250,
     "selling_price": 499,
     "stock": 15,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-LIN-NT-M"
   },
   {
     "category": "Dresses",
@@ -118,7 +128,8 @@
     "cost_price": 230,
     "selling_price": 449,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-FLR-BL-S"
   },
   {
     "category": "Dresses",
@@ -129,7 +140,8 @@
     "cost_price": 320,
     "selling_price": 649,
     "stock": 10,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-SAT-CH-M"
   },
   {
     "category": "Dresses",
@@ -140,7 +152,8 @@
     "cost_price": 280,
     "selling_price": 549,
     "stock": 14,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-SHR-OL-L"
   },
   {
     "category": "Dresses",
@@ -151,7 +164,8 @@
     "cost_price": 260,
     "selling_price": 529,
     "stock": 12,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#DRS-SMK-LV-S"
   },
   {
     "category": "Bottoms",
@@ -162,7 +176,8 @@
     "cost_price": 240,
     "selling_price": 499,
     "stock": 20,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-JNS-IN-28"
   },
   {
     "category": "Bottoms",
@@ -173,7 +188,8 @@
     "cost_price": 260,
     "selling_price": 549,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-JNS-LB-30"
   },
   {
     "category": "Bottoms",
@@ -184,7 +200,8 @@
     "cost_price": 230,
     "selling_price": 479,
     "stock": 16,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-TRS-BK-M"
   },
   {
     "category": "Bottoms",
@@ -195,7 +212,8 @@
     "cost_price": 220,
     "selling_price": 449,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-TRS-BG-L"
   },
   {
     "category": "Bottoms",
@@ -206,7 +224,8 @@
     "cost_price": 190,
     "selling_price": 399,
     "stock": 15,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-SKT-BK-M"
   },
   {
     "category": "Bottoms",
@@ -217,7 +236,8 @@
     "cost_price": 170,
     "selling_price": 349,
     "stock": 14,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-SKT-DN-S"
   },
   {
     "category": "Bottoms",
@@ -228,7 +248,8 @@
     "cost_price": 140,
     "selling_price": 299,
     "stock": 22,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-SHT-KH-M"
   },
   {
     "category": "Bottoms",
@@ -239,7 +260,8 @@
     "cost_price": 150,
     "selling_price": 329,
     "stock": 3,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#BTM-SHT-DN-28"
   },
   {
     "category": "Outerwear",
@@ -250,7 +272,8 @@
     "cost_price": 260,
     "selling_price": 549,
     "stock": 14,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#OUT-CDG-CR-M"
   },
   {
     "category": "Outerwear",
@@ -261,7 +284,8 @@
     "cost_price": 350,
     "selling_price": 699,
     "stock": 10,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#OUT-JKT-DN-M"
   },
   {
     "category": "Outerwear",
@@ -272,7 +296,8 @@
     "cost_price": 400,
     "selling_price": 799,
     "stock": 8,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#OUT-BLZ-BK-L"
   },
   {
     "category": "Outerwear",
@@ -283,7 +308,8 @@
     "cost_price": 290,
     "selling_price": 599,
     "stock": 12,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#OUT-SHK-OL-M"
   },
   {
     "category": "Bags & Accessories",
@@ -294,7 +320,8 @@
     "cost_price": 270,
     "selling_price": 549,
     "stock": 15,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-BAG-TN"
   },
   {
     "category": "Bags & Accessories",
@@ -305,7 +332,8 @@
     "cost_price": 130,
     "selling_price": 279,
     "stock": 24,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-TOT-NT"
   },
   {
     "category": "Bags & Accessories",
@@ -316,7 +344,8 @@
     "cost_price": 220,
     "selling_price": 449,
     "stock": 18,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-BAG-BK"
   },
   {
     "category": "Bags & Accessories",
@@ -327,7 +356,8 @@
     "cost_price": 70,
     "selling_price": 149,
     "stock": 25,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-BLT-BR"
   },
   {
     "category": "Bags & Accessories",
@@ -338,7 +368,8 @@
     "cost_price": 65,
     "selling_price": 139,
     "stock": 20,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-SCF-FL"
   },
   {
     "category": "Bags & Accessories",
@@ -349,7 +380,8 @@
     "cost_price": 40,
     "selling_price": 99,
     "stock": 4,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#ACC-CLP-PR"
   },
   {
     "category": "Footwear",
@@ -360,7 +392,8 @@
     "cost_price": 220,
     "selling_price": 449,
     "stock": 12,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#SHO-SND-BG-37"
   },
   {
     "category": "Footwear",
@@ -371,7 +404,8 @@
     "cost_price": 250,
     "selling_price": 499,
     "stock": 10,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#SHO-FLT-BK-38"
   },
   {
     "category": "Footwear",
@@ -382,7 +416,8 @@
     "cost_price": 380,
     "selling_price": 749,
     "stock": 8,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#SHO-SNK-WH-38"
   },
   {
     "category": "Footwear",
@@ -393,6 +428,7 @@
     "cost_price": 300,
     "selling_price": 599,
     "stock": 0,
-    "reorder_level": 5
+    "reorder_level": 5,
+    "image_path": "presentation/catalogue.svg#SHO-ML-BR-37"
   }
 ]

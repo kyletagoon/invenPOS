@@ -15,6 +15,7 @@ class PreparePresentation extends Command
 {
     protected $signature = 'presentation:prepare
         {--database-name= : Exact configured database name; required before any write}
+        {--refresh-images : Update catalogue pictures and clear stock approvals, keeping stock and sales}
         {--apply : Back up the database and replace business records with fictional boutique data}';
 
     protected $description = 'Preview or install a boutique presentation dataset while preserving every user account';
@@ -35,9 +36,13 @@ class PreparePresentation extends Command
             $actor = $dataset->actor();
             $this->line('All '.User::count().' existing accounts, passwords, roles and profiles will be retained.');
             $this->line('History cashier/manager: '.$actor->name);
-            $this->warn('Presentation-only fictional records: 36 products, 6 categories, 28 sales over 14 days, expenses and replenishment requests.');
-            $this->line('Expected final stock: 531 units; 4 low-stock products, including 1 sold-out product.');
-            $this->table(['Business table', 'Existing records to replace'], collect($dataset->counts())->map(fn ($count, $table) => [$table, $count])->values()->all());
+            if ($this->option('refresh-images')) {
+                $this->info('Update the 36 presentation product pictures and remove stock approvals. Keep products, quantities, sales, cash history and accounts.');
+            } else {
+                $this->warn('Presentation-only fictional records: 36 products, 6 categories, 28 sales over 14 days, expenses and an expense request.');
+                $this->line('Expected final stock: 531 units; 4 low-stock products, including 1 sold-out product.');
+            }
+            $this->table(['Business table', 'Current records'], collect($dataset->counts())->map(fn ($count, $table) => [$table, $count])->values()->all());
             if (! $this->option('apply')) {
                 $this->info('Preview only. Add --apply to create a full private SQL backup and install this dataset.');
 
@@ -52,8 +57,8 @@ class PreparePresentation extends Command
             $backupPath = $backup->create();
             $this->info('Full SQL backup: '.$backupPath);
             $this->line('Backup SHA-256: '.hash_file('sha256', $backupPath));
-            $result = $dataset->replace();
-            $this->info('Presentation data installed. Existing accounts were not modified.');
+            $result = $this->option('refresh-images') ? $dataset->refreshImages() : $dataset->replace();
+            $this->info($this->option('refresh-images') ? 'Pictures updated and stock approvals cleared. Sales and stock quantities were retained.' : 'Presentation data installed. Existing accounts were not modified.');
             foreach ($result as $name => $value) {
                 $this->line($name.': '.$value);
             }

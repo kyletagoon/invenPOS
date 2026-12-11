@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\ExpenseRequest;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\StockRequest;
 use App\Models\User;
 use App\Services\CashService;
 use App\Services\CheckoutService;
@@ -61,6 +62,8 @@ class PresentationDatasetTest extends TestCase
         $this->assertSame(6, $result['categories']);
         $this->assertEquals(531, $result['units']);
         $this->assertSame(4, $result['low_stock']);
+        $this->assertDatabaseCount('stock_requests', 0);
+        $this->assertSame(36, Product::whereNotNull('image_path')->count());
         $this->assertDatabaseCount('sales', 28);
         $this->assertSame(14, Sale::selectRaw('DATE(created_at) as day')->groupBy('day')->get()->count());
         $this->assertSame(2, Sale::whereDate('created_at', today())->count());
@@ -81,6 +84,48 @@ class PresentationDatasetTest extends TestCase
         $this->assertDatabaseCount('sales', 28);
         $this->assertDatabaseCount('products', 36);
         $this->assertSame($before, DB::table('users')->orderBy('id')->get()->toJson());
+    }
+
+    public function test_picture_refresh_clears_approvals_without_reseeding_stock_or_history(): void
+    {
+        [$admin, $staff] = $this->accounts();
+        $dataset = app(BoutiqueDataset::class);
+        $dataset->replace();
+        $product = Product::firstOrFail();
+        $product->forceFill(['p_quantity' => 7, 'image_path' => null])->saveQuietly();
+        StockRequest::create(['product_id' => $product->id, 'requested_by' => $staff->id, 'quantity_change' => 12, 'status' => 'pending']);
+        $sales = DB::table('sales')->orderBy('id')->get()->toJson();
+        $users = DB::table('users')->orderBy('id')->get()->toJson();
+        $cash = app(CashService::class)->figures(today())['on_hand'];
+        $result = $dataset->refreshImages();
+        $this->assertSame(36, $result['pictures_updated']);
+        $this->assertSame(1, $result['stock_approvals_removed']);
+        $this->assertDatabaseCount('stock_requests', 0);
+        $this->assertSame(7, (int) $product->fresh()->p_quantity);
+        $this->assertSame($sales, DB::table('sales')->orderBy('id')->get()->toJson());
+        $this->assertSame($users, DB::table('users')->orderBy('id')->get()->toJson());
+        $this->assertEquals($cash, app(CashService::class)->figures(today())['on_hand']);
+        foreach (Product::all() as $item) {
+            $this->assertStringContainsString('/images/presentation/catalogue.svg#'.$item->sku, $item->image_url);
+            $this->assertStringContainsString('id="'.$item->sku.'"', file_get_contents(public_path('images/presentation/catalogue.svg')));
+        }
+        $product->forceFill(['image_path' => 'products/normal-upload.jpg'])->saveQuietly();
+        $this->assertStringContainsString('/storage/products/normal-upload.jpg', $product->fresh()->image_url);
+    }
+
+    public function test_picture_refresh_refuses_incomplete_catalogues_before_deleting_requests(): void
+    {
+        [$admin, $staff] = $this->accounts();
+        $product = Product::create(['p_name' => 'Existing product', 'p_quantity' => 9, 'selling_price' => 100]);
+        StockRequest::create(['product_id' => $product->id, 'requested_by' => $staff->id, 'quantity_change' => 12]);
+        try {
+            app(BoutiqueDataset::class)->refreshImages();
+            $this->fail('Expected incomplete catalogue rejection');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('complete presentation catalogue', $error->getMessage());
+        }
+        $this->assertDatabaseCount('stock_requests', 1);
+        $this->assertSame(9, (int) $product->fresh()->p_quantity);
     }
 
     public function test_failed_backup_never_deletes_business_data_and_restores_maintenance(): void
