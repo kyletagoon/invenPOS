@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use DOMDocument;
+use DOMElement;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -58,6 +59,9 @@ class NavigationLabelsTest extends TestCase
 
         $links = [];
         foreach ($xpath->query('//nav[@aria-label="Main navigation"]//a') as $link) {
+            if (! $link instanceof DOMElement) {
+                $this->fail('Navigation links must be HTML elements.');
+            }
             $links[$link->getAttribute('href')] = mb_strtolower(trim($link->textContent));
         }
         $this->assertSame($role === 'admin' ? 16 : 11, count($links));
@@ -82,7 +86,11 @@ class NavigationLabelsTest extends TestCase
             }
             $active = $document->query('//nav[@aria-label="Main navigation"]//a[@aria-current="page"]');
             $this->assertSame(1, $active->length, $url);
-            $this->assertSame($url, $active->item(0)->getAttribute('href'), $url);
+            $activeLink = $active->item(0);
+            if (! $activeLink instanceof DOMElement) {
+                $this->fail('The active navigation link must be an HTML element.');
+            }
+            $this->assertSame($url, $activeLink->getAttribute('href'), $url);
         }
     }
 }
